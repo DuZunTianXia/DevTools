@@ -338,6 +338,14 @@ async fn submit_plugin_submission(
 }
 
 #[tauri::command]
+async fn list_manageable_target_ids(
+    service: State<'_, SharedService>,
+) -> Result<Vec<String>, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.list_manageable_target_ids()).await
+}
+
+#[tauri::command]
 async fn list_pending_submissions(
     service: State<'_, SharedService>,
     target_ids: Option<Vec<String>>,
@@ -440,6 +448,7 @@ pub fn run() {
             save_publisher_config,
             publish_plugin,
             submit_plugin_submission,
+            list_manageable_target_ids,
             list_pending_submissions,
             download_submission_for_review,
             approve_and_merge_submission,

@@ -428,6 +428,88 @@ fn fetch_issues_for_target(
     Ok(items)
 }
 
+fn token_has_repo_write_permission(client: &Client, target: &PublisherTarget) -> bool {
+    let tok = target.token.trim();
+    if tok.is_empty() || target.owner.trim().is_empty() || target.repo.trim().is_empty() {
+        return false;
+    }
+    if target.provider.eq_ignore_ascii_case("gitee") {
+        let url = format!(
+            "https://gitee.com/api/v5/repos/{}/{}",
+            target.owner.trim(),
+            target.repo.trim()
+        );
+        let Ok(resp) = client.get(&url).query(&[("access_token", tok)]).send() else {
+            return false;
+        };
+        if !resp.status().is_success() {
+            return false;
+        }
+        let Ok(val) = resp.json::<Value>() else {
+            return false;
+        };
+        // Gitee returns `permission: { push, admin }`
+        let perm = val.get("permission").or_else(|| val.get("permissions"));
+        perm.and_then(|p| {
+            let push = p.get("push").and_then(|v| v.as_bool()).unwrap_or(false);
+            let admin = p.get("admin").and_then(|v| v.as_bool()).unwrap_or(false);
+            Some(push || admin)
+        })
+        .unwrap_or(false)
+    } else {
+        let url = format!(
+            "https://api.github.com/repos/{}/{}",
+            target.owner.trim(),
+            target.repo.trim()
+        );
+        let Ok(resp) = client
+            .get(&url)
+            .bearer_auth(tok)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+        else {
+            return false;
+        };
+        if !resp.status().is_success() {
+            return false;
+        }
+        let Ok(val) = resp.json::<Value>() else {
+            return false;
+        };
+        // GitHub returns `permissions: { admin, maintain, push }`
+        val.get("permissions")
+            .and_then(|p| {
+                let push = p.get("push").and_then(|v| v.as_bool()).unwrap_or(false);
+                let maintain = p.get("maintain").and_then(|v| v.as_bool()).unwrap_or(false);
+                let admin = p.get("admin").and_then(|v| v.as_bool()).unwrap_or(false);
+                Some(push || maintain || admin)
+            })
+            .unwrap_or(false)
+    }
+}
+
+/// Returns the IDs of configured publisher targets for which the local Token
+/// actually has push/maintain/admin permission on GitHub or Gitee.
+pub fn list_manageable_target_ids() -> Vec<String> {
+    let config = plugin_publisher::get_publisher_config();
+    let candidates: Vec<PublisherTarget> = config
+        .targets
+        .into_iter()
+        .filter(|t| !t.token.trim().is_empty())
+        .collect();
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let Ok(client) = plugin_publisher::build_http_client() else {
+        return Vec::new();
+    };
+    candidates
+        .into_iter()
+        .filter(|t| token_has_repo_write_permission(&client, t))
+        .map(|t| t.id)
+        .collect()
+}
+
 pub fn list_pending_submissions(
     target_ids: Option<Vec<String>>,
 ) -> Result<Vec<PluginSubmissionItem>, String> {

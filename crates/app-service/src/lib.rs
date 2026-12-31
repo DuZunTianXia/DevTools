@@ -198,6 +198,10 @@ impl AppService {
         devtools_platform::plugin_review::submit_plugin_submission(draft).map_err(CoreError::System)
     }
 
+    pub fn list_manageable_target_ids(&self) -> Vec<String> {
+        devtools_platform::plugin_review::list_manageable_target_ids()
+    }
+
     pub fn list_pending_submissions(
         &self,
         target_ids: Option<Vec<String>>,

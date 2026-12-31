@@ -446,6 +446,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   const [publishingPlugin, setPublishingPlugin] = useState<PluginRecord | null>(null);
   const [submittingPlugin, setSubmittingPlugin] = useState<PluginRecord | null>(null);
   const [showReviewQueueModal, setShowReviewQueueModal] = useState(false);
+  const [manageableTargetIds, setManageableTargetIds] = useState<string[]>([]);
 
   // Right contextual panel: either RPC Runner or Plugin Settings
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
@@ -559,16 +560,35 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
     }
   };
 
+  const refreshManageableTargets = () => {
+    void apiBridge
+      .listManageableTargetIds()
+      .then((ids) => setManageableTargetIds(ids || []))
+      .catch(() => setManageableTargetIds([]));
+  };
+
   useEffect(() => {
     void apiBridge
       .getPublisherConfig()
-      .then((cfg) => setPublisherTargets(cfg.targets || []))
+      .then((cfg) => {
+        setPublisherTargets(cfg.targets || []);
+        if ((cfg.targets || []).some((t) => t.token && t.token.trim().length > 0)) {
+          refreshManageableTargets();
+        } else {
+          setManageableTargetIds([]);
+        }
+      })
       .catch(() => {});
     void apiBridge
       .listMarketSources()
       .then((sources) => setMarketSources(sources || []))
       .catch(() => {});
   }, []);
+
+  const manageableTargets = useMemo(
+    () => publisherTargets.filter((t) => manageableTargetIds.includes(t.id)),
+    [publisherTargets, manageableTargetIds]
+  );
 
   const handleAddMarketSourceQuick = async (name: string, rawUrl: string) => {
     const trimmed = rawUrl.trim();
@@ -1213,15 +1233,17 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             <span>发布配置 ({publisherTargets.length})</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowReviewQueueModal(true)}
-            title="拉取任意已配置 GitHub / Gitee 仓库的待审核插件申请，支持下载校验与多源合并发布"
-            className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-[#4338CA] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
-          >
-            <ClipboardCheck className="w-3 h-3" />
-            <span>审核队列</span>
-          </button>
+          {manageableTargets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowReviewQueueModal(true)}
+              title="拉取你有管理权限的 GitHub / Gitee 仓库的待审核插件申请，支持下载校验与多源合并发布"
+              className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-[#4338CA] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+            >
+              <ClipboardCheck className="w-3 h-3" />
+              <span>审核队列</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -2653,6 +2675,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         onClose={() => setShowPublisherConfigModal(false)}
         onSaved={(cfg) => {
           setPublisherTargets(cfg.targets || []);
+          refreshManageableTargets();
           setBannerSuccess(`已保存发布仓库配置（共 ${cfg.targets?.length || 0} 个目标）`);
         }}
         onAddMarketSource={handleAddMarketSourceQuick}
@@ -2674,7 +2697,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
       <ReviewQueueModal
         open={showReviewQueueModal}
-        targets={publisherTargets}
+        targets={manageableTargets}
         onClose={() => setShowReviewQueueModal(false)}
         onReloadPlugins={onReload}
       />

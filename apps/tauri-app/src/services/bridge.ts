@@ -224,6 +224,10 @@ export const apiBridge = {
     });
   },
 
+  async listManageableTargetIds(): Promise<string[]> {
+    return tauriInvoke<string[]>("list_manageable_target_ids");
+  },
+
   async listPendingSubmissions(
     targetIds?: string[] | null
   ): Promise<PluginSubmissionItem[]> {
