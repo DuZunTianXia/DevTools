@@ -231,23 +231,30 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
   };
 
   return (
-    <div className="space-y-3 text-[12.5px] leading-relaxed text-[#334155]">
+    <div className="space-y-4 text-[13px] leading-[1.7] text-[#334155]">
       {blocks.map((blk, idx) => {
         if (blk.kind === "code") {
           const key = `code-${idx}`;
           return (
             <div
               key={key}
-              className="rounded-xl overflow-hidden border border-[#1E293B] bg-[#0F172A]"
+              className="rounded-xl overflow-hidden border border-[#1E293B]/90 bg-[#0F172A] shadow-[0_4px_14px_rgba(15,23,42,0.10)]"
             >
-              <div className="px-3 py-1.5 bg-[#1E293B] flex items-center justify-between text-[11px] text-[#94A3B8]">
-                <span className="font-mono uppercase">
-                  {blk.lang || "text"}
-                </span>
+              <div className="px-3.5 py-2 bg-[#1E293B]/90 border-b border-white/5 flex items-center justify-between text-[11px] text-[#94A3B8]">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-[#F87171]/70" />
+                    <span className="w-2 h-2 rounded-full bg-[#FBBF24]/70" />
+                    <span className="w-2 h-2 rounded-full bg-[#34D399]/70" />
+                  </span>
+                  <span className="font-mono uppercase tracking-wider text-[10.5px] px-1.5 py-0.5 rounded bg-white/5 text-[#CBD5E1]">
+                    {blk.lang || "text"}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => void copyCode(key, blk.code)}
-                  className="inline-flex items-center gap-1 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-white/10 hover:text-white transition-colors"
                 >
                   {copiedKey === key ? (
                     <>
@@ -262,7 +269,7 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
                   )}
                 </button>
               </div>
-              <pre className="p-3 overflow-x-auto text-[11.5px] font-mono text-[#E2E8F0] leading-relaxed">
+              <pre className="p-4 overflow-x-auto text-[12px] font-mono text-[#E2E8F0] leading-[1.65]">
                 <code>{blk.code}</code>
               </pre>
             </div>
@@ -273,26 +280,29 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
           return (
             <div
               key={`tbl-${idx}`}
-              className="overflow-x-auto rounded-xl border border-[#DCE6F5]"
+              className="overflow-x-auto rounded-xl border border-[#DCE6F5] bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
             >
-              <table className="w-full border-collapse text-left text-[12px]">
+              <table className="w-full border-collapse text-left text-[12.5px]">
                 <thead>
-                  <tr className="bg-[#F8FAFF] border-b border-[#DCE6F5]">
+                  <tr className="bg-[#F4F7FC] border-b border-[#DCE6F5]">
                     {blk.headers.map((h, hIdx) => (
                       <th
                         key={hIdx}
-                        className="px-3 py-2 font-semibold text-[#1E293B] whitespace-nowrap"
+                        className="px-3.5 py-2.5 font-semibold text-[#0F172A] whitespace-nowrap"
                       >
                         {renderInlineMarkdown(h)}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF2FA]">
+                <tbody className="divide-y divide-[#EEF2F7]">
                   {blk.rows.map((row, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-[#FAFCFF]">
+                    <tr
+                      key={rIdx}
+                      className={rIdx % 2 === 1 ? "bg-[#FAFCFF] hover:bg-[#F1F6FE]" : "hover:bg-[#F1F6FE]"}
+                    >
                       {row.map((cell, cIdx) => (
-                        <td key={cIdx} className="px-3 py-2 text-[#334155]">
+                        <td key={cIdx} className="px-3.5 py-2.5 text-[#334155] align-top">
                           {renderInlineMarkdown(cell)}
                         </td>
                       ))}
@@ -305,7 +315,7 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
         }
 
         return (
-          <div key={`txt-${idx}`} className="space-y-1.5">
+          <div key={`txt-${idx}`} className="space-y-2">
             {blk.lines.map((line, lIdx) => {
               const trimmed = line.trim();
               if (!trimmed) return null;
@@ -313,7 +323,7 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
                 return (
                   <h2
                     key={lIdx}
-                    className="text-[17px] font-bold text-[#0F172A] pb-1.5 border-b border-[#E2E8F0]"
+                    className="text-[20px] font-bold text-[#0F172A] pb-2.5 mb-1 border-b border-[#E5ECF6] tracking-tight"
                   >
                     {renderInlineMarkdown(trimmed.slice(2))}
                   </h2>
@@ -323,9 +333,10 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
                 return (
                   <h3
                     key={lIdx}
-                    className="text-[15px] font-bold text-[#1E293B] pt-1"
+                    className="text-[16px] font-bold text-[#0F172A] pt-2 pb-1 flex items-center gap-2"
                   >
-                    {renderInlineMarkdown(trimmed.slice(3))}
+                    <span className="w-1 h-4 rounded-full bg-[#1A73F8] shrink-0" />
+                    <span>{renderInlineMarkdown(trimmed.slice(3))}</span>
                   </h3>
                 );
               }
@@ -333,7 +344,7 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
                 return (
                   <h4
                     key={lIdx}
-                    className="text-[13.5px] font-semibold text-[#1A73F8] pt-1"
+                    className="text-[14px] font-semibold text-[#1A73F8] pt-1.5"
                   >
                     {renderInlineMarkdown(trimmed.slice(4))}
                   </h4>
@@ -343,7 +354,7 @@ const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
                 return (
                   <blockquote
                     key={lIdx}
-                    className="pl-3 py-1.5 border-l-3 border-[#1A73F8] bg-[#F8FAFF] rounded-r-lg text-[#475569] text-[12px]"
+                    className="pl-3.5 pr-3 py-2.5 border-l-[3px] border-[#1A73F8] bg-[#F4F8FF] rounded-r-xl text-[#475569] text-[12.5px] leading-relaxed"
                   >
                     {renderInlineMarkdown(trimmed.slice(2))}
                   </blockquote>
@@ -2410,47 +2421,52 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
       {/* Built-in Developer Documentation Modal */}
       {showDocsModal && (
-        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
-          <div className="w-full max-w-5xl h-[86vh] bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl flex flex-col overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[3px] flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDocsModal(false);
+          }}
+        >
+          <div className="w-full max-w-6xl h-[88vh] bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#0F172A] text-white flex items-center justify-center shrink-0">
-                  <BookOpen className="w-4 h-4" />
+            <div className="px-5 py-3.5 border-b border-[#E5ECF6] bg-gradient-to-r from-[#F8FAFF] via-white to-[#F8FAFF] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm transition-colors ${
+                    activeDocTab === "market" ? "bg-[#6D28D9]" : "bg-[#0F172A]"
+                  }`}
+                >
+                  {activeDocTab === "market" ? (
+                    <Store className="w-4 h-4" />
+                  ) : (
+                    <BookOpen className="w-4 h-4" />
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1 bg-[#E5ECF6] p-0.5 rounded-lg">
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDocs("dev")}
-                        className={`h-6 px-2.5 rounded-md text-[11.5px] transition-all ${
-                          activeDocTab === "dev"
-                            ? "bg-white text-[#0F172A] font-bold shadow-xs"
-                            : "text-[#64748B] hover:text-[#1E293B] font-medium"
-                        }`}
-                      >
-                        插件开发手册
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDocs("market")}
-                        className={`h-6 px-2.5 rounded-md text-[11.5px] transition-all ${
-                          activeDocTab === "market"
-                            ? "bg-white text-[#6D28D9] font-bold shadow-xs"
-                            : "text-[#64748B] hover:text-[#1E293B] font-medium"
-                        }`}
-                      >
-                        自建市场与仓库规范
-                      </button>
-                    </div>
+                  <div className="inline-flex items-center gap-1 bg-[#EEF2F7] p-0.5 rounded-xl border border-[#E2E8F0]">
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenDocs("dev")}
+                      className={`h-7 px-3 rounded-lg text-[12px] transition-all ${
+                        activeDocTab === "dev"
+                          ? "bg-white text-[#0F172A] font-semibold shadow-sm"
+                          : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                      }`}
+                    >
+                      插件开发手册
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenDocs("market")}
+                      className={`h-7 px-3 rounded-lg text-[12px] transition-all ${
+                        activeDocTab === "market"
+                          ? "bg-white text-[#6D28D9] font-semibold shadow-sm"
+                          : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                      }`}
+                    >
+                      自建市场与仓库规范
+                    </button>
                   </div>
-                  <p
-                    className="text-[11px] text-[#64748B] font-mono truncate max-w-[520px] mt-0.5"
-                    title={docsPath}
-                  >
-                    {docsPath || "%LOCALAPPDATA%/DevTools/docs/"}
-                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -2458,10 +2474,10 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyRegistryTemplate()}
-                    className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                    className="h-8 px-3 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
                   >
-                    {copiedRegistryTpl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedRegistryTpl ? "已复制模板" : "复制 registry.json 模板"}</span>
+                    {copiedRegistryTpl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedRegistryTpl ? "已复制模板" : "复制 registry.json"}</span>
                   </button>
                 )}
                 {docsPath && (
@@ -2469,16 +2485,16 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     type="button"
                     onClick={() => void handleCopyDocPath()}
                     title="复制 Markdown 文档路径，可直接发给 AI Agent 开发插件或搭建市场"
-                    className="h-7 px-2.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                    className="h-8 px-3 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] border border-[#BFDBFE]/60 text-[#1A73F8] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
                   >
                     {copiedDocPath ? (
                       <>
-                        <Check className="w-3 h-3" />
+                        <Check className="w-3.5 h-3.5" />
                         <span>已复制路径</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3" />
+                        <Copy className="w-3.5 h-3.5" />
                         <span>复制路径喂给 Agent</span>
                       </>
                     )}
@@ -2487,15 +2503,16 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleOpenDocsDir()}
-                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                  className="h-8 px-3 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <FolderOpen className="w-3 h-3" />
-                  <span>打开文档目录</span>
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>打开目录</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowDocsModal(false)}
-                  className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+                  aria-label="关闭文档弹窗"
+                  className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] hover:text-[#0F172A] flex items-center justify-center transition-colors ml-0.5"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2504,38 +2521,97 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
             {/* Modal Body: Left TOC + Right Content */}
             <div className="flex-1 min-h-0 flex overflow-hidden">
-              <aside className="w-56 shrink-0 border-r border-[#EDF2FA] bg-[#FAFCFF] p-3 overflow-y-auto space-y-1">
-                <div className="text-[10.5px] font-semibold text-[#94A3B8] uppercase px-2 pb-1">
-                  文档目录
+              <aside className="w-64 shrink-0 border-r border-[#EDF2FA] bg-[#F8FAFD] flex flex-col overflow-hidden">
+                <div className="px-4 pt-4 pb-2 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[#64748B] tracking-wide">
+                    章节目录
+                  </span>
+                  <span className="text-[10.5px] font-mono text-[#94A3B8]">
+                    {docSections.length > 0
+                      ? `${activeDocSectionIdx + 1} / ${docSections.length}`
+                      : "0"}
+                  </span>
                 </div>
-                {docSections.map((sec, idx) => (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => setActiveDocSectionIdx(idx)}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] transition-colors truncate ${
-                      activeDocSectionIdx === idx
-                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
-                        : "text-[#475569] hover:bg-[#F1F5F9]"
-                    }`}
+                <nav className="flex-1 overflow-y-auto px-2.5 pb-4 space-y-0.5">
+                  {docSections.map((sec, idx) => {
+                    const active = activeDocSectionIdx === idx;
+                    const accentBar =
+                      activeDocTab === "market"
+                        ? "bg-[#F5F3FF] text-[#6D28D9] border-[#6D28D9]"
+                        : "bg-[#EBF3FF] text-[#1A73F8] border-[#1A73F8]";
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setActiveDocSectionIdx(idx)}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-[12.5px] leading-snug border-l-2 transition-all ${
+                          active
+                            ? `${accentBar} font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)]`
+                            : "border-transparent text-[#475569] hover:bg-[#EEF2F7] hover:text-[#0F172A]"
+                        }`}
+                      >
+                        {sec.title}
+                      </button>
+                    );
+                  })}
+                </nav>
+                <div className="px-3.5 py-2.5 border-t border-[#EDF2FA] bg-white/70">
+                  <div
+                    className="text-[10.5px] text-[#94A3B8] font-mono truncate"
+                    title={docsPath}
                   >
-                    {sec.title}
-                  </button>
-                ))}
+                    {docsPath || "%LOCALAPPDATA%/DevTools/docs/"}
+                  </div>
+                </div>
               </aside>
 
-              <main className="flex-1 min-w-0 overflow-y-auto p-6">
-                {docsLoading ? (
-                  <div className="py-16 text-center text-[13px] text-[#64748B]">
-                    正在加载开发手册...
-                  </div>
-                ) : docSections[activeDocSectionIdx] ? (
-                  <MarkdownBlock
-                    text={docSections[activeDocSectionIdx].content}
-                  />
-                ) : (
-                  <MarkdownBlock text={docsContent} />
-                )}
+              <main className="flex-1 min-w-0 overflow-y-auto bg-white">
+                <div className="max-w-[820px] mx-auto px-8 py-7">
+                  {docsLoading ? (
+                    <div className="py-24 text-center space-y-2 text-[#64748B]">
+                      <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#1A73F8]" />
+                      <div className="text-[13px]">正在加载文档内容...</div>
+                    </div>
+                  ) : docSections[activeDocSectionIdx] ? (
+                    <>
+                      <MarkdownBlock
+                        text={docSections[activeDocSectionIdx].content}
+                      />
+                      {docSections.length > 1 && (
+                        <div className="mt-10 pt-5 border-t border-[#EDF2FA] flex items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            disabled={activeDocSectionIdx === 0}
+                            onClick={() =>
+                              setActiveDocSectionIdx((i) => Math.max(0, i - 1))
+                            }
+                            className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[12px] text-[#334155] font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors truncate max-w-[46%]"
+                          >
+                            {activeDocSectionIdx > 0
+                              ? `← ${docSections[activeDocSectionIdx - 1].title}`
+                              : "已是第一章"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={activeDocSectionIdx >= docSections.length - 1}
+                            onClick={() =>
+                              setActiveDocSectionIdx((i) =>
+                                Math.min(docSections.length - 1, i + 1)
+                              )
+                            }
+                            className="px-3.5 py-2 rounded-xl border border-[#DCE6F5] bg-[#F8FAFF] hover:bg-[#EBF3FF] text-[12px] text-[#1A73F8] font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors truncate max-w-[46%]"
+                          >
+                            {activeDocSectionIdx < docSections.length - 1
+                              ? `${docSections[activeDocSectionIdx + 1].title} →`
+                              : "已是最后一章"}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <MarkdownBlock text={docsContent} />
+                  )}
+                </div>
               </main>
             </div>
           </div>
