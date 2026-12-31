@@ -131,6 +131,10 @@ my-plugin/
 | `entryCommand` | `string[]` | 否 | `null` | 跨平台统一启动命令数组，如 `["python", "worker.py"]` |
 | `entryCommands` | `object` | 否 | `null` | 按系统区分的启动命令映射（优先级高于 `entryCommand`），键为 `windows` / `macos` / `linux` / `*` |
 | `permissions` | `string[]` | 否 | `[]` | 最小权限声明列表 |
+| `tags` | `string[]` | 否 | `[]` | 搜索与分类标签数组 |
+| `openSource` | `boolean` | 否 | 自动推断 | 是否开源；闭源预编译包建议显式填 `false` |
+| `distribution` | `string` | 否 | 自动推断 | `"precompiled"`（预编译二进制）/ `"source"`（源码包）/ `"ui_only"`（纯前端） |
+| `homepage` | `string` | 否 | `null` | 插件主页或仓库地址 |
 | `actions` | `array` | 否 | `[]` | 后端暴露的 RPC 动作列表：`{ id, name, description, inputPlaceholder }` |
 | `settingsSchema` | `array` | 否 | `[]` | 插件配置页表单声明，详见第 5 节 |
 
@@ -242,9 +246,20 @@ window.DevToolsHost.onEvent((eventName, payload) => {
 - **多文件自由拆分**：`ui/index.html` 中相对路径引用的本地 `<link rel="stylesheet" href="./style.css">`、`<script src="./app.js"></script>` 以及 `<img src="./logo.png">`（支持 `png/jpg/jpeg/gif/webp/svg/ico`）都会由宿主自动安全内联，无需构建打包器即可直接开发。
 - **自动注入的 CSS Tokens**：`--dt-bg (#F2F6FC)`、`--dt-surface (#FFFFFF)`、`--dt-surface-soft (#F8FAFC)`、`--dt-border (#E5ECF6)`、`--dt-primary (#1A73F8)`、`--dt-primary-hover (#1565D8)`、`--dt-primary-soft (#EBF3FF)`、`--dt-text (#1E293B)`、`--dt-muted (#64748B)`、`--dt-subtle (#94A3B8)`、`--dt-green (#059669)`、`--dt-green-soft (#ECFDF5)`、`--dt-red (#DC2626)`、`--dt-red-soft (#FEF2F2)`、`--dt-amber (#D97706)`。
 
-## 8. 后端进程协议（Stdio JSON-RPC 2.0 + Rust 自动编译）
+## 8. 支持的后端语言、跨平台启动命令与模板（Stdio JSON-RPC 2.0）
 
-后端支持**任意语言**，通过 UTF-8 `stdin`/`stdout` 单行 JSON（NDJSON）通信。
+宿主对后端语言**零限制**：只要进程能从 UTF-8 `stdin` 逐行读取 JSON 并向 `stdout` 逐行输出 JSON（NDJSON），即可作为插件后端。
+
+### 8.1 支持的语言与 `entryCommands` 速查表
+
+| 语言 / 运行时 | 推荐模式 | `entryCommands` 写法示例 | 注意事项 |
+| :--- | :--- | :--- | :--- |
+| **Rust** | 常驻 (`persistent: true`) | `windows`: `["target/release/my.exe"]`、`macos`/`linux`: `["target/release/my"]` | 存在 `Cargo.toml` 时宿主自动构建与热重编 |
+| **Go** | 常驻 (`persistent: true`) | `windows`: `["bin/my.exe"]`、`macos`/`linux`: `["bin/my"]` | 建议预编译打包为 `.dtplugin`，零依赖 |
+| **C / C++ / Zig** | 常驻 (`persistent: true`) | `windows`: `["bin/my.exe"]`、`macos`/`linux`: `["bin/my"]` | 记得每次输出后 `fflush(stdout)` |
+| **Python** | 常驻或单次 | `windows`: `["python", "-u", "main.py"]`、`macos`/`linux`: `["python3", "-u", "main.py"]` | 加 `-u` 或 `flush=True` 禁用输出缓冲 |
+| **Node.js** | 常驻或单次 | `*`: `["node", "index.js"]` | 用 `readline` 逐行读 `stdin` 支持常驻 |
+| **Shell / PowerShell** | 单次 (`persistent: false`) | `windows`: `["powershell", "-NoProfile", "-File", "run.ps1"]`、`linux`/`macos`: `["bash", "run.sh"]` | 适合轻量本机自动化脚本 |
 
 ### 请求格式（宿主写入插件 `stdin`）
 
@@ -281,8 +296,70 @@ fn main() {
 }
 ```
 
+### Python 常驻插件最小模板（`main.py`）
+
+```python
+import json, sys
+
+for line in sys.stdin:
+    raw = line.strip()
+    if not raw:
+        continue
+    req = json.loads(raw)
+    req_id = req.get("id", 1)
+    method = req.get("method", "")
+    user_input = (req.get("params") or {}).get("input", "")
+    resp = {"jsonrpc": "2.0", "id": req_id, "result": {"output": f"{method}: {user_input}"}}
+    print(json.dumps(resp, ensure_ascii=False), flush=True)
+```
+
+### Node.js 常驻插件最小模板（`index.js`）
+
+```js
+const readline = require("readline");
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+
+rl.on("line", (line) => {
+  const raw = line.trim();
+  if (!raw) return;
+  const req = JSON.parse(raw);
+  const input = (req.params && req.params.input) || "";
+  process.stdout.write(
+    JSON.stringify({ jsonrpc: "2.0", id: req.id ?? 1, result: { output: `${req.method}: ${input}` } }) + "\n"
+  );
+});
+```
+
+### Go 常驻插件最小模板（`main.go`）
+
+```go
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+)
+
+func main() {
+	scanner := bufio.NewScanner(os.Stdin)
+	writer := bufio.NewWriter(os.Stdout)
+	for scanner.Scan() {
+		var req map[string]any
+		if err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
+			continue
+		}
+		resp := map[string]any{"jsonrpc": "2.0", "id": req["id"], "result": map[string]any{"ok": true}}
+		b, _ := json.Marshal(resp)
+		fmt.Fprintln(writer, string(b))
+		writer.Flush()
+	}
+}
+```
+
 ### 自动编译与进程生命周期
-- **Rust 自动构建与热重编**：只要插件目录存在 `Cargo.toml` 且入口指向 `target/release/...`，宿主在**首次调用**或检测到 `Cargo.toml` / `src/main.rs` 更新时间晚于已编译二进制时，会**自动停止旧常驻进程并执行 `cargo build --release`**。
+- **Rust 自动构建与热重编**：只要插件目录存在 `Cargo.toml` 且入口指向 `target/release/...`，宿主在**首次调用**或检测到 `Cargo.toml` / `Cargo.lock` / `src/` 目录下任意源文件更新晚于已编译二进制时，会**自动停止旧常驻进程并执行 `cargo build --release`**。
 - **零黑窗与崩溃自愈**：Windows 下自动附加 `CREATE_NO_WINDOW`；常驻进程异常退出时宿主会自动拉起重建。
 - **严禁污染 `stdout`**：所有调试日志必须输出到 `stderr`。
 

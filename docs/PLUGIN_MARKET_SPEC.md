@@ -118,7 +118,20 @@ DevTools-Plugins/
 | `distribution` | 否 | `precompiled`（预编译二进制）/ `source`（源码包）/ `ui_only`（纯前端） |
 | `platforms` | 否 | 支持的系统列表：`["windows", "macos", "linux"]` 或 `["*"]` |
 | `downloads` | 是 | 按操作系统映射的 `.dtplugin` 或 `.zip` 包路径；支持远程直链、本地绝对路径或相对于 `registry.json` 的相对路径（如 `./dist/xxx.dtplugin`） |
+| `checksums` | 否 | 按操作系统映射的 `SHA-256` 摘要（键与 `downloads` 一致，如 `{"windows":"..."}` 或 `{"*":"..."}`）；支持带或不带 `sha256:` 前缀，宿主安装时自动校验 |
+| `sha256` | 否 | 单一全局 `SHA-256` 摘要兜底字段（当 `checksums` 未提供当前系统键时生效） |
 | `changelog` | 否 | 当前版本更新日志，将展示在市场卡片上 |
+
+---
+
+## 2.1 内置官方市场源与发布器（GitHub / Gitee 双端）
+
+- **内置默认市场源**：主程序首次启动（本地尚无 `market_sources.json`）时自动内置两个官方源，默认仅启用 **Gitee 国内镜像** 加速下载，GitHub 作为备用；用户可随时切换或删除（删除后写入 `market_sources.json`，重启不会自动恢复）。
+  - Gitee（默认启用）：`https://gitee.com/XiaoLangGittee/DevTools-Plugins/raw/main/registry.json`
+  - GitHub（默认关闭）：`https://raw.githubusercontent.com/DuZunTianXia/DevTools-Plugins/main/registry.json`
+- **官方源防抢占**：市场合并时，第三方源无法通过伪造更高版本号抢占 `gitee-official` / `github-official` 中的同 `id` 插件。
+- **一键双端发布器**：在「插件中心 → 发布配置」中配置 GitHub（需 `repo` 权限 Token）与 Gitee（需 `projects` 权限私人令牌）目标后，点击任意插件卡片的 **🚀 发布图标** 即可自动打包 `.dtplugin`、计算 `SHA-256`、创建/复用 Release 上传附件并增量合并更新 `registry.json`（Token 仅存本机 `<AppData>/DevTools/publisher_config.json`）。
+- **Gitee 注意事项**：新建 Gitee 仓库默认强制为私有（需在网页或通过 `PATCH` 设为公开后，`/raw/` 直链才可免令牌访问）；调用 `attach_files` 上传附件时需在 query 参数携带 `access_token`。
 
 ---
 
@@ -167,10 +180,12 @@ my-closed-plugin-v1.0.0-windows-x86_64.dtplugin (ZIP)
 
 ---
 
-## 4. 版本更新与数据保留机制
+## 4. 版本更新、原子替换与数据保留机制
 
 当用户在插件市场点击「一键更新」或通过「导入插件包」安装同 `id` 的新版本时：
-1. 宿主会先安全停止该插件正在运行的常驻进程（释放 Windows `.exe` 文件锁）。
-2. 在临时目录解压并校验 `plugin.json` 及路径安全性（防止路径穿越）。
-3. 原子替换插件安装目录，并在 macOS/Linux 上自动为 `bin/*` 赋予 `0o755` 可执行权限。
-4. 用户的插件配置（`plugin_settings/<id>.json`）与 KV 存储数据（`plugin_storage/<id>.json`）存放在独立目录，**更新后 100% 完整保留**。
+1. 若市场索引提供了 `checksums` / `sha256`，宿主先执行 `SHA-256` 完整性校验，不匹配立即中止安装。
+2. 宿主会先安全停止该插件正在运行的常驻进程（释放 Windows `.exe` 文件锁）。
+3. 在 `.staging-<id>-<ts>` 临时目录解压并校验 `plugin.json` 及路径安全性（防止路径穿越）。
+4. **防目录名撞车**：若清洗后的目标目录已存在且其中 `plugin.json` 的 `id` 与当前包不同（例如 `com.foo.bar` vs `com-foo-bar`），自动追加 `id` 的 `SHA-256` 前 8 位后缀，绝不误删其他插件。
+5. **三阶段回滚式原子替换**：`target → .backup`，`staging → target`（若失败自动清理并把 `.backup` 回滚回 `target`），确认成功后才删除 `.backup`，并在 macOS/Linux 上自动为 `bin/*` 赋予 `0o755` 可执行权限。
+6. 用户的插件配置（`plugin_settings/<id>.json`）与 KV 存储数据（`plugin_storage/<id>.json`）存放在独立目录且采用临时文件原子写入，**更新后 100% 完整保留**。
