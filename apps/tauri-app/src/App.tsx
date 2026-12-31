@@ -15,6 +15,7 @@ import { PluginsView } from "./views/PluginsView";
 import { AboutView, SettingsView } from "./views/SettingsAboutView";
 import { PluginRecord } from "./types/domain";
 import { apiBridge } from "./services/bridge";
+import { useToast } from "./components/Toast";
 import {
   buildPrimaryNav,
   CoreNavKey,
@@ -32,7 +33,10 @@ type AppRoute =
 type MenuLayout = "side" | "top";
 
 export default function App() {
+  const toast = useToast();
   const [route, setRoute] = useState<AppRoute>({ page: "plugins" });
+  const [dragPluginId, setDragPluginId] = useState<string | null>(null);
+  const [dragOverPluginId, setDragOverPluginId] = useState<string | null>(null);
   const [initialRouteResolved, setInitialRouteResolved] = useState(false);
   const [menuLayout, setMenuLayout] = useState<MenuLayout>(() => {
     const saved = localStorage.getItem("devtools_menu_layout");
@@ -218,6 +222,32 @@ export default function App() {
     setPlugins(updated);
   };
 
+  const handleReorderDrop = async (fromId: string, toId: string) => {
+    setDragPluginId(null);
+    setDragOverPluginId(null);
+    if (!fromId || !toId || fromId === toId) return;
+    const ids = plugins.map((p) => p.id);
+    const fromIdx = ids.indexOf(fromId);
+    const toIdx = ids.indexOf(toId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const nextIds = [...ids];
+    const [moved] = nextIds.splice(fromIdx, 1);
+    nextIds.splice(toIdx, 0, moved);
+    // Optimistically reorder immediately
+    setPlugins((prev) => {
+      const byId = new Map(prev.map((p) => [p.id, p]));
+      return nextIds.map((id) => byId.get(id)!).filter(Boolean);
+    });
+    try {
+      const saved = await apiBridge.reorderPlugins(nextIds);
+      setPlugins(saved);
+      toast.success("已保存插件显示顺序");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+      void loadPlugins();
+    }
+  };
+
   const handleCreateSamplePlugin = async (
     template: "rust-native" | "python-toolbox" | "node-toolbox" | "hybrid-ui"
   ) => {
@@ -272,14 +302,43 @@ export default function App() {
               {primaryNav.map((item) => {
                 const active = isNavItemActive(item);
                 const Icon = item.Icon;
+                const pluginId =
+                  item.target.kind === "plugin_ui" ? item.target.pluginId : null;
+                const isDragOver = pluginId !== null && dragOverPluginId === pluginId;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    draggable={pluginId !== null}
+                    title={pluginId ? `${item.label}（可拖拽调整顺序）` : item.label}
+                    onDragStart={() => {
+                      if (pluginId) setDragPluginId(pluginId);
+                    }}
+                    onDragOver={(e) => {
+                      if (pluginId && dragPluginId && dragPluginId !== pluginId) {
+                        e.preventDefault();
+                        setDragOverPluginId(pluginId);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverPluginId === pluginId) setDragOverPluginId(null);
+                    }}
+                    onDrop={(e) => {
+                      if (pluginId && dragPluginId) {
+                        e.preventDefault();
+                        void handleReorderDrop(dragPluginId, pluginId);
+                      }
+                    }}
+                    onDragEnd={() => {
+                      setDragPluginId(null);
+                      setDragOverPluginId(null);
+                    }}
                     onClick={() => navigateItem(item)}
                     className={`h-7 px-2.5 rounded-lg text-[12px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
                       active ? "font-semibold shadow-[0_1px_3px_rgba(37,99,235,0.12)]" : "font-medium hover:opacity-90"
-                    }`}
+                    } ${pluginId ? "cursor-pointer active:cursor-grabbing" : ""} ${
+                      isDragOver ? "ring-2 ring-[#2563EB]" : ""
+                    } ${dragPluginId === pluginId ? "opacity-50" : ""}`}
                     style={
                       active
                         ? {

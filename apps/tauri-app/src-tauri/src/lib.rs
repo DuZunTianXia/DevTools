@@ -82,6 +82,15 @@ async fn set_plugin_enabled(
 }
 
 #[tauri::command]
+async fn reorder_plugins(
+    service: State<'_, SharedService>,
+    ordered_ids: Vec<String>,
+) -> Result<Vec<PluginRecord>, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.reorder_plugins(ordered_ids).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
 async fn invoke_plugin_action(
     service: State<'_, SharedService>,
     plugin_id: String,
@@ -432,6 +441,7 @@ pub fn run() {
             check_app_update,
             list_plugins,
             set_plugin_enabled,
+            reorder_plugins,
             invoke_plugin_action,
             create_sample_plugin,
             uninstall_plugin,

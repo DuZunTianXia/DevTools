@@ -54,6 +54,13 @@ impl AppService {
             .map_err(CoreError::System)
     }
 
+    pub fn reorder_plugins(
+        &self,
+        ordered_ids: Vec<String>,
+    ) -> Result<Vec<devtools_core::PluginRecord>, CoreError> {
+        devtools_platform::plugin_host::reorder_plugins(ordered_ids).map_err(CoreError::System)
+    }
+
     pub fn invoke_plugin_action(
         &self,
         plugin_id: &str,

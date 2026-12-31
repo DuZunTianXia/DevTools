@@ -77,6 +77,10 @@ export const apiBridge = {
     });
   },
 
+  async reorderPlugins(orderedIds: string[]): Promise<PluginRecord[]> {
+    return tauriInvoke<PluginRecord[]>("reorder_plugins", { orderedIds });
+  },
+
   async invokePluginAction(
     pluginId: string,
     action: string,

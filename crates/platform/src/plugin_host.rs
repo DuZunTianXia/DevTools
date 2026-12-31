@@ -52,6 +52,8 @@ struct PluginStateStore {
     enabled_map: HashMap<String, bool>,
     #[serde(default)]
     uninstalled_ids: HashSet<String>,
+    #[serde(default)]
+    plugin_order: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -447,8 +449,33 @@ pub fn list_plugins() -> Vec<PluginRecord> {
     scan_plugins_in_dir(&user_root, false, &state, &mut map);
 
     let mut list: Vec<PluginRecord> = map.into_values().collect();
-    list.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+    let order_index: HashMap<&str, usize> = state
+        .plugin_order
+        .iter()
+        .enumerate()
+        .map(|(idx, id)| (id.as_str(), idx))
+        .collect();
+    list.sort_by(|a, b| {
+        let ai = order_index.get(a.id.as_str()).copied().unwrap_or(usize::MAX);
+        let bi = order_index.get(b.id.as_str()).copied().unwrap_or(usize::MAX);
+        ai.cmp(&bi)
+            .then_with(|| a.order.cmp(&b.order))
+            .then_with(|| a.id.cmp(&b.id))
+    });
     list
+}
+
+pub fn reorder_plugins(ordered_ids: Vec<String>) -> Result<Vec<PluginRecord>, String> {
+    let mut state = load_state();
+    let mut seen: HashSet<String> = HashSet::new();
+    let cleaned: Vec<String> = ordered_ids
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && seen.insert(s.clone()))
+        .collect();
+    state.plugin_order = cleaned;
+    save_state(&state)?;
+    Ok(list_plugins())
 }
 
 pub fn set_plugin_enabled(plugin_id: &str, enabled: bool) -> Result<Vec<PluginRecord>, String> {
