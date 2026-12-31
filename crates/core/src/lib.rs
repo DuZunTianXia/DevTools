@@ -23,6 +23,29 @@ pub struct AppSettings {
     pub cache_size_mb: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateAsset {
+    pub name: String,
+    pub download_url: String,
+    #[serde(default)]
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub has_update: bool,
+    pub source: Option<String>,
+    pub release_url: Option<String>,
+    pub release_notes: Option<String>,
+    #[serde(default)]
+    pub assets: Vec<AppUpdateAsset>,
+    pub error: Option<String>,
+}
+
 // ---- Microkernel Plugin System ----
 
 fn default_true() -> bool {

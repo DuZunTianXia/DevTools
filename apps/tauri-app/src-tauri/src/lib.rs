@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use devtools_app_service::AppService;
 use devtools_core::{
-    AppSettings, ApproveSubmissionRequest, MarketFetchResult, MarketSource, PluginInvokeResult,
-    PluginPackageResult, PluginRecord, PluginSubmissionDraft, PluginSubmissionItem,
-    PublishRequest, PublishTargetResult, PublisherConfig, RejectSubmissionRequest,
-    ReviewDownloadResult, SubmissionSubmitResult,
+    AppSettings, AppUpdateCheckResult, ApproveSubmissionRequest, MarketFetchResult, MarketSource,
+    PluginInvokeResult, PluginPackageResult, PluginRecord, PluginSubmissionDraft,
+    PluginSubmissionItem, PublishRequest, PublishTargetResult, PublisherConfig,
+    RejectSubmissionRequest, ReviewDownloadResult, SubmissionSubmitResult,
 };
 use tauri::State;
 
@@ -48,6 +48,15 @@ async fn clear_download_cache(service: State<'_, SharedService>) -> Result<u64, 
 async fn open_data_dir(service: State<'_, SharedService>) -> Result<(), String> {
     let svc = Arc::clone(&service);
     run_blocking(move || svc.open_data_dir().map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+async fn check_app_update(
+    service: State<'_, SharedService>,
+) -> Result<AppUpdateCheckResult, String> {
+    let svc = Arc::clone(&service);
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    run_blocking(move || svc.check_app_update(&current)).await
 }
 
 // ---- Microkernel Plugin Host ----
@@ -420,6 +429,7 @@ pub fn run() {
             save_app_settings,
             clear_download_cache,
             open_data_dir,
+            check_app_update,
             list_plugins,
             set_plugin_enabled,
             invoke_plugin_action,

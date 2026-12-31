@@ -35,6 +35,10 @@ impl AppService {
         devtools_platform::app_settings::open_data_dir().map_err(CoreError::System)
     }
 
+    pub fn check_app_update(&self, current_version: &str) -> devtools_core::AppUpdateCheckResult {
+        devtools_platform::app_settings::check_app_update(current_version)
+    }
+
     // ---- Microkernel Plugin Host ----
 
     pub fn list_plugins(&self) -> Vec<devtools_core::PluginRecord> {

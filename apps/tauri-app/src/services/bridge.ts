@@ -1,5 +1,6 @@
 import {
   AppSettings,
+  AppUpdateCheckResult,
   ApproveSubmissionRequest,
   MarketFetchResult,
   MarketSource,
@@ -53,6 +54,10 @@ export const apiBridge = {
 
   async openDataDir(): Promise<void> {
     await tauriInvoke<void>("open_data_dir");
+  },
+
+  async checkAppUpdate(): Promise<AppUpdateCheckResult> {
+    return tauriInvoke<AppUpdateCheckResult>("check_app_update");
   },
 
   // ---- Microkernel Plugin Host ----

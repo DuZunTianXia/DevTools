@@ -108,3 +108,137 @@ pub fn open_data_dir() -> Result<(), String> {
     let _ = fs::create_dir_all(&root);
     open_directory(&root.to_string_lossy())
 }
+
+// ---- App Self-Update Check (Gitee + GitHub Releases) ----
+
+const OFFICIAL_GITEE_RELEASE_API: &str =
+    "https://gitee.com/api/v5/repos/XiaoLangGittee/DevTools/releases/latest";
+const OFFICIAL_GITHUB_RELEASE_API: &str =
+    "https://api.github.com/repos/DuZunTianXia/DevTools/releases/latest";
+
+fn parse_release_response(
+    current_version: &str,
+    source_name: &str,
+    val: &serde_json::Value,
+) -> Option<devtools_core::AppUpdateCheckResult> {
+    let tag = val.get("tag_name").and_then(|v| v.as_str())?.trim();
+    if tag.is_empty() {
+        return None;
+    }
+    let clean_latest = tag
+        .trim_start_matches('v')
+        .trim_start_matches('V')
+        .to_string();
+    let has_update = crate::plugin_market::is_newer_version(&clean_latest, current_version);
+    let release_url = val
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let release_notes = val
+        .get("body")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let assets = val
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|a| {
+                    let name = a.get("name")?.as_str()?.to_string();
+                    let url = a.get("browser_download_url")?.as_str()?.to_string();
+                    let size = a.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                    Some(devtools_core::AppUpdateAsset {
+                        name,
+                        download_url: url,
+                        size_bytes: size,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Some(devtools_core::AppUpdateCheckResult {
+        current_version: current_version.to_string(),
+        latest_version: Some(clean_latest),
+        has_update,
+        source: Some(source_name.to_string()),
+        release_url,
+        release_notes,
+        assets,
+        error: None,
+    })
+}
+
+pub fn check_app_update(current_version: &str) -> devtools_core::AppUpdateCheckResult {
+    let client = match crate::plugin_publisher::build_http_client() {
+        Ok(c) => c,
+        Err(e) => {
+            return devtools_core::AppUpdateCheckResult {
+                current_version: current_version.to_string(),
+                latest_version: None,
+                has_update: false,
+                source: None,
+                release_url: None,
+                release_notes: None,
+                assets: Vec::new(),
+                error: Some(e),
+            };
+        }
+    };
+
+    let sources = [
+        ("Gitee", OFFICIAL_GITEE_RELEASE_API),
+        ("GitHub", OFFICIAL_GITHUB_RELEASE_API),
+    ];
+    let mut errs = Vec::new();
+    let mut no_release_yet = false;
+
+    for (name, url) in sources {
+        let mut req = client.get(url);
+        if name == "GitHub" {
+            req = req.header("Accept", "application/vnd.github+json");
+        }
+        match req.send() {
+            Ok(resp) => {
+                if resp.status().as_u16() == 404 {
+                    no_release_yet = true;
+                    continue;
+                }
+                if !resp.status().is_success() {
+                    errs.push(format!("{name} 返回 HTTP {}", resp.status()));
+                    continue;
+                }
+                if let Ok(val) = resp.json::<serde_json::Value>() {
+                    if let Some(parsed) = parse_release_response(current_version, name, &val) {
+                        return parsed;
+                    }
+                    no_release_yet = true;
+                } else {
+                    errs.push(format!("{name} 响应 JSON 解析失败"));
+                }
+            }
+            Err(e) => errs.push(format!("连接 {name} 失败: {e}")),
+        }
+    }
+
+    devtools_core::AppUpdateCheckResult {
+        current_version: current_version.to_string(),
+        latest_version: if no_release_yet {
+            Some(current_version.to_string())
+        } else {
+            None
+        },
+        has_update: false,
+        source: None,
+        release_url: Some("https://gitee.com/XiaoLangGittee/DevTools/releases".into()),
+        release_notes: None,
+        assets: Vec::new(),
+        error: if no_release_yet {
+            None
+        } else if errs.is_empty() {
+            Some("未能获取最新版本信息".into())
+        } else {
+            Some(errs.join("；"))
+        },
+    }
+}

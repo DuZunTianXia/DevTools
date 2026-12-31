@@ -5,6 +5,23 @@ export interface AppSettings {
   cacheSizeMb: number;
 }
 
+export interface AppUpdateAsset {
+  name: string;
+  downloadUrl: string;
+  sizeBytes: number;
+}
+
+export interface AppUpdateCheckResult {
+  currentVersion: string;
+  latestVersion?: string | null;
+  hasUpdate: boolean;
+  source?: string | null;
+  releaseUrl?: string | null;
+  releaseNotes?: string | null;
+  assets: AppUpdateAsset[];
+  error?: string | null;
+}
+
 export interface PluginActionDef {
   id: string;
   name: string;

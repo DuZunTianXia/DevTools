@@ -16,9 +16,11 @@ import {
   Plus,
   Copy,
   Check,
+  ExternalLink,
+  Download,
 } from "lucide-react";
 import { AppCubeLogo } from "../components/BrandIcons";
-import { AppSettings, MarketSource } from "../types/domain";
+import { AppSettings, AppUpdateCheckResult, MarketSource } from "../types/domain";
 import { apiBridge } from "../services/bridge";
 
 export const SettingsView: React.FC = () => {
@@ -362,7 +364,25 @@ export const SettingsView: React.FC = () => {
 };
 
 export const AboutView: React.FC = () => {
-  const [checked, setChecked] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateCheckResult | null>(null);
+
+  const handleCheckUpdate = async () => {
+    setChecking(true);
+    try {
+      const res = await apiBridge.checkAppUpdate();
+      setUpdateInfo(res);
+    } catch (e) {
+      setUpdateInfo({
+        currentVersion: "0.1.0",
+        hasUpdate: false,
+        assets: [],
+        error: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div className="h-full flex flex-col">
@@ -377,31 +397,108 @@ export const AboutView: React.FC = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto pr-1 space-y-4 max-w-3xl">
-        <div className="bg-white rounded-xl border border-[#E6EDF7] p-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <AppCubeLogo className="w-14 h-14" />
-            <div>
-              <h2 className="text-[20px] font-bold text-[#1E293B]">工具箱</h2>
-              <p className="text-[13px] text-[#64748B] font-mono mt-0.5">
-                v0.2.0 · Pure Microkernel Plugin Host (Rust + Tauri v2)
-              </p>
+        <div className="bg-white rounded-xl border border-[#E6EDF7] p-6 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <AppCubeLogo className="w-14 h-14" />
+              <div>
+                <h2 className="text-[20px] font-bold text-[#1E293B]">工具箱</h2>
+                <p className="text-[13px] text-[#64748B] font-mono mt-0.5">
+                  v{updateInfo?.currentVersion || "0.1.0"} · Pure Microkernel Plugin Host (Rust + Tauri v2)
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              disabled={checking}
+              onClick={() => void handleCheckUpdate()}
+              className="px-4 py-2 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] disabled:opacity-60 text-[#1A73F8] text-[13px] font-semibold flex items-center gap-1.5"
+            >
+              {checking ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  检查中...
+                </>
+              ) : (
+                "检查更新"
+              )}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setChecked(true)}
-            className="px-4 py-2 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[13px] font-semibold flex items-center gap-1.5"
-          >
-            {checked ? (
-              <>
-                <CheckCircle2 className="w-4 h-4" />
-                已是最新版本
-              </>
-            ) : (
-              "检查更新"
-            )}
-          </button>
+          {updateInfo && updateInfo.error && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12.5px] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="break-all">检查更新失败：{updateInfo.error}</span>
+            </div>
+          )}
+
+          {updateInfo && !updateInfo.error && !updateInfo.hasUpdate && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[12.5px] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                当前已是最新版本（v{updateInfo.currentVersion}）
+                {updateInfo.source ? ` · 检查源：${updateInfo.source}` : ""}
+              </span>
+              {updateInfo.releaseUrl && (
+                <a
+                  href={updateInfo.releaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[12px] text-[#047857] hover:underline inline-flex items-center gap-1 shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Releases
+                </a>
+              )}
+            </div>
+          )}
+
+          {updateInfo && !updateInfo.error && updateInfo.hasUpdate && (
+            <div className="p-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[13.5px] font-bold text-[#1E3A8A]">
+                  发现新版本：v{updateInfo.latestVersion}
+                  {updateInfo.source ? `（${updateInfo.source}）` : ""}
+                </div>
+                {updateInfo.releaseUrl && (
+                  <a
+                    href={updateInfo.releaseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="h-7 px-3 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium inline-flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    前往下载页
+                  </a>
+                )}
+              </div>
+              {updateInfo.releaseNotes && (
+                <pre className="p-3 rounded-lg bg-white/80 border border-[#DBEAFE] text-[12px] text-[#334155] whitespace-pre-wrap font-sans leading-relaxed max-h-40 overflow-y-auto">
+                  {updateInfo.releaseNotes}
+                </pre>
+              )}
+              {updateInfo.assets.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {updateInfo.assets.map((a) => (
+                    <a
+                      key={a.downloadUrl}
+                      href={a.downloadUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F8FAFF] border border-[#BFDBFE] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>
+                        {a.name}
+                        {a.sizeBytes > 0 ? ` (${(a.sizeBytes / 1048576).toFixed(1)} MB)` : ""}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="bg-white rounded-xl border border-[#E6EDF7] p-6 space-y-3">
