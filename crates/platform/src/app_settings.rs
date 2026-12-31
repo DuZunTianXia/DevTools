@@ -8,22 +8,10 @@ use crate::{app_data_dir, open_directory};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct PersistedSettings {
-    #[serde(default = "default_mirror_mode")]
-    mirror_mode: String,
     #[serde(default)]
     http_proxy: String,
-    #[serde(default = "default_true")]
-    auto_backup_env: bool,
     #[serde(default = "default_close_behavior")]
     close_behavior: String,
-}
-
-fn default_mirror_mode() -> String {
-    "cn".into()
-}
-
-fn default_true() -> bool {
-    true
 }
 
 fn default_close_behavior() -> String {
@@ -33,9 +21,7 @@ fn default_close_behavior() -> String {
 impl Default for PersistedSettings {
     fn default() -> Self {
         Self {
-            mirror_mode: default_mirror_mode(),
             http_proxy: String::new(),
-            auto_backup_env: true,
             close_behavior: default_close_behavior(),
         }
     }
@@ -86,13 +72,7 @@ pub fn get_settings() -> AppSettings {
     let p = load_persisted();
     AppSettings {
         data_root: app_data_dir().to_string_lossy().into_owned(),
-        mirror_mode: if p.mirror_mode == "official" {
-            "official".into()
-        } else {
-            "cn".into()
-        },
         http_proxy: p.http_proxy,
-        auto_backup_env: p.auto_backup_env,
         close_behavior: p.close_behavior,
         cache_size_mb: compute_cache_size_mb(),
     }
@@ -100,13 +80,7 @@ pub fn get_settings() -> AppSettings {
 
 pub fn save_settings(input: AppSettings) -> Result<AppSettings, String> {
     let persisted = PersistedSettings {
-        mirror_mode: if input.mirror_mode == "official" {
-            "official".into()
-        } else {
-            "cn".into()
-        },
         http_proxy: input.http_proxy.trim().to_string(),
-        auto_backup_env: input.auto_backup_env,
         close_behavior: if input.close_behavior.trim().is_empty() {
             "tray".into()
         } else {
@@ -114,12 +88,9 @@ pub fn save_settings(input: AppSettings) -> Result<AppSettings, String> {
         },
     };
     let path = settings_file();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let text = serde_json::to_string_pretty(&persisted)
         .map_err(|e| format!("序列化设置失败: {e}"))?;
-    fs::write(&path, text).map_err(|e| format!("保存设置文件失败: {e}"))?;
+    crate::atomic_write_file(&path, &text)?;
     Ok(get_settings())
 }
 

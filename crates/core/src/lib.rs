@@ -18,9 +18,7 @@ pub enum CoreError {
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub data_root: String,
-    pub mirror_mode: String,
     pub http_proxy: String,
-    pub auto_backup_env: bool,
     pub close_behavior: String,
     pub cache_size_mb: u64,
 }

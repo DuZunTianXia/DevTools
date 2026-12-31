@@ -1,8 +1,6 @@
 export interface AppSettings {
   dataRoot: string;
-  mirrorMode: "cn" | "official";
   httpProxy: string;
-  autoBackupEnv: boolean;
   closeBehavior: string;
   cacheSizeMb: number;
 }

@@ -23,9 +23,7 @@ import { apiBridge } from "../services/bridge";
 
 export const SettingsView: React.FC = () => {
   const [dataRoot, setDataRoot] = useState("");
-  const [mirrorMode, setMirrorMode] = useState<"cn" | "official">("cn");
   const [httpProxy, setHttpProxy] = useState("");
-  const [autoBackup, setAutoBackup] = useState(true);
   const [closeBehavior, setCloseBehavior] = useState("tray");
   const [cacheSizeMb, setCacheSizeMb] = useState(0);
   const [marketSources, setMarketSources] = useState<MarketSource[]>([]);
@@ -50,9 +48,7 @@ export const SettingsView: React.FC = () => {
         ]);
         if (!cancelled) {
           setDataRoot(settings.dataRoot);
-          setMirrorMode(settings.mirrorMode === "official" ? "official" : "cn");
           setHttpProxy(settings.httpProxy);
-          setAutoBackup(settings.autoBackupEnv);
           setCloseBehavior(settings.closeBehavior);
           setCacheSizeMb(settings.cacheSizeMb);
           setMarketSources(sources);
@@ -75,9 +71,7 @@ export const SettingsView: React.FC = () => {
     try {
       const payload: AppSettings = {
         dataRoot: dataRoot.trim(),
-        mirrorMode,
         httpProxy: httpProxy.trim(),
-        autoBackupEnv: autoBackup,
         closeBehavior,
         cacheSizeMb,
       };
@@ -86,9 +80,7 @@ export const SettingsView: React.FC = () => {
         apiBridge.saveMarketSources(marketSources),
       ]);
       setDataRoot(saved.dataRoot);
-      setMirrorMode(saved.mirrorMode === "official" ? "official" : "cn");
       setHttpProxy(saved.httpProxy);
-      setAutoBackup(saved.autoBackupEnv);
       setCloseBehavior(saved.closeBehavior);
       setCacheSizeMb(saved.cacheSizeMb);
       setMarketSources(savedSources);
@@ -216,38 +208,19 @@ export const SettingsView: React.FC = () => {
         <section className="bg-white rounded-xl border border-[#E6EDF7] p-5 space-y-4">
           <div className="flex items-center gap-2 text-[14.5px] font-bold text-[#1E293B]">
             <Globe className="w-4 h-4 text-[#1A73F8]" />
-            网络与默认偏好
+            网络代理
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
-                默认镜像偏好
-              </label>
-              <select
-                value={mirrorMode}
-                onChange={(e) =>
-                  setMirrorMode(
-                    e.target.value === "official" ? "official" : "cn"
-                  )
-                }
-                className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#334155]"
-              >
-                <option value="cn">国内镜像加速源（默认）</option>
-                <option value="official">官方原始发布源</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
-                全局 HTTP 代理
-              </label>
-              <input
-                value={httpProxy}
-                onChange={(e) => setHttpProxy(e.target.value)}
-                placeholder="例如 127.0.0.1:7890"
-                className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[13px] text-[#334155] focus:outline-none focus:border-[#1A73F8]"
-              />
-            </div>
+          <div>
+            <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
+              全局 HTTP 代理（用于插件市场拉取、安装包下载与 GitHub / Gitee 发布）
+            </label>
+            <input
+              value={httpProxy}
+              onChange={(e) => setHttpProxy(e.target.value)}
+              placeholder="例如 http://127.0.0.1:7890"
+              className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[13px] text-[#334155] focus:outline-none focus:border-[#1A73F8]"
+            />
           </div>
         </section>
 
