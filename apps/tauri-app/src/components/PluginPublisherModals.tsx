@@ -137,7 +137,7 @@ export const PublisherConfigModal: React.FC<PublisherConfigModalProps> = ({
         <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#FFF7ED] via-white to-[#F8FAFF] flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#F97316] text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Settings2 className="w-4.5 h-4.5" />
+              <Settings2 className="w-[18px] h-[18px]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -603,7 +603,7 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
                 : "bg-gradient-to-br from-[#1A73F8] to-[#3B82F6]"
             }`}>
               {results ? (
-                <CheckCircle2 className="w-4.5 h-4.5" />
+                <CheckCircle2 className="w-[18px] h-[18px]" />
               ) : (
                 <Rocket className="w-4 h-4" />
               )}

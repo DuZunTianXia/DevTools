@@ -567,7 +567,7 @@ export const ReviewQueueModal: React.FC<ReviewQueueModalProps> = ({
         <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#EEF2FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#6366F1] text-white flex items-center justify-center shrink-0 shadow-sm">
-              <ClipboardCheck className="w-4.5 h-4.5" />
+              <ClipboardCheck className="w-[18px] h-[18px]" />
             </div>
             <div>
               <h3 className="text-[15.5px] font-bold text-[#0F172A]">
