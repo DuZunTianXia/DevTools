@@ -63,23 +63,16 @@
   animation: scaleIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Subtle custom scrollbar matching the light blue-white aesthetic */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Hide scrollbars cleanly across the app while keeping full scroll functionality */
+* {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .no-scrollbar {
