@@ -234,11 +234,11 @@ fn build_multipart_file_body(
 
 // ---- Registry JSON Incremental Merge ----
 
-pub fn merge_registry_entry(
+pub fn merge_registry_entry_multi(
     existing_raw: Option<&str>,
     repo_display_name: &str,
     plugin: &PluginRecord,
-    platform_key: &str,
+    platform_keys: &[String],
     download_url: &str,
     sha256: Option<&str>,
     changelog: Option<&str>,
@@ -322,7 +322,9 @@ pub fn merge_registry_entry(
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .ok_or_else(|| "registry.json 条目的 downloads 字段必须是对象".to_string())?;
-        downloads_obj.insert(platform_key.to_string(), json!(download_url));
+        for pk in platform_keys {
+            downloads_obj.insert(pk.clone(), json!(download_url));
+        }
 
         if downloads_obj.contains_key("*") {
             vec!["*".into()]
@@ -339,15 +341,38 @@ pub fn merge_registry_entry(
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .ok_or_else(|| "registry.json 条目的 checksums 字段必须是对象".to_string())?;
-        checksums_obj.insert(platform_key.to_string(), json!(hash.to_ascii_lowercase()));
+        let lower = hash.to_ascii_lowercase();
+        for pk in platform_keys {
+            checksums_obj.insert(pk.clone(), json!(lower));
+        }
     }
 
     if platforms.is_empty() {
-        platforms.push(platform_key.to_string());
+        platforms = platform_keys.to_vec();
     }
     entry.insert("platforms".into(), json!(platforms));
 
     serde_json::to_string_pretty(&root).map_err(|e| format!("序列化 registry.json 失败: {e}"))
+}
+
+pub fn merge_registry_entry(
+    existing_raw: Option<&str>,
+    repo_display_name: &str,
+    plugin: &PluginRecord,
+    platform_key: &str,
+    download_url: &str,
+    sha256: Option<&str>,
+    changelog: Option<&str>,
+) -> Result<String, String> {
+    merge_registry_entry_multi(
+        existing_raw,
+        repo_display_name,
+        plugin,
+        &[platform_key.to_string()],
+        download_url,
+        sha256,
+        changelog,
+    )
 }
 
 // ---- GitHub REST API ----
@@ -761,14 +786,14 @@ fn gitee_put_file(
 
 // ---- Main Publish Orchestrator ----
 
-pub(crate) fn publish_to_single_target(
+pub(crate) fn publish_to_single_target_multi(
     client: &Client,
     target: &PublisherTarget,
     plugin: &PluginRecord,
     pkg: &PluginPackageResult,
     file_name: &str,
     file_bytes: &[u8],
-    platform_key: &str,
+    platform_keys: &[String],
     changelog: &str,
     create_release: bool,
 ) -> PublishTargetResult {
@@ -835,11 +860,11 @@ pub(crate) fn publish_to_single_target(
             None => (None, None),
         };
 
-        let merged_registry = merge_registry_entry(
+        let merged_registry = merge_registry_entry_multi(
             existing_content.as_deref(),
             &target.name,
             plugin,
-            platform_key,
+            platform_keys,
             &download_url,
             pkg.sha256.as_deref(),
             Some(changelog),
@@ -847,7 +872,9 @@ pub(crate) fn publish_to_single_target(
 
         let commit_msg = format!(
             "chore(registry): publish {} v{} ({})",
-            plugin.id, plugin.version, platform_key
+            plugin.id,
+            plugin.version,
+            platform_keys.join(",")
         );
 
         if is_gitee {
@@ -899,6 +926,30 @@ pub(crate) fn publish_to_single_target(
     }
 }
 
+pub(crate) fn publish_to_single_target(
+    client: &Client,
+    target: &PublisherTarget,
+    plugin: &PluginRecord,
+    pkg: &PluginPackageResult,
+    file_name: &str,
+    file_bytes: &[u8],
+    platform_key: &str,
+    changelog: &str,
+    create_release: bool,
+) -> PublishTargetResult {
+    publish_to_single_target_multi(
+        client,
+        target,
+        plugin,
+        pkg,
+        file_name,
+        file_bytes,
+        &[platform_key.to_string()],
+        changelog,
+        create_release,
+    )
+}
+
 pub fn publish_plugin(req: PublishRequest) -> Result<Vec<PublishTargetResult>, String> {
     let plugin = plugin_host::list_plugins()
         .into_iter()
@@ -924,25 +975,35 @@ pub fn publish_plugin(req: PublishRequest) -> Result<Vec<PublishTargetResult>, S
         .ok_or_else(|| "无法读取打包文件名".to_string())?;
     let file_bytes = fs::read(pkg_path).map_err(|e| format!("读取打包文件失败: {e}"))?;
 
-    let platform_key = if req.universal_platform || file_name.contains("-universal.dtplugin") {
-        "*"
+    let valid_selected: Vec<String> = req
+        .platforms
+        .into_iter()
+        .map(|p| p.trim().to_ascii_lowercase())
+        .filter(|p| matches!(p.as_str(), "windows" | "macos" | "linux"))
+        .collect();
+
+    let platform_keys: Vec<String> = if !valid_selected.is_empty() {
+        valid_selected
+    } else if req.universal_platform || file_name.contains("-universal.dtplugin") {
+        vec!["windows".into(), "macos".into(), "linux".into()]
     } else {
-        current_os_name()
+        vec![current_os_name().to_string()]
     };
+
     let changelog = req.changelog.as_deref().unwrap_or("");
     let client = build_http_client()?;
 
     let results = targets
         .iter()
         .map(|target| {
-            publish_to_single_target(
+            publish_to_single_target_multi(
                 &client,
                 target,
                 &plugin,
                 &pkg,
                 &file_name,
                 &file_bytes,
-                platform_key,
+                &platform_keys,
                 changelog,
                 req.create_release,
             )

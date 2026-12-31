@@ -25,6 +25,7 @@ import {
   PublisherTarget,
 } from "../types/domain";
 import { apiBridge } from "../services/bridge";
+import { useToast } from "./Toast";
 
 interface PublisherConfigModalProps {
   open: boolean;
@@ -476,6 +477,12 @@ interface PublishPluginModalProps {
   onAddMarketSource?: (name: string, rawUrl: string) => Promise<void>;
 }
 
+const OS_OPTIONS: Array<{ key: "windows" | "macos" | "linux"; label: string }> = [
+  { key: "windows", label: "Windows" },
+  { key: "macos", label: "macOS" },
+  { key: "linux", label: "Linux" },
+];
+
 export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
   plugin,
   targets,
@@ -483,9 +490,12 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
   onOpenConfig,
   onAddMarketSource,
 }) => {
+  const toast = useToast();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<
+    Array<"windows" | "macos" | "linux">
+  >(["windows"]);
   const [changelog, setChangelog] = useState("");
-  const [universalPlatform, setUniversalPlatform] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<PublishTargetResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -495,7 +505,16 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
     if (!plugin) return;
     setSelectedIds(targets.filter((t) => t.enabled).map((t) => t.id));
     setChangelog(`发布 ${plugin.name} v${plugin.version}`);
-    setUniversalPlatform(plugin.distribution === "ui_only" || plugin.kind === "ui_tool");
+    const rawPlats = (plugin.platforms || []).map((p) => p.toLowerCase());
+    if (rawPlats.includes("*") || rawPlats.length === 0) {
+      setSelectedPlatforms(["windows", "macos", "linux"]);
+    } else {
+      const mapped = rawPlats.filter(
+        (p): p is "windows" | "macos" | "linux" =>
+          p === "windows" || p === "macos" || p === "linux"
+      );
+      setSelectedPlatforms(mapped.length > 0 ? mapped : ["windows"]);
+    }
     setResults(null);
     setError(null);
   }, [plugin, targets]);
@@ -508,9 +527,22 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
     );
   };
 
+  const togglePlatform = (key: "windows" | "macos" | "linux") => {
+    setSelectedPlatforms((prev) => {
+      if (prev.includes(key)) {
+        return prev.length > 1 ? prev.filter((x) => x !== key) : prev;
+      }
+      return [...prev, key];
+    });
+  };
+
   const handlePublish = async () => {
     if (selectedIds.length === 0) {
       setError("请至少选择一个发布目标");
+      return;
+    }
+    if (selectedPlatforms.length === 0) {
+      setError("请至少选择一个支持平台");
       return;
     }
     setError(null);
@@ -522,21 +554,36 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
         targetIds: selectedIds,
         changelog,
         createRelease: true,
-        universalPlatform,
+        universalPlatform: selectedPlatforms.length === 3,
+        platforms: selectedPlatforms,
       });
       setResults(res);
+      const okCount = res.filter((r) => r.ok).length;
+      if (okCount === res.length) {
+        toast.success(`「${plugin.name}」v${plugin.version} 已全部发布成功（${okCount}/${res.length}）`);
+      } else if (okCount > 0) {
+        toast.warning(`部分成功：${okCount}/${res.length} 个市场源发布完成`);
+      } else {
+        toast.error(`发布失败：所有目标均未能完成`);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPublishing(false);
     }
   };
 
-  const handleCopy = (text: string) => {
+  const handleCopy = (text: string, label = "已复制到剪贴板") => {
     void navigator.clipboard.writeText(text);
     setCopiedUrl(text);
+    toast.success(label);
     setTimeout(() => setCopiedUrl(null), 1500);
   };
+
+  const okCount = results ? results.filter((r) => r.ok).length : 0;
+  const totalCount = results ? results.length : 0;
 
   return (
     <div
@@ -545,15 +592,25 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#EBF3FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3">
+      <div className="w-full max-w-xl max-h-[88vh] bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.22)] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#EBF3FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1A73F8] to-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Rocket className="w-4 h-4" />
+            <div className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${
+              results
+                ? okCount === totalCount
+                  ? "bg-gradient-to-br from-[#059669] to-[#10B981]"
+                  : "bg-gradient-to-br from-[#D97706] to-[#F59E0B]"
+                : "bg-gradient-to-br from-[#1A73F8] to-[#3B82F6]"
+            }`}>
+              {results ? (
+                <CheckCircle2 className="w-4.5 h-4.5" />
+              ) : (
+                <Rocket className="w-4 h-4" />
+              )}
             </div>
             <div className="min-w-0">
               <h3 className="text-[15px] font-bold text-[#0F172A] truncate">
-                发布到市场：{plugin.name}
+                {results ? `发布结果：${plugin.name}` : `发布到市场：${plugin.name}`}
               </h3>
               <p className="text-[11.5px] text-[#64748B] mt-0.5 font-mono truncate">
                 {plugin.id} · v{plugin.version}
@@ -570,151 +627,116 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-4 max-h-[68vh] overflow-y-auto bg-[#F8FAFD]">
+        <div className="p-6 space-y-4 overflow-y-auto bg-[#F8FAFD] flex-1 min-h-0">
           {error && (
             <div className="px-3.5 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+              <span className="break-all">{error}</span>
             </div>
           )}
 
-          {targets.length === 0 ? (
-            <div className="p-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-white text-center space-y-2.5">
-              <div className="text-[13px] font-medium text-[#334155]">
-                还没有配置 GitHub 或 Gitee 发布仓库
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenConfig();
-                }}
-                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-semibold"
+          {results ? (
+            /* ---- Focused Results View ---- */
+            <div className="space-y-3">
+              <div
+                className={`px-4 py-3 rounded-xl border flex items-center justify-between gap-3 ${
+                  okCount === totalCount
+                    ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                    : okCount > 0
+                    ? "bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]"
+                    : "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                }`}
               >
-                前往发布配置
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="text-[12px] font-semibold text-[#334155]">
-                选择发布目标（支持双端同时发布）
+                <div className="text-[13px] font-bold">
+                  {okCount === totalCount
+                    ? "全部市场源发布成功"
+                    : okCount > 0
+                    ? "部分市场源发布成功"
+                    : "发布失败"}
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/80 text-[11.5px] font-mono font-semibold">
+                  {okCount} / {totalCount}
+                </span>
               </div>
-              <div className="space-y-2">
-                {targets.map((t) => {
-                  const checked = selectedIds.includes(t.id);
-                  const isGitee = t.provider === "gitee";
-                  return (
-                    <label
-                      key={t.id}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border bg-white cursor-pointer transition-all ${
-                        checked
-                          ? "border-[#1A73F8] ring-2 ring-[#1A73F8]/10"
-                          : "border-[#DCE6F5] hover:border-[#93C5FD]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleId(t.id)}
-                          className="accent-[#1A73F8]"
-                        />
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            isGitee
-                              ? "bg-[#C71D23] text-white"
-                              : "bg-[#0F172A] text-white"
-                          }`}
-                        >
-                          {t.provider}
-                        </span>
-                        <span className="text-[12.5px] font-semibold text-[#0F172A] truncate">
-                          {t.name}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono text-[#64748B] shrink-0 ml-2">
-                        {t.owner}/{t.repo}@{t.branch}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
-          <div className="space-y-1.5">
-            <div className="text-[12px] font-semibold text-[#334155]">
-              更新日志 (changelog)
-            </div>
-            <textarea
-              rows={3}
-              value={changelog}
-              onChange={(e) => setChangelog(e.target.value)}
-              placeholder="描述本版本新增功能或修复内容..."
-              className="w-full p-3 rounded-xl border border-[#DCE6F5] bg-white text-[12.5px] outline-none focus:border-[#1A73F8] transition-colors"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-[12px] text-[#475569] cursor-pointer px-1">
-            <input
-              type="checkbox"
-              checked={universalPlatform}
-              onChange={(e) => setUniversalPlatform(e.target.checked)}
-              className="accent-[#1A73F8]"
-            />
-            标记为全平台通用包（在 registry.json 中写入平台键 `*`）
-          </label>
-
-          {results && (
-            <div className="space-y-2.5 pt-1">
-              <div className="text-[12px] font-semibold text-[#0F172A]">发布结果</div>
               {results.map((r) => (
                 <div
                   key={r.targetId}
-                  className={`p-3.5 rounded-xl border text-[12px] space-y-1.5 ${
-                    r.ok
-                      ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
-                      : "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
+                  className={`p-4 rounded-2xl border bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] space-y-2.5 ${
+                    r.ok ? "border-[#A7F3D0]" : "border-[#FECACA]"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    {r.ok ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                    )}
-                    <span>
-                      {r.targetName} ({r.provider})
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {r.ok ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
+                      )}
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                          r.provider === "gitee"
+                            ? "bg-[#C71D23] text-white"
+                            : "bg-[#0F172A] text-white"
+                        }`}
+                      >
+                        {r.provider}
+                      </span>
+                      <span className="text-[13px] font-semibold text-[#0F172A] truncate">
+                        {r.targetName}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[11px] font-semibold shrink-0 ${
+                        r.ok ? "text-[#059669]" : "text-[#DC2626]"
+                      }`}
+                    >
+                      {r.ok ? "成功" : "失败"}
                     </span>
                   </div>
-                  <div className="text-[11.5px] break-all">{r.message}</div>
+
+                  <div className="text-[12px] text-[#475569] break-all">{r.message}</div>
+
                   {r.sha256 && (
-                    <div className="text-[10.5px] font-mono opacity-80 break-all">
-                      SHA-256: {r.sha256}
-                    </div>
-                  )}
-                  {r.ok && r.registryRawUrl && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#EDF2FA] text-[11px] font-mono text-[#64748B]">
+                      <span className="truncate" title={r.sha256}>
+                        SHA-256: {r.sha256.slice(0, 20)}...{r.sha256.slice(-10)}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => handleCopy(r.registryRawUrl!)}
-                        className="h-6 px-2.5 rounded-md bg-white/90 hover:bg-white border border-current/20 text-[11px] font-medium inline-flex items-center gap-1"
+                        onClick={() => handleCopy(r.sha256!, "已复制完整 SHA-256")}
+                        className="text-[#1A73F8] hover:underline shrink-0 font-sans font-medium"
+                      >
+                        复制摘要
+                      </button>
+                    </div>
+                  )}
+
+                  {r.ok && r.registryRawUrl && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(r.registryRawUrl!, "已复制 registry.json 地址")}
+                        className="h-7 px-2.5 rounded-lg bg-[#F4F7FC] hover:bg-[#EBF3FF] border border-[#DCE6F5] text-[#334155] hover:text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
                       >
                         {copiedUrl === r.registryRawUrl ? (
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3 h-3 text-[#059669]" />
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}
-                        复制 registry.json 地址
+                        复制索引地址
                       </button>
                       {onAddMarketSource && (
                         <button
                           type="button"
-                          onClick={() => void onAddMarketSource(r.targetName, r.registryRawUrl!)}
-                          className="h-6 px-2.5 rounded-md bg-white/90 hover:bg-white border border-current/20 text-[11px] font-medium inline-flex items-center gap-1"
+                          onClick={async () => {
+                            await onAddMarketSource(r.targetName, r.registryRawUrl!);
+                            toast.success(`已将「${r.targetName}」加入本机市场源`);
+                          }}
+                          className="h-7 px-2.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DBEAFE] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
                         >
                           <Globe className="w-3 h-3" />
-                          加入本机市场源
+                          加入市场源
                         </button>
                       )}
                       {r.releaseUrl && (
@@ -722,10 +744,10 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
                           href={r.releaseUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="h-6 px-2.5 rounded-md bg-white/90 hover:bg-white border border-current/20 text-[11px] font-medium inline-flex items-center gap-1"
+                          className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#334155] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
                         >
                           <ExternalLink className="w-3 h-3" />
-                          打开 Release
+                          查看 Release
                         </a>
                       )}
                     </div>
@@ -733,35 +755,181 @@ export const PublishPluginModal: React.FC<PublishPluginModalProps> = ({
                 </div>
               ))}
             </div>
+          ) : (
+            /* ---- Form View ---- */
+            <>
+              {targets.length === 0 ? (
+                <div className="p-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-white text-center space-y-2.5">
+                  <div className="text-[13px] font-medium text-[#334155]">
+                    还没有配置 GitHub 或 Gitee 发布仓库
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenConfig();
+                    }}
+                    className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-semibold"
+                  >
+                    前往发布配置
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-[#334155]">
+                      发布目标（支持双端同时发布）
+                    </span>
+                    <span className="text-[11px] text-[#94A3B8]">
+                      已选 {selectedIds.length} / {targets.length}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {targets.map((t) => {
+                      const checked = selectedIds.includes(t.id);
+                      const isGitee = t.provider === "gitee";
+                      return (
+                        <label
+                          key={t.id}
+                          className={`flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border bg-white cursor-pointer transition-all ${
+                            checked
+                              ? "border-[#1A73F8] ring-2 ring-[#1A73F8]/10"
+                              : "border-[#DCE6F5] hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleId(t.id)}
+                            className="accent-[#1A73F8] mt-1 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                                  isGitee
+                                    ? "bg-[#C71D23] text-white"
+                                    : "bg-[#0F172A] text-white"
+                                }`}
+                              >
+                                {t.provider}
+                              </span>
+                              <span className="text-[12.5px] font-semibold text-[#0F172A] truncate">
+                                {t.name}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-[#64748B] truncate">
+                              {t.owner}/{t.repo}@{t.branch}
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-[#334155]">
+                    支持平台
+                  </span>
+                  <span className="text-[11px] text-[#94A3B8]">
+                    {selectedPlatforms.length === 3
+                      ? "全部三平台"
+                      : `已选 ${selectedPlatforms.length} 个平台`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {OS_OPTIONS.map((opt) => {
+                    const active = selectedPlatforms.includes(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => togglePlatform(opt.key)}
+                        className={`h-9 rounded-xl border text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                          active
+                            ? "bg-[#EBF3FF] border-[#1A73F8] text-[#1A73F8] shadow-[0_1px_4px_rgba(26,115,248,0.12)]"
+                            : "bg-white border-[#DCE6F5] text-[#64748B] hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[12px] font-semibold text-[#334155]">
+                  更新日志 (changelog)
+                </div>
+                <textarea
+                  rows={3}
+                  value={changelog}
+                  onChange={(e) => setChangelog(e.target.value)}
+                  placeholder="描述本版本新增功能或修复内容..."
+                  className="w-full p-3 rounded-xl border border-[#DCE6F5] bg-white text-[12.5px] outline-none focus:border-[#1A73F8] transition-colors"
+                />
+              </div>
+            </>
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#E5ECF6] bg-white flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 px-4 rounded-lg border border-[#DCE6F5] bg-white hover:bg-[#F1F5F9] text-[12.5px] font-medium text-[#475569] transition-colors"
-          >
-            关闭
-          </button>
-          <button
-            type="button"
-            disabled={publishing || targets.length === 0 || selectedIds.length === 0}
-            onClick={() => void handlePublish()}
-            className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(26,115,248,0.25)] disabled:opacity-50 transition-colors"
-          >
-            {publishing ? (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>打包并发布中...</span>
-              </>
-            ) : (
-              <>
-                <Rocket className="w-3.5 h-3.5" />
-                <span>一键打包并发布</span>
-              </>
-            )}
-          </button>
+        <div className="px-6 py-3.5 border-t border-[#E5ECF6] bg-white flex items-center justify-end gap-2 shrink-0">
+          {results ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setResults(null)}
+                className="h-8 px-4 rounded-lg border border-[#DCE6F5] bg-white hover:bg-[#F1F5F9] text-[12.5px] font-medium text-[#475569] transition-colors"
+              >
+                返回修改
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12.5px] font-semibold transition-colors"
+              >
+                完成
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-8 px-4 rounded-lg border border-[#DCE6F5] bg-white hover:bg-[#F1F5F9] text-[12.5px] font-medium text-[#475569] transition-colors"
+              >
+                关闭
+              </button>
+              <button
+                type="button"
+                disabled={
+                  publishing ||
+                  targets.length === 0 ||
+                  selectedIds.length === 0 ||
+                  selectedPlatforms.length === 0
+                }
+                onClick={() => void handlePublish()}
+                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(26,115,248,0.25)] disabled:opacity-50 transition-colors"
+              >
+                {publishing ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>打包并发布中...</span>
+                  </>
+                ) : (
+                  <>
+                    <Rocket className="w-3.5 h-3.5" />
+                    <span>一键打包并发布</span>
+                  </>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -167,6 +167,7 @@ export interface PublishRequest {
   changelog?: string | null;
   createRelease: boolean;
   universalPlatform: boolean;
+  platforms?: Array<"windows" | "macos" | "linux">;
 }
 
 export interface PublishTargetResult {

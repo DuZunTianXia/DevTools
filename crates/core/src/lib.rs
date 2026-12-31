@@ -309,9 +309,12 @@ pub struct PublishRequest {
     pub changelog: Option<String>,
     #[serde(default = "default_true")]
     pub create_release: bool,
-    /// If true, publish the asset under platform key "*" (e.g. universal UI plugins).
+    /// Legacy flag: if true and `platforms` is empty, publish under "*".
     #[serde(default)]
     pub universal_platform: bool,
+    /// Explicitly selected target OS list: subset of ["windows", "macos", "linux"].
+    #[serde(default)]
+    pub platforms: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
