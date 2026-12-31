@@ -276,6 +276,37 @@ export default function App() {
   const enabledPluginCount = plugins.filter((p) => p.enabled).length;
   const isEdgeToEdge = route.page === "plugin_ui";
 
+  // Dedicated floating / standalone plugin window mode (`?pluginWindow=<pluginId>`)
+  const standalonePluginId = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("pluginWindow");
+    } catch {
+      return null;
+    }
+  }, []);
+
+  if (standalonePluginId) {
+    const target = plugins.find((p) => p.id === standalonePluginId);
+    return (
+      <div
+        className="h-screen w-screen overflow-hidden"
+        style={{ backgroundColor: "var(--dt-surface)", color: "var(--dt-text)" }}
+      >
+        {target ? (
+          <PluginContainerView
+            plugin={target}
+            launchParams={pluginLaunchParams[target.id] ?? null}
+            onOpenPlugin={openPluginById}
+          />
+        ) : (
+          <div className="h-full flex items-center justify-center text-[13px] opacity-70">
+            正在加载插件独立窗口...
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className="h-screen w-screen flex flex-col overflow-hidden select-none"

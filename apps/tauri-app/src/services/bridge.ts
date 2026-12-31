@@ -75,6 +75,22 @@ export const apiBridge = {
     await tauriInvoke<void>("set_plugin_tray_items", { pluginId, items });
   },
 
+  async openPluginWindow(opts: {
+    pluginId: string;
+    label?: string;
+    title?: string;
+    width?: number;
+    height?: number;
+    alwaysOnTop?: boolean;
+    decorations?: boolean;
+  }): Promise<string> {
+    return tauriInvoke<string>("open_plugin_window", opts);
+  },
+
+  async closePluginWindow(label: string): Promise<void> {
+    await tauriInvoke<void>("close_plugin_window", { label });
+  },
+
   // ---- Microkernel Plugin Host ----
 
   async listPlugins(): Promise<PluginRecord[]> {

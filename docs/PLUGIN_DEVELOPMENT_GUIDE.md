@@ -164,6 +164,8 @@ my-plugin/
 | `background:daemon` | 配合 `autoStart: true` + `persistent: true` 在宿主启动时自动后台拉起进程 | Manifest 声明即可 |
 | `system:autostart` | 查询/设置工具箱开机自动启动 | `DevToolsHost.system.getAutostart()` / `setAutostart()` |
 | `notify:send` | 发送操作系统原生桌面通知 | `DevToolsHost.notify(title, body)` |
+| `process:admin` | 申请系统管理员提权执行命令（Windows UAC / macOS 密码 / Linux pkexec，可改 HKLM 注册表、hosts、系统环境变量、TUN 网卡） | `DevToolsHost.execElevated(program, args, cwd)` |
+| `window:open` | 弹出独立插件窗口或置顶无边框悬浮窗（如流量监控球） | `DevToolsHost.window.open(opts)` / `close(label)` |
 | `rpc:stdio` | 声明提供 Stdio JSON-RPC 后端 | `DevToolsHost.invokeBackend()` / 运行台 / 跨插件调用 |
 
 > **免权基础能力**：读取/保存自身配置（`DevToolsHost.settings.*`）、写入剪贴板（`DevToolsHost.copyText()`）、读取自身上下文（`DevToolsHost.getContext()`）无需额外声明权限。

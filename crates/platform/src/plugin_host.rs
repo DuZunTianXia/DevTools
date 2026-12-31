@@ -846,6 +846,81 @@ pub fn exec_plugin_command(
     }))
 }
 
+/// Execute a command with OS administrator elevation (Windows UAC / macOS osascript / Linux pkexec).
+pub fn exec_plugin_command_elevated(
+    plugin: &PluginRecord,
+    program: &str,
+    args: &[String],
+    cwd: Option<&str>,
+) -> Result<serde_json::Value, String> {
+    let start = Instant::now();
+    let work_dir = cwd.or(plugin.plugin_dir.as_deref()).unwrap_or(".");
+
+    #[cfg(target_os = "windows")]
+    let output = {
+        let esc_ps = |s: &str| s.replace('\'', "''");
+        let joined_args = args
+            .iter()
+            .map(|a| format!("'{}'", esc_ps(a)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let script = if args.is_empty() {
+            format!(
+                "$p = Start-Process -FilePath '{}' -WorkingDirectory '{}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+                esc_ps(program),
+                esc_ps(work_dir)
+            )
+        } else {
+            format!(
+                "$p = Start-Process -FilePath '{}' -ArgumentList @({}) -WorkingDirectory '{}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+                esc_ps(program),
+                joined_args,
+                esc_ps(work_dir)
+            )
+        };
+        Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("拉起 UAC 提权执行 `{program}` 失败: {e}"))?
+    };
+
+    #[cfg(target_os = "macos")]
+    let output = {
+        let full = std::iter::once(program)
+            .chain(args.iter().map(String::as_str))
+            .map(|s| format!("'{}'", s.replace('\'', "'\\''")))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let script = format!(
+            "do shell script \"cd '{}' && {}\" with administrator privileges",
+            work_dir.replace('\'', "'\\''"),
+            full.replace('"', "\\\"")
+        );
+        Command::new("osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|e| format!("拉起 macOS 提权执行 `{program}` 失败: {e}"))?
+    };
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let output = {
+        let mut cmd = Command::new("pkexec");
+        cmd.arg(program).args(args).current_dir(work_dir);
+        cmd.output()
+            .map_err(|e| format!("拉起 pkexec 提权执行 `{program}` 失败: {e}"))?
+    };
+
+    Ok(serde_json::json!({
+        "ok": output.status.success(),
+        "exitCode": output.status.code().unwrap_or(-1),
+        "stdout": String::from_utf8_lossy(&output.stdout).to_string(),
+        "stderr": String::from_utf8_lossy(&output.stderr).to_string(),
+        "durationMs": start.elapsed().as_millis() as u64,
+        "elevated": true,
+    }))
+}
+
 /// Compile a Rust native plugin in-place via `cargo build --release`.
 pub fn build_plugin(plugin_id: &str) -> Result<String, String> {
     let plugins = list_plugins();

@@ -11,7 +11,7 @@ use devtools_core::{
 use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 type SharedService = Arc<AppService>;
 
@@ -109,6 +109,70 @@ fn set_plugin_tray_items(
         }
     }
     rebuild_tray_menu(&app, &registry);
+    Ok(())
+}
+
+#[tauri::command]
+fn open_plugin_window(
+    app: AppHandle,
+    service: State<'_, SharedService>,
+    plugin_id: String,
+    label: Option<String>,
+    title: Option<String>,
+    width: Option<f64>,
+    height: Option<f64>,
+    always_on_top: Option<bool>,
+    decorations: Option<bool>,
+) -> Result<String, String> {
+    let plugin = service
+        .list_plugins()
+        .into_iter()
+        .find(|p| p.id == plugin_id)
+        .ok_or_else(|| format!("未找到插件: {plugin_id}"))?;
+    let allowed = plugin
+        .permissions
+        .iter()
+        .any(|p| p == "window:open" || p == "*");
+    if !allowed {
+        return Err(format!("权限拒绝：插件「{}」未声明 window:open 权限", plugin.name));
+    }
+
+    let safe_label = {
+        let raw = label
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| format!("plugin-{}", plugin.id.replace('.', "-")));
+        raw.chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+            .collect::<String>()
+    };
+
+    if let Some(existing) = app.get_webview_window(&safe_label) {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(safe_label);
+    }
+
+    let url_str = format!("index.html?pluginWindow={}", plugin.id);
+    let win_title = title.unwrap_or_else(|| plugin.name.clone());
+    WebviewWindowBuilder::new(&app, &safe_label, WebviewUrl::App(url_str.into()))
+        .title(&win_title)
+        .inner_size(width.unwrap_or(420.0).max(160.0), height.unwrap_or(320.0).max(100.0))
+        .always_on_top(always_on_top.unwrap_or(false))
+        .decorations(decorations.unwrap_or(true))
+        .resizable(true)
+        .center()
+        .build()
+        .map_err(|e| format!("创建插件独立窗口失败: {e}"))?;
+
+    Ok(safe_label)
+}
+
+#[tauri::command]
+fn close_plugin_window(app: AppHandle, label: String) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window(&label) {
+        let _ = win.close();
+    }
     Ok(())
 }
 
@@ -602,6 +666,8 @@ pub fn run() {
             get_autostart_enabled,
             set_autostart_enabled,
             set_plugin_tray_items,
+            open_plugin_window,
+            close_plugin_window,
             list_plugins,
             set_plugin_enabled,
             reorder_plugins,

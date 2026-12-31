@@ -361,6 +361,27 @@ impl AppService {
                 devtools_platform::plugin_host::exec_plugin_command(&plugin, program, &args, cwd)
                     .map_err(CoreError::System)
             }
+            "process.execElevated" => {
+                let plugin = require("process:admin")?;
+                let program = params
+                    .get("program")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| CoreError::System("缺少 program 参数".into()))?;
+                let args: Vec<String> = params
+                    .get("args")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|x| x.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let cwd = params.get("cwd").and_then(|v| v.as_str());
+                devtools_platform::plugin_host::exec_plugin_command_elevated(
+                    &plugin, program, &args, cwd,
+                )
+                .map_err(CoreError::System)
+            }
             "shell.openDir" => {
                 require("shell:open")?;
                 let path = params

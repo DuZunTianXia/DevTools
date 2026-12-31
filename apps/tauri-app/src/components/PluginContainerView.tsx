@@ -153,6 +153,13 @@ function buildInjectedHead(
     exec: function(program, args, cwd) {
       return sendRequest("host_call", "process.exec", { program: String(program), args: args || [], cwd: cwd || undefined });
     },
+    execElevated: function(program, args, cwd) {
+      return sendRequest("host_call", "process.execElevated", { program: String(program), args: args || [], cwd: cwd || undefined });
+    },
+    window: {
+      open: function(opts) { return sendRequest("host_call", "window.open", opts || {}); },
+      close: function(label) { return sendRequest("host_call", "window.close", { label: String(label || "") }); }
+    },
     ui: {
       getTheme: function() { return sendRequest("host_call", "ui.getTheme", {}); },
       applyTheme: function(tokens) { return sendRequest("host_call", "ui.applyTheme", { tokens: tokens || {} }); },
@@ -455,6 +462,26 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
               })
             );
             reply(true, { applied: true, tokens: safeTokens });
+            return;
+          }
+
+          if (method === "window.open") {
+            const label = await apiBridge.openPluginWindow({
+              pluginId: plugin.id,
+              label: typeof params.label === "string" ? params.label : undefined,
+              title: typeof params.title === "string" ? params.title : undefined,
+              width: typeof params.width === "number" ? params.width : undefined,
+              height: typeof params.height === "number" ? params.height : undefined,
+              alwaysOnTop: Boolean(params.alwaysOnTop),
+              decorations: params.decorations !== false,
+            });
+            reply(true, { opened: true, label });
+            return;
+          }
+
+          if (method === "window.close") {
+            await apiBridge.closePluginWindow(String(params.label || ""));
+            reply(true, { closed: true });
             return;
           }
 

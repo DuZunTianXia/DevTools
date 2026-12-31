@@ -105,6 +105,8 @@ export const PERMISSION_META: Record<
   "background:daemon": { label: "后台自启守护", tone: "rose" },
   "system:autostart": { label: "开机自启控制", tone: "rose" },
   "notify:send": { label: "系统通知推送", tone: "blue" },
+  "process:admin": { label: "管理员提权执行", tone: "rose" },
+  "window:open": { label: "独立悬浮窗", tone: "amber" },
 };
 
 export const PLATFORM_LABELS: Record<string, string> = {
