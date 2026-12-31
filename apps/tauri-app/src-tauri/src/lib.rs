@@ -169,8 +169,33 @@ fn open_plugin_window(
 }
 
 #[tauri::command]
-fn close_plugin_window(app: AppHandle, label: String) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window(&label) {
+fn close_plugin_window(
+    app: AppHandle,
+    service: State<'_, SharedService>,
+    plugin_id: String,
+    label: String,
+) -> Result<(), String> {
+    let plugin = service
+        .list_plugins()
+        .into_iter()
+        .find(|p| p.id == plugin_id)
+        .ok_or_else(|| format!("未找到插件: {plugin_id}"))?;
+    let allowed = plugin
+        .permissions
+        .iter()
+        .any(|p| p == "window:open" || p == "*");
+    if !allowed {
+        return Err(format!("权限拒绝：插件「{}」未声明 window:open 权限", plugin.name));
+    }
+    let safe_label: String = label
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .collect();
+    if safe_label.is_empty() || safe_label.eq_ignore_ascii_case("main") {
+        return Err("禁止插件关闭主窗口 (main)".into());
+    }
+    if let Some(win) = app.get_webview_window(&safe_label) {
         let _ = win.close();
     }
     Ok(())

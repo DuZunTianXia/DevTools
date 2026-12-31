@@ -87,8 +87,8 @@ export const apiBridge = {
     return tauriInvoke<string>("open_plugin_window", opts);
   },
 
-  async closePluginWindow(label: string): Promise<void> {
-    await tauriInvoke<void>("close_plugin_window", { label });
+  async closePluginWindow(pluginId: string, label: string): Promise<void> {
+    await tauriInvoke<void>("close_plugin_window", { pluginId, label });
   },
 
   async emitPluginBusEvent(

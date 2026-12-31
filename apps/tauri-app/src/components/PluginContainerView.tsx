@@ -511,7 +511,7 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
           }
 
           if (method === "window.close") {
-            await apiBridge.closePluginWindow(String(params.label || ""));
+            await apiBridge.closePluginWindow(plugin.id, String(params.label || ""));
             reply(true, { closed: true });
             return;
           }

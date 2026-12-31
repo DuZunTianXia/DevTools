@@ -1334,7 +1334,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
               onClick={() => setViewMode("installed")}
               className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
                 viewMode === "installed"
-                  ? "bg-white text-[#1A73F8] font-bold shadow-xs"
+                  ? "bg-white text-[#1A73F8] font-bold shadow-sm"
                   : "text-[#475569] hover:text-[#1E293B] font-medium"
               }`}
             >
@@ -1346,7 +1346,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
               onClick={() => setViewMode("market")}
               className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
                 viewMode === "market"
-                  ? "bg-white text-[#1A73F8] font-bold shadow-xs"
+                  ? "bg-white text-[#1A73F8] font-bold shadow-sm"
                   : "text-[#475569] hover:text-[#1E293B] font-medium"
               }`}
             >
