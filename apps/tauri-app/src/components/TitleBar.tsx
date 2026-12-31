@@ -37,25 +37,35 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     <header
       data-tauri-drag-region
       className={`${
-        centerNav ? "h-12" : "h-10"
-      } w-full flex items-center justify-between gap-3 px-3.5 bg-[#F2F6FC] select-none shrink-0`}
+        centerNav ? "h-[50px]" : "h-10"
+      } w-full flex items-center justify-between gap-3 px-3.5 select-none shrink-0`}
+      style={{
+        backgroundColor: "var(--dt-titlebar-bg, var(--dt-bg))",
+        color: "var(--dt-text)",
+      }}
     >
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
         {onBrandClick ? (
           <button
             type="button"
             onClick={onBrandClick}
-            className="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-white/70 transition-colors"
+            className="flex items-center gap-2 px-2 py-1 rounded-xl hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
           >
-            <AppCubeLogo className="w-5 h-5" />
-            <span className="text-[13.5px] font-bold text-[#1E293B] tracking-wide">
+            <AppCubeLogo className="w-5 h-5 shrink-0" />
+            <span
+              className="text-[13.5px] font-bold tracking-wide whitespace-nowrap"
+              style={{ color: "var(--dt-text)" }}
+            >
               工具箱
             </span>
           </button>
         ) : (
-          <div data-tauri-drag-region className="flex items-center gap-2 pointer-events-none">
-            <AppCubeLogo className="w-5 h-5" />
-            <span className="text-[13px] font-semibold text-[#1E293B] tracking-wide">
+          <div data-tauri-drag-region className="flex items-center gap-2 pointer-events-none whitespace-nowrap">
+            <AppCubeLogo className="w-5 h-5 shrink-0" />
+            <span
+              className="text-[13px] font-semibold tracking-wide whitespace-nowrap"
+              style={{ color: "var(--dt-text)" }}
+            >
               工具箱
             </span>
           </div>
@@ -65,21 +75,27 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       {centerNav && (
         <div
           data-tauri-drag-region
-          className="flex-1 min-w-0 flex items-center justify-center"
+          className="flex-1 min-w-0 flex items-center justify-center px-1 overflow-hidden"
         >
           {centerNav}
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
         {rightActions}
-        {rightActions && <span className="w-px h-4 bg-[#D8E2F0] mx-1" />}
-        <div className="flex items-center gap-0.5">
+        {rightActions && (
+          <span
+            className="w-px h-4 mx-1 shrink-0"
+            style={{ backgroundColor: "var(--dt-border-strong)" }}
+          />
+        )}
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={handleMinimize}
             aria-label="最小化"
-            className="w-9 h-7 flex items-center justify-center rounded-md text-[#475569] hover:bg-[#E2EBF6] transition-colors"
+            className="w-8 h-7 flex items-center justify-center rounded-lg hover:bg-black/5 transition-colors"
+            style={{ color: "var(--dt-muted)" }}
           >
             <Minus className="w-3.5 h-3.5 stroke-[2]" />
           </button>
@@ -87,7 +103,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             type="button"
             onClick={handleToggleMaximize}
             aria-label="最大化"
-            className="w-9 h-7 flex items-center justify-center rounded-md text-[#475569] hover:bg-[#E2EBF6] transition-colors"
+            className="w-8 h-7 flex items-center justify-center rounded-lg hover:bg-black/5 transition-colors"
+            style={{ color: "var(--dt-muted)" }}
           >
             <Square className="w-3 h-3 stroke-[2]" />
           </button>
@@ -95,7 +112,8 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="关闭"
-            className="w-9 h-7 flex items-center justify-center rounded-md text-[#475569] hover:bg-[#EF4444] hover:text-white transition-colors"
+            className="w-8 h-7 flex items-center justify-center rounded-lg hover:bg-[#EF4444] hover:text-white transition-colors"
+            style={{ color: "var(--dt-muted)" }}
           >
             <X className="w-4 h-4 stroke-[2]" />
           </button>

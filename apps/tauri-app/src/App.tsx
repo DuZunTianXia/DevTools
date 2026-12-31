@@ -257,7 +257,18 @@ export default function App() {
         }
         centerNav={
           menuLayout === "top" ? (
-            <nav className="flex items-center gap-1 bg-white/90 p-1 rounded-xl border border-[#E5ECF6] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <nav
+              onWheel={(e) => {
+                if (e.deltaY !== 0) {
+                  e.currentTarget.scrollLeft += e.deltaY;
+                }
+              }}
+              className="max-w-full flex items-center gap-1 p-1 rounded-xl border shadow-[0_2px_8px_rgba(15,23,42,0.05)] overflow-x-auto no-scrollbar backdrop-blur-md"
+              style={{
+                backgroundColor: "var(--dt-surface)",
+                borderColor: "var(--dt-border)",
+              }}
+            >
               {primaryNav.map((item) => {
                 const active = isNavItemActive(item);
                 const Icon = item.Icon;
@@ -266,16 +277,25 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => navigateItem(item)}
-                    className={`h-7 px-3 rounded-lg text-[12.5px] inline-flex items-center gap-1.5 transition-all ${
-                      active
-                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
-                        : "text-[#475569] hover:text-[#1A73F8] hover:bg-[#F8FAFC] font-medium"
+                    className={`h-7 px-2.5 rounded-lg text-[12px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
+                      active ? "font-semibold shadow-[0_1px_3px_rgba(37,99,235,0.12)]" : "font-medium hover:opacity-90"
                     }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: "var(--dt-primary-soft)",
+                            color: "var(--dt-primary)",
+                          }
+                        : {
+                            backgroundColor: "transparent",
+                            color: "var(--dt-muted)",
+                          }
+                    }
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{item.label}</span>
                     {item.badgeCount !== undefined && (
-                      <span className="px-1.5 py-[1px] rounded-full bg-[#ECFDF5] text-[#059669] text-[10.5px] font-semibold tabular-nums">
+                      <span className="px-1.5 py-[1px] rounded-full bg-[#ECFDF5] text-[#059669] text-[10px] font-semibold tabular-nums shrink-0 leading-none">
                         +{item.badgeCount}
                       </span>
                     )}
@@ -287,16 +307,27 @@ export default function App() {
         }
         rightActions={
           menuLayout === "top" ? (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 whitespace-nowrap shrink-0">
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 title="全局命令面板 (Ctrl+K)"
-                className="h-7 px-2.5 rounded-lg bg-white/90 hover:bg-white border border-[#E5ECF6] text-[#64748B] hover:text-[#1A73F8] text-[12px] inline-flex items-center gap-1.5 mr-1 transition-colors"
+                className="h-7 px-2.5 rounded-lg border text-[12px] inline-flex items-center gap-1.5 mr-0.5 whitespace-nowrap shrink-0 transition-colors hover:opacity-90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                style={{
+                  backgroundColor: "var(--dt-surface)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-muted)",
+                }}
               >
-                <Search className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">快捷搜索</span>
-                <kbd className="px-1 rounded bg-[#F1F5F9] font-mono text-[10.5px] text-[#64748B]">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline whitespace-nowrap">快捷搜索</span>
+                <kbd
+                  className="px-1 rounded font-mono text-[10px] shrink-0"
+                  style={{
+                    backgroundColor: "var(--dt-surface-soft)",
+                    color: "var(--dt-muted)",
+                  }}
+                >
                   Ctrl+K
                 </kbd>
               </button>
@@ -309,14 +340,23 @@ export default function App() {
                     type="button"
                     title={item.label}
                     onClick={() => navigateItem(item)}
-                    className={`h-7 px-2.5 rounded-lg text-[12px] inline-flex items-center gap-1.5 transition-colors ${
-                      active
-                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
-                        : "text-[#64748B] hover:text-[#1A73F8] hover:bg-white/80"
+                    className={`h-7 px-2.5 rounded-lg text-[12px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                      active ? "font-semibold" : "font-medium hover:opacity-90"
                     }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: "var(--dt-primary-soft)",
+                            color: "var(--dt-primary)",
+                          }
+                        : {
+                            backgroundColor: "transparent",
+                            color: "var(--dt-muted)",
+                          }
+                    }
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">{item.label}</span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden xl:inline whitespace-nowrap">{item.label}</span>
                   </button>
                 );
               })}

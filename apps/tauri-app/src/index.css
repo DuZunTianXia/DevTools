@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --dt-bg: #f2f6fc;
+  --dt-bg: #f3f6fb;
   --dt-surface: #ffffff;
   --dt-surface-soft: #f8fafc;
-  --dt-border: #e5ecf6;
-  --dt-border-strong: #dce6f5;
-  --dt-primary: #1a73f8;
-  --dt-primary-hover: #1565d8;
-  --dt-primary-soft: #ebf3ff;
-  --dt-text: #1e293b;
+  --dt-border: #e2e8f0;
+  --dt-border-strong: #cbd5e1;
+  --dt-primary: #2563eb;
+  --dt-primary-hover: #1d4ed8;
+  --dt-primary-soft: #eff6ff;
+  --dt-text: #0f172a;
   --dt-muted: #64748b;
   --dt-subtle: #94a3b8;
   --dt-titlebar-bg: transparent;
@@ -80,4 +80,13 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
