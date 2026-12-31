@@ -20,10 +20,12 @@ import {
   Download,
 } from "lucide-react";
 import { AppCubeLogo } from "../components/BrandIcons";
+import { useToast } from "../components/Toast";
 import { AppSettings, AppUpdateCheckResult, MarketSource } from "../types/domain";
 import { apiBridge } from "../services/bridge";
 
 export const SettingsView: React.FC = () => {
+  const toast = useToast();
   const [dataRoot, setDataRoot] = useState("");
   const [httpProxy, setHttpProxy] = useState("");
   const [closeBehavior, setCloseBehavior] = useState("tray");
@@ -33,11 +35,12 @@ export const SettingsView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState("storage");
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2200);
+  const scrollToSection = (id: string) => {
+    setActiveSection(id);
+    const el = document.getElementById(`settings-${id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   useEffect(() => {
@@ -86,9 +89,11 @@ export const SettingsView: React.FC = () => {
       setCloseBehavior(saved.closeBehavior);
       setCacheSizeMb(saved.cacheSizeMb);
       setMarketSources(savedSources);
-      showToast("设置与插件市场上游源已持久化保存");
+      toast.success("设置与插件市场源已保存");
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -99,7 +104,9 @@ export const SettingsView: React.FC = () => {
     try {
       await apiBridge.openDataDir();
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -109,27 +116,47 @@ export const SettingsView: React.FC = () => {
     try {
       const freedMb = await apiBridge.clearDownloadCache();
       setCacheSizeMb(0);
-      showToast(
+      toast.success(
         freedMb > 0
           ? `已清理缓存，释放 ${freedMb.toFixed(1)} MB`
           : "当前无残留缓存"
       );
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setClearingCache(false);
     }
   };
 
+  const navItems = [
+    { id: "storage", label: "数据与缓存", Icon: HardDrive },
+    { id: "network", label: "网络代理", Icon: Globe },
+    { id: "market", label: "插件市场源", Icon: Store },
+    { id: "window", label: "窗口与外观", Icon: ShieldCheck },
+  ];
+
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between pb-5 shrink-0">
-        <div className="flex items-center gap-3.5">
-          <Settings className="w-8 h-8 text-[#1A73F8] stroke-[2.1]" />
-          <div>
-            <h1 className="text-[22px] font-bold text-[#1E293B]">全局设置</h1>
-            <p className="text-[13px] text-[#64748B] mt-0.5">
-              配置应用数据目录、默认网络代理与窗口关闭行为
+    <div className="h-full flex flex-col max-w-5xl mx-auto">
+      {/* Header */}
+      <div
+        className="flex items-center justify-between gap-4 pb-4 mb-5 border-b shrink-0"
+        style={{ borderColor: "var(--dt-border)" }}
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div
+            className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.25)]"
+            style={{ backgroundColor: "var(--dt-primary)" }}
+          >
+            <Settings className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-bold tracking-tight" style={{ color: "var(--dt-text)" }}>
+              全局设置
+            </h1>
+            <p className="text-[12.5px] mt-0.5 truncate" style={{ color: "var(--dt-muted)" }}>
+              管理应用数据目录、网络代理、插件市场源与界面外观
             </p>
           </div>
         </div>
@@ -137,254 +164,416 @@ export const SettingsView: React.FC = () => {
           type="button"
           disabled={saving}
           onClick={() => void handleSave()}
-          className="px-4 py-2 rounded-lg bg-[#1A73F8] hover:bg-[#1563D8] disabled:opacity-60 text-white text-[13.5px] font-medium shadow-[0_2px_8px_rgba(26,115,248,0.28)] inline-flex items-center gap-1.5"
+          className="h-9 px-4 rounded-xl hover:opacity-95 disabled:opacity-60 text-white text-[13px] font-semibold shadow-[0_4px_12px_rgba(37,99,235,0.24)] inline-flex items-center gap-1.5 shrink-0 transition-all"
+          style={{ backgroundColor: "var(--dt-primary)" }}
         >
-          {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
           <span>{saving ? "保存中..." : "保存设置"}</span>
         </button>
       </div>
 
       {errorMsg && (
-        <div className="mb-4 max-w-3xl px-3.5 py-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12.5px] flex items-center gap-2 shrink-0">
+        <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12.5px] flex items-center gap-2 shrink-0">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="flex-1">{errorMsg}</span>
+          <span className="flex-1 break-all">{errorMsg}</span>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto pr-1 space-y-4 max-w-3xl">
-        <section className="bg-white rounded-xl border border-[#E6EDF7] p-5 space-y-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-bold text-[#1E293B]">
-            <HardDrive className="w-4 h-4 text-[#1A73F8]" />
-            应用数据目录与缓存
-          </div>
+      {/* Two-column body: compact anchor sidebar + cards */}
+      <div className="flex-1 min-h-0 flex gap-6 overflow-hidden">
+        <aside className="hidden md:flex w-44 shrink-0 flex-col gap-1 pt-0.5">
+          {navItems.map((item) => {
+            const Icon = item.Icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => scrollToSection(item.id)}
+                className={`w-full px-3 py-2 rounded-xl text-[12.5px] flex items-center gap-2.5 transition-all text-left border-l-2 ${
+                  active ? "font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)]" : "border-transparent font-medium hover:opacity-90"
+                }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: "var(--dt-primary-soft)",
+                        color: "var(--dt-primary)",
+                        borderLeftColor: "var(--dt-primary)",
+                      }
+                    : { color: "var(--dt-muted)" }
+                }
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </aside>
 
-          <div>
-            <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
-              统一数据根目录（插件、开发文档、插件配置与存储均位于此目录）
-            </label>
+        <div className="flex-1 min-w-0 overflow-y-auto pr-1 pb-6 space-y-5">
+          {/* Storage & Cache */}
+          <section
+            id="settings-storage"
+            className="rounded-2xl border p-5 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+            style={{ backgroundColor: "var(--dt-surface)", borderColor: "var(--dt-border)" }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "var(--dt-primary-soft)", color: "var(--dt-primary)" }}
+              >
+                <HardDrive className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-[14.5px] font-bold" style={{ color: "var(--dt-text)" }}>
+                  数据与缓存
+                </h2>
+                <p className="text-[11.5px]" style={{ color: "var(--dt-muted)" }}>
+                  插件、开发文档、配置与隔离存储均统一存放在此目录
+                </p>
+              </div>
+            </div>
+
             <div className="flex gap-2">
               <input
                 value={dataRoot}
                 readOnly
-                className="flex-1 px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[13px] text-[#334155]"
+                className="flex-1 h-9 px-3.5 rounded-xl border font-mono text-[12.5px] outline-none"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
               />
               <button
                 type="button"
                 onClick={() => void handleOpenDataDir()}
-                className="px-3.5 py-2 rounded-lg bg-[#F4F7FB] hover:bg-[#E7EFFA] border border-[#E2E8F0] text-[13px] text-[#334155] flex items-center gap-1.5"
+                className="h-9 px-3.5 rounded-xl border text-[12.5px] font-medium inline-flex items-center gap-1.5 shrink-0 hover:opacity-85 transition-opacity"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
               >
-                <FolderOpen className="w-4 h-4" />
-                打开目录
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>打开目录</span>
               </button>
             </div>
-          </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#F1F5F9]">
-            <div>
-              <div className="text-[13.5px] font-medium text-[#1E293B]">
-                临时下载缓存
+            <div
+              className="flex items-center justify-between gap-3 pt-3.5 border-t"
+              style={{ borderColor: "var(--dt-border)" }}
+            >
+              <div>
+                <div className="text-[13px] font-semibold" style={{ color: "var(--dt-text)" }}>
+                  临时下载缓存
+                </div>
+                <div className="text-[12px] mt-0.5" style={{ color: "var(--dt-muted)" }}>
+                  当前占用{" "}
+                  <span className="font-mono font-semibold" style={{ color: "var(--dt-text)" }}>
+                    {cacheSizeMb.toFixed(1)} MB
+                  </span>
+                </div>
               </div>
-              <div className="text-[12.5px] text-[#64748B]">
-                当前占用{" "}
-                <span className="font-mono font-semibold text-[#1E293B]">
-                  {cacheSizeMb.toFixed(1)} MB
-                </span>
+              <button
+                type="button"
+                disabled={clearingCache}
+                onClick={() => void handleClearCache()}
+                className="h-8 px-3.5 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[#FEF2F2] hover:text-[#DC2626] hover:border-[#FECACA] disabled:opacity-60 transition-colors"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
+              >
+                {clearingCache ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>一键清理</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Network Proxy */}
+          <section
+            id="settings-network"
+            className="rounded-2xl border p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+            style={{ backgroundColor: "var(--dt-surface)", borderColor: "var(--dt-border)" }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "var(--dt-primary-soft)", color: "var(--dt-primary)" }}
+              >
+                <Globe className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-[14.5px] font-bold" style={{ color: "var(--dt-text)" }}>
+                  网络代理
+                </h2>
+                <p className="text-[11.5px]" style={{ color: "var(--dt-muted)" }}>
+                  用于插件市场拉取、安装包下载、软件检查更新与 GitHub / Gitee 发布
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={clearingCache}
-              onClick={() => void handleClearCache()}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#F4F7FB] hover:bg-red-50 hover:text-red-600 disabled:opacity-60 border border-[#E2E8F0] text-[12.5px] font-medium text-[#334155]"
-            >
-              {clearingCache ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="w-3.5 h-3.5" />
-              )}
-              一键清理
-            </button>
-          </div>
-        </section>
 
-        <section className="bg-white rounded-xl border border-[#E6EDF7] p-5 space-y-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-bold text-[#1E293B]">
-            <Globe className="w-4 h-4 text-[#1A73F8]" />
-            网络代理
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
-              全局 HTTP 代理（用于插件市场拉取、安装包下载与 GitHub / Gitee 发布）
-            </label>
             <input
               value={httpProxy}
               onChange={(e) => setHttpProxy(e.target.value)}
-              placeholder="例如 http://127.0.0.1:7890"
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[13px] text-[#334155] focus:outline-none focus:border-[#1A73F8]"
+              placeholder="例如 http://127.0.0.1:7890（留空则直连）"
+              className="w-full h-9 px-3.5 rounded-xl border font-mono text-[12.5px] outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition-all"
+              style={{
+                backgroundColor: "var(--dt-surface-soft)",
+                borderColor: "var(--dt-border)",
+                color: "var(--dt-text)",
+              }}
             />
-          </div>
-        </section>
+          </section>
 
-        <section className="bg-white rounded-xl border border-[#E6EDF7] p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[14.5px] font-bold text-[#1E293B]">
-              <Store className="w-4 h-4 text-[#1A73F8]" />
-              插件市场上游地址配置
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const spec = await apiBridge.readPluginMarketSpec();
-                    await navigator.clipboard.writeText(spec.path);
-                    setCopiedSpec(true);
-                    showToast("已复制市场规范文档路径，可直接查看或喂给 Agent");
-                    setTimeout(() => setCopiedSpec(false), 1800);
-                  } catch (e) {
-                    setErrorMsg(e instanceof Error ? e.message : String(e));
-                  }
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[12px] font-medium inline-flex items-center gap-1"
-              >
-                {copiedSpec ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedSpec ? "已复制规范路径" : "复制市场规范路径"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void apiBridge.openDocsDir()}
-                className="px-2.5 py-1 rounded-lg bg-[#F4F7FB] hover:bg-[#E7EFFA] border border-[#E2E8F0] text-[#334155] text-[12px] font-medium inline-flex items-center gap-1"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>打开规范文档目录</span>
-              </button>
-            </div>
-          </div>
-          <p className="text-[12.5px] text-[#64748B] leading-relaxed">
-            配置一个或多个上游插件市场索引（<code className="px-1 py-0.5 rounded bg-[#F1F5F9] font-mono text-[11.5px]">registry.json</code> 远程直链或本机绝对路径），支持对接独立开源 GitHub 插件仓库或自建私有插件市场。修改后点击右上角「保存设置」生效。
-          </p>
-          <div className="space-y-2.5">
-            {marketSources.length === 0 ? (
-              <div className="p-3.5 rounded-lg bg-[#FAFCFF] border border-dashed border-[#CBD5E1] text-[12.5px] text-[#64748B]">
-                暂未配置上游市场地址，点击下方按钮添加你的插件仓库 registry.json 地址。
+          {/* Market Sources */}
+          <section
+            id="settings-market"
+            className="rounded-2xl border p-5 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+            style={{ backgroundColor: "var(--dt-surface)", borderColor: "var(--dt-border)" }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#F5F3FF] text-[#6D28D9] flex items-center justify-center shrink-0">
+                  <Store className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-[14.5px] font-bold" style={{ color: "var(--dt-text)" }}>
+                    插件市场源
+                  </h2>
+                  <p className="text-[11.5px]" style={{ color: "var(--dt-muted)" }}>
+                    配置一个或多个 <code className="font-mono">registry.json</code> 地址（支持自建市场）
+                  </p>
+                </div>
               </div>
-            ) : (
-              marketSources.map((src, idx) => (
-                <div key={src.id || idx} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      value={src.name}
-                      onChange={(e) =>
-                        setMarketSources((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
-                        )
-                      }
-                      placeholder="上游名称（如 官方插件市场 / 团队内部市场）"
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-white border border-[#DCE6F5] text-[12.5px] text-[#1E293B] focus:outline-none focus:border-[#1A73F8]"
-                    />
-                    <label className="inline-flex items-center gap-1.5 text-[12px] text-[#475569] cursor-pointer">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const spec = await apiBridge.readPluginMarketSpec();
+                      await navigator.clipboard.writeText(spec.path);
+                      setCopiedSpec(true);
+                      toast.success("已复制市场规范文档路径");
+                      setTimeout(() => setCopiedSpec(false), 1800);
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                >
+                  {copiedSpec ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedSpec ? "已复制" : "规范路径"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void apiBridge.openDocsDir()}
+                  className="h-7 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1 hover:opacity-85 transition-opacity"
+                  style={{
+                    backgroundColor: "var(--dt-surface-soft)",
+                    borderColor: "var(--dt-border)",
+                    color: "var(--dt-text)",
+                  }}
+                >
+                  <FolderOpen className="w-3 h-3" />
+                  <span>文档目录</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {marketSources.length === 0 ? (
+                <div
+                  className="p-5 rounded-xl border border-dashed text-center text-[12.5px]"
+                  style={{
+                    backgroundColor: "var(--dt-surface-soft)",
+                    borderColor: "var(--dt-border-strong)",
+                    color: "var(--dt-muted)",
+                  }}
+                >
+                  暂未配置市场源，点击下方按钮添加你的 <code className="font-mono">registry.json</code> 地址
+                </div>
+              ) : (
+                marketSources.map((src, idx) => (
+                  <div
+                    key={src.id || idx}
+                    className={`p-3.5 rounded-xl border space-y-2 transition-opacity ${
+                      src.enabled ? "" : "opacity-75"
+                    }`}
+                    style={{
+                      backgroundColor: "var(--dt-surface-soft)",
+                      borderColor: "var(--dt-border)",
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
                       <input
-                        type="checkbox"
-                        checked={src.enabled}
+                        value={src.name}
                         onChange={(e) =>
                           setMarketSources((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, enabled: e.target.checked } : item))
+                            prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
                           )
                         }
+                        placeholder="市场源名称（如 官方市场 / 团队内部市场）"
+                        className="flex-1 h-8 px-3 rounded-lg border text-[12.5px] font-medium outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                        style={{
+                          backgroundColor: "var(--dt-surface)",
+                          borderColor: "var(--dt-border)",
+                          color: "var(--dt-text)",
+                        }}
                       />
-                      <span>启用</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setMarketSources((prev) => prev.filter((_, i) => i !== idx))}
-                      className="p-1.5 rounded-lg hover:bg-red-50 text-[#94A3B8] hover:text-red-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMarketSources((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, enabled: !item.enabled } : item))
+                          )
+                        }
+                        className={`h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors ${
+                          src.enabled
+                            ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
+                            : "bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            src.enabled ? "bg-[#059669]" : "bg-[#94A3B8]"
+                          }`}
+                        />
+                        {src.enabled ? "已启用" : "已停用"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMarketSources((prev) => prev.filter((_, i) => i !== idx))}
+                        title="删除此市场源"
+                        className="h-7 w-7 rounded-lg hover:bg-[#FEE2E2] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      value={src.url}
+                      onChange={(e) =>
+                        setMarketSources((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
+                        )
+                      }
+                      placeholder="https://.../registry.json 或本机绝对路径"
+                      className="w-full h-8 px-3 rounded-lg border font-mono text-[12px] outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                      style={{
+                        backgroundColor: "var(--dt-surface)",
+                        borderColor: "var(--dt-border)",
+                        color: "var(--dt-muted)",
+                      }}
+                    />
                   </div>
-                  <input
-                    value={src.url}
-                    onChange={(e) =>
-                      setMarketSources((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
-                      )
-                    }
-                    placeholder="上游 registry.json 远程地址或本机绝对路径..."
-                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#DCE6F5] font-mono text-[12px] text-[#334155] focus:outline-none focus:border-[#1A73F8]"
-                  />
-                </div>
-              ))
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                setMarketSources((prev) => [
-                  ...prev,
-                  { id: `upstream-${Date.now()}`, name: "", url: "", enabled: true },
-                ])
-              }
-              className="px-3 py-1.5 rounded-lg bg-[#F4F7FB] hover:bg-[#E7EFFA] border border-dashed border-[#94A3B8] text-[#334155] text-[12.5px] font-medium inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>新增上游市场地址</span>
-            </button>
-          </div>
-        </section>
+                ))
+              )}
 
-        <section className="bg-white rounded-xl border border-[#E6EDF7] p-5 space-y-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-bold text-[#1E293B]">
-            <ShieldCheck className="w-4 h-4 text-[#1A73F8]" />
-            窗口与生命周期
-          </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setMarketSources((prev) => [
+                    ...prev,
+                    { id: `upstream-${Date.now()}`, name: "", url: "", enabled: true },
+                  ])
+                }
+                className="h-8 px-3.5 rounded-xl border border-dashed text-[12px] font-medium inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border-strong)",
+                  color: "var(--dt-text)",
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>新增上游市场源</span>
+              </button>
+            </div>
+          </section>
 
-          <div>
-            <label className="block text-[13px] font-semibold text-[#334155] mb-1.5">
-              点击关闭窗口时的行为
-            </label>
-            <select
-              value={closeBehavior}
-              onChange={(e) => setCloseBehavior(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#334155]"
-            >
-              <option value="tray">最小化窗口以保持后台常驻插件运行（推荐）</option>
-              <option value="quit_keep">直接退出应用</option>
-            </select>
-          </div>
-
-          <div className="flex items-center justify-between pt-3 border-t border-[#F1F5F9]">
-            <div>
-              <div className="text-[13.5px] font-medium text-[#1E293B]">
-                界面外观主题
+          {/* Window & Theme */}
+          <section
+            id="settings-window"
+            className="rounded-2xl border p-5 space-y-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
+            style={{ backgroundColor: "var(--dt-surface)", borderColor: "var(--dt-border)" }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "var(--dt-primary-soft)", color: "var(--dt-primary)" }}
+              >
+                <ShieldCheck className="w-4 h-4" />
               </div>
-              <div className="text-[12.5px] text-[#64748B]">
-                恢复宿主与所有插件的默认配色与圆角（可随时撤销主题插件的皮肤）
+              <div>
+                <h2 className="text-[14.5px] font-bold" style={{ color: "var(--dt-text)" }}>
+                  窗口与外观
+                </h2>
+                <p className="text-[11.5px]" style={{ color: "var(--dt-muted)" }}>
+                  控制后台常驻行为以及恢复默认界面主题
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                localStorage.removeItem("devtools_host_theme");
-                window.dispatchEvent(
-                  new CustomEvent("devtools:host-theme-changed", {
-                    detail: { sourcePluginId: "host", tokens: {} },
-                  })
-                );
-                showToast("已恢复默认外观主题");
-              }}
-              className="px-3.5 py-1.5 rounded-lg bg-[#F4F7FB] hover:bg-[#E7EFFA] border border-[#E2E8F0] text-[12.5px] font-medium text-[#334155]"
-            >
-              恢复默认外观
-            </button>
-          </div>
-        </section>
-      </div>
 
-      {toast && (
-        <div className="fixed bottom-9 right-6 z-50 px-4 py-2.5 rounded-xl bg-[#1E293B] text-white text-[13px] shadow-lg">
-          {toast}
+            <div>
+              <label className="block text-[12.5px] font-semibold mb-1.5" style={{ color: "var(--dt-text)" }}>
+                点击关闭窗口时的行为
+              </label>
+              <select
+                value={closeBehavior}
+                onChange={(e) => setCloseBehavior(e.target.value)}
+                className="w-full h-9 px-3.5 rounded-xl border text-[12.5px] outline-none"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
+              >
+                <option value="tray">最小化窗口以保持后台常驻插件运行（推荐）</option>
+                <option value="quit_keep">直接退出应用</option>
+              </select>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-3 pt-3.5 border-t"
+              style={{ borderColor: "var(--dt-border)" }}
+            >
+              <div>
+                <div className="text-[13px] font-semibold" style={{ color: "var(--dt-text)" }}>
+                  界面外观主题
+                </div>
+                <div className="text-[12px] mt-0.5" style={{ color: "var(--dt-muted)" }}>
+                  一键撤销主题插件修改的配色与圆角，恢复默认样式
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem("devtools_host_theme");
+                  window.dispatchEvent(
+                    new CustomEvent("devtools:host-theme-changed", {
+                      detail: { sourcePluginId: "host", tokens: {} },
+                    })
+                  );
+                  toast.success("已恢复默认外观主题");
+                }}
+                className="h-8 px-3.5 rounded-xl border text-[12px] font-medium hover:opacity-85 transition-opacity shrink-0"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
+              >
+                恢复默认外观
+              </button>
+            </div>
+          </section>
         </div>
-      )}
+      </div>
     </div>
   );
 };
