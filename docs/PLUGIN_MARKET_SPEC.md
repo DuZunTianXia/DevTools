@@ -1,39 +1,28 @@
-# DevTools 独立插件仓库与插件市场规范（Dual-Repo Marketplace Spec）
+# DevTools 插件市场与自建仓库规范
 
-本文档定义了 **工具箱（DevTools）主程序仓库** 与 **独立插件市场仓库（DevTools-Plugins）** 分离开源时的标准目录结构、`registry.json` 市场索引格式，以及 **开源插件** 与 **闭源预编译 `.dtplugin` 分发包** 的打包发布规范。
+本文档定义了 **插件市场仓库 / 自建私有市场** 的标准目录结构、`registry.json` 市场索引格式，以及 **开源插件** 与 **闭源预编译 `.dtplugin` 分发包** 的打包发布规范。
 
 ---
 
-## 1. 双仓库架构设计
+## 1. 插件仓库推荐目录结构
 
-建议在 GitHub 上维护两个完全独立的仓库：
-
-1. **主程序仓库（例如 `DevTools`）**：
-   - 仅包含纯微内核宿主框架（Rust + Tauri v2 + React）。
-   - 不强绑定任何第三方或业务插件，通过「插件中心 → 插件市场」按需从插件仓库拉取 `registry.json` 并一键安装/更新。
-2. **插件市场仓库（例如 `DevTools-Plugins`）**：
-   - 根目录存放统一的市场索引文件 `registry.json`。
-   - 开源插件源码放在 `plugins/<plugin-folder>/` 下；闭源插件只需在 `registry.json` 中登记元数据，并将编译好的 `.dtplugin` 包托管在 GitHub Releases、私有对象存储或任意直链地址。
-
-推荐的独立插件仓库目录结构：
+在 GitHub、Gitee 或任意静态文件服务器 / 对象存储上维护一个市场索引仓库，根目录存放 `registry.json` 即可接入工具箱：
 
 ```text
-DevTools-Plugins/
+my-plugins-market/
 ├── registry.json                    # 市场核心索引（宿主直接拉取此文件）
 ├── README.md
-├── .github/
+├── .github/                         # 可选：自动编译与发布工作流
 │   └── workflows/
-│       └── release-plugins.yml      # 自动多平台编译并打包 .dtplugin 上传至 Release
-└── plugins/                         # 开源插件源码目录（闭源插件无需放源码）
-    ├── devtools-env-manager/
-    │   ├── plugin.json
-    │   ├── Cargo.toml
-    │   ├── src/main.rs
-    │   └── ui/index.html
+│       └── release-plugins.yml
+└── plugins/                         # 可选：开源插件源码目录（闭源插件无需放源码）
     └── my-awesome-plugin/
         ├── plugin.json
         └── ui/index.html
 ```
+
+- **开源插件**：可将源码放在 `plugins/<plugin-folder>/`，也可同时上传预编译 `.dtplugin` 包实现零编译安装。
+- **闭源插件**：只需在 `registry.json` 中登记元数据，并将编译好的 `.dtplugin` 包托管在 Releases、对象存储或任意直链地址。
 
 ---
 
