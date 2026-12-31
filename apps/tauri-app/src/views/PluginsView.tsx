@@ -545,6 +545,10 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
       .getPublisherConfig()
       .then((cfg) => setPublisherTargets(cfg.targets || []))
       .catch(() => {});
+    void apiBridge
+      .listMarketSources()
+      .then((sources) => setMarketSources(sources || []))
+      .catch(() => {});
   }, []);
 
   const handleAddMarketSourceQuick = async (name: string, rawUrl: string) => {
@@ -1197,50 +1201,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>开发文档</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={creatingTemplate !== null}
-            onClick={() => void handleCreateSample("rust-native")}
-            className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-          >
-            <Zap className="w-3 h-3" />
-            <span>
-              {creatingTemplate === "rust-native" ? "生成中..." : "+ Rust 原生"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={creatingTemplate !== null}
-            onClick={() => void handleCreateSample("hybrid-ui")}
-            className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#4F46E5] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>
-              {creatingTemplate === "hybrid-ui" ? "生成中..." : "+ 混合 UI"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={creatingTemplate !== null}
-            onClick={() => void handleCreateSample("python-toolbox")}
-            className="h-7 px-2.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-          >
-            <Terminal className="w-3 h-3" />
-            <span>+ Python</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={creatingTemplate !== null}
-            onClick={() => void handleCreateSample("node-toolbox")}
-            className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-          >
-            <Code2 className="w-3 h-3" />
-            <span>+ Node</span>
           </button>
 
           <button
