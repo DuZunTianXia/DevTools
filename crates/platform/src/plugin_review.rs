@@ -98,15 +98,23 @@ pub fn format_submission_markdown(
         "sha256": sha256.trim().to_ascii_lowercase(),
         "changelog": changelog.trim(),
         "openSource": plugin.open_source.unwrap_or(false),
-        "distribution": plugin.distribution.clone().unwrap_or_else(|| "precompiled".into())
+        "distribution": plugin.distribution.clone().unwrap_or_else(|| "precompiled".into()),
+        "repoUrl": plugin.repo_url
     });
     let pretty = serde_json::to_string_pretty(&meta).unwrap_or_default();
+    let repo_line = plugin
+        .repo_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|u| format!("- **开源地址**：{u}\n"))
+        .unwrap_or_default();
     format!(
         "### 插件发布申请：{name} (`{id}` v{version})\n\n\
         - **平台**：`{platform_key}`\n\
         - **安装包地址**：{url}\n\
         - **SHA-256**：`{hash}`\n\
-        - **更新说明**：{cl}\n\n\
+        {repo_line}- **更新说明**：{cl}\n\n\
         <!-- 管理员客户端将自动解析以下 JSON 块用于下载校验与合并发布，请勿手动删改 -->\n\
         ```json\n{pretty}\n```\n",
         name = plugin.name,
@@ -423,6 +431,12 @@ fn fetch_issues_for_target(
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false),
             distribution: str_or("distribution", "precompiled"),
+            repo_url: meta
+                .get("repoUrl")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
         });
     }
     Ok(items)
@@ -730,6 +744,7 @@ pub fn approve_and_merge_submission(
         open_source: Some(req.open_source),
         distribution: Some(req.distribution.clone()),
         homepage: None,
+        repo_url: req.repo_url.clone(),
     };
 
     let pkg_meta = PluginPackageResult {
@@ -844,6 +859,7 @@ mod tests {
             open_source: Some(false),
             distribution: Some("precompiled".into()),
             homepage: None,
+            repo_url: None,
         }
     }
 

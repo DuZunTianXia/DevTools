@@ -516,6 +516,7 @@ export const ReviewQueueModal: React.FC<ReviewQueueModalProps> = ({
         changelog: it.changelog,
         openSource: it.openSource,
         distribution: it.distribution,
+        repoUrl: it.repoUrl ?? null,
       });
       setApproveResultsMap((prev) => ({ ...prev, [k]: results }));
       const okCount = results.filter((r) => r.ok).length;
@@ -736,6 +737,19 @@ export const ReviewQueueModal: React.FC<ReviewQueueModalProps> = ({
                       <div className="truncate" title={it.downloadUrl}>
                         下载：{it.downloadUrl}
                       </div>
+                      {it.repoUrl && (
+                        <div className="truncate">
+                          开源地址：
+                          <a
+                            href={it.repoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#1A73F8] hover:underline"
+                          >
+                            {it.repoUrl}
+                          </a>
+                        </div>
+                      )}
                       {it.sha256 && <div className="break-all">SHA-256：{it.sha256}</div>}
                     </div>
 

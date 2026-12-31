@@ -67,6 +67,10 @@ my-plugin/
   "order": 120,
   "platforms": ["windows", "macos", "linux"],
   "tags": ["rust", "hash", "crypto"],
+  "openSource": true,
+  "distribution": "source",
+  "repoUrl": "https://github.com/yourname/hash-engine",
+  "homepage": "https://yourname.github.io/hash-engine",
   "persistent": true,
   "ui": {
     "entry": "ui/index.html",
@@ -134,7 +138,8 @@ my-plugin/
 | `tags` | `string[]` | 否 | `[]` | 搜索与分类标签数组 |
 | `openSource` | `boolean` | 否 | 自动推断 | 是否开源；闭源预编译包建议显式填 `false` |
 | `distribution` | `string` | 否 | 自动推断 | `"precompiled"`（预编译二进制）/ `"source"`（源码包）/ `"ui_only"`（纯前端） |
-| `homepage` | `string` | 否 | `null` | 插件主页或仓库地址 |
+| `repoUrl` | `string` | 否 | `null` | **开源代码仓库地址**（GitHub / Gitee 等），插件卡片与市场卡片会直接渲染「源码」跳转按钮 |
+| `homepage` | `string` | 否 | `null` | 插件文档或官网主页地址（未配 `repoUrl` 时卡片显示「主页」按钮） |
 | `actions` | `array` | 否 | `[]` | 后端暴露的 RPC 动作列表：`{ id, name, description, inputPlaceholder }` |
 | `settingsSchema` | `array` | 否 | `[]` | 插件配置页表单声明，详见第 5 节 |
 

@@ -103,6 +103,8 @@ struct DiskPluginManifest {
     distribution: Option<String>,
     #[serde(default)]
     homepage: Option<String>,
+    #[serde(default)]
+    repo_url: Option<String>,
 }
 
 fn default_manifest_version() -> u32 {
@@ -357,6 +359,7 @@ fn scan_plugins_in_dir(
             open_source: Some(inferred_open_source),
             distribution: Some(inferred_dist),
             homepage: manifest.homepage,
+            repo_url: manifest.repo_url,
         };
         map.insert(manifest.id, record);
     }

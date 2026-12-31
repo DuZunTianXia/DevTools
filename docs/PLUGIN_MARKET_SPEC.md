@@ -49,7 +49,8 @@ my-plugins-market/
       "tags": ["env", "rust", "system"],
       "openSource": true,
       "distribution": "precompiled",
-      "homepage": "<你的插件主页或仓库地址>",
+      "repoUrl": "https://github.com/yourname/devtools-env-manager",
+      "homepage": "<你的插件主页或文档地址>",
       "changelog": "新增服务快速探活与配置热同步",
       "downloads": {
         "windows": "<Release直链>/devtools-env-manager-v1.1.0-windows-x86_64.dtplugin",
@@ -104,6 +105,8 @@ my-plugins-market/
 | `id` | 是 | 全局唯一插件 ID，必须与压缩包内 `plugin.json` 的 `id` 一致 |
 | `version` | 是 | 语义化版本号（如 `1.2.0`），宿主据此与本地已装版本对比并自动提示「可更新」 |
 | `openSource` | 否 | `true` 表示开源插件（默认）；`false` 表示闭源插件，市场卡片会显示「闭源预编译」标识 |
+| `repoUrl` | 否 | 开源代码仓库地址（GitHub / Gitee 等）；配置后市场卡片与审核队列会直接显示「源码」直达链接 |
+| `homepage` | 否 | 插件文档或官网主页地址 |
 | `distribution` | 否 | `precompiled`（预编译二进制）/ `source`（源码包）/ `ui_only`（纯前端） |
 | `platforms` | 否 | 支持的系统列表：`["windows", "macos", "linux"]` 或 `["*"]` |
 | `downloads` | 是 | 按操作系统映射的 `.dtplugin` 或 `.zip` 包路径；支持远程直链、本地绝对路径或相对于 `registry.json` 的相对路径（如 `./dist/xxx.dtplugin`） |
@@ -121,6 +124,7 @@ my-plugins-market/
 - **官方源防抢占**：市场合并时，第三方源无法通过伪造更高版本号抢占 `gitee-official` / `github-official` 中的同 `id` 插件。
 - **一键双端发布器**：在「插件中心 → 发布配置」中配置 GitHub（需 `repo` 权限 Token）与 Gitee（需 `projects` 权限私人令牌）目标后，点击任意插件卡片的 **🚀 发布图标** 即可自动打包 `.dtplugin`、计算 `SHA-256`、创建/复用 Release 上传附件并增量合并更新 `registry.json`（Token 仅存本机 `<AppData>/DevTools/publisher_config.json`）。
 - **Gitee 注意事项**：新建 Gitee 仓库默认强制为私有（需在网页或通过 `PATCH` 设为公开后，`/raw/` 直链才可免令牌访问）；调用 `attach_files` 上传附件时需在 query 参数携带 `access_token`。
+- **社区申请与多源审核流**：开发者可在插件卡片点击「申请发布」（支持免 Token 自动跳转预填 Issue 页面，或填写个人普通 Token 直交 API）。**仅当本机配置的 Token 经接口校验拥有仓库 `push` / `maintain` / `admin` 权限时**，顶栏才会显示「审核队列」按钮；管理员审核通过时可自由勾选单个或多个目标市场源合并发布，并自动关闭原申请 Issue。
 
 ---
 

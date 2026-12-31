@@ -1598,6 +1598,18 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               {os === "windows" ? "Win" : os === "macos" ? "Mac" : os === "linux" ? "Linux" : os}
                             </span>
                           ))}
+                          {(item.repoUrl || item.homepage) && (
+                            <a
+                              href={item.repoUrl || item.homepage || "#"}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`访问${item.repoUrl ? "开源仓库" : "插件主页"}：${item.repoUrl || item.homepage}`}
+                              className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] border border-[#BFDBFE]/60 inline-flex items-center gap-0.5 transition-colors"
+                            >
+                              <ArrowUpRight className="w-2.5 h-2.5" />
+                              <span>{item.repoUrl ? "源码" : "主页"}</span>
+                            </a>
+                          )}
                         </div>
                         <span className="text-[10.5px] text-[#94A3B8] truncate">
                           by {item.author}
@@ -1948,6 +1960,18 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                             <Play className="w-2.5 h-2.5" />
                             <span>运行</span>
                           </button>
+                        )}
+
+                        {(plugin.repoUrl || plugin.homepage) && (
+                          <a
+                            href={plugin.repoUrl || plugin.homepage || "#"}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`访问${plugin.repoUrl ? "开源仓库" : "插件主页"}：${plugin.repoUrl || plugin.homepage}`}
+                            className="h-6 w-6 rounded-md hover:bg-[#EBF3FF] text-[#94A3B8] hover:text-[#1A73F8] inline-flex items-center justify-center transition-colors"
+                          >
+                            <ArrowUpRight className="w-3 h-3" />
+                          </a>
                         )}
 
                         {plugin.pluginDir && (

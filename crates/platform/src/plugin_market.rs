@@ -152,6 +152,8 @@ struct RawMarketPlugin {
     #[serde(default)]
     homepage: Option<String>,
     #[serde(default)]
+    repo_url: Option<String>,
+    #[serde(default)]
     changelog: Option<String>,
     #[serde(default)]
     downloads: HashMap<String, String>,
@@ -373,6 +375,7 @@ pub fn fetch_market_plugins() -> MarketFetchResult {
                     })
                 }),
                 homepage: raw.homepage,
+                repo_url: raw.repo_url,
                 changelog: raw.changelog,
                 downloads: raw.downloads,
                 checksums: raw.checksums,

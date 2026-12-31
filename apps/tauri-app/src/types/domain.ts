@@ -70,6 +70,7 @@ export interface PluginRecord {
   openSource?: boolean | null;
   distribution?: "precompiled" | "source" | "ui_only" | string | null;
   homepage?: string | null;
+  repoUrl?: string | null;
 }
 
 export interface PluginInvokeResult {
@@ -100,6 +101,7 @@ export interface MarketPluginItem {
   openSource: boolean;
   distribution?: string | null;
   homepage?: string | null;
+  repoUrl?: string | null;
   changelog?: string | null;
   downloads: Record<string, string>;
   checksums?: Record<string, string>;
@@ -208,6 +210,7 @@ export interface PluginSubmissionItem {
   changelog: string;
   openSource: boolean;
   distribution: string;
+  repoUrl?: string | null;
 }
 
 export interface ReviewDownloadResult {
@@ -235,6 +238,7 @@ export interface ApproveSubmissionRequest {
   changelog: string;
   openSource: boolean;
   distribution: string;
+  repoUrl?: string | null;
 }
 
 export interface RejectSubmissionRequest {

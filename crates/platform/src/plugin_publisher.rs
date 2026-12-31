@@ -306,6 +306,9 @@ pub fn merge_registry_entry(
     if let Some(hp) = plugin.homepage.as_deref().filter(|s| !s.is_empty()) {
         entry.insert("homepage".into(), json!(hp));
     }
+    if let Some(repo) = plugin.repo_url.as_deref().filter(|s| !s.is_empty()) {
+        entry.insert("repoUrl".into(), json!(repo));
+    }
     if !plugin.tags.is_empty() {
         entry.insert("tags".into(), json!(plugin.tags));
     }
@@ -983,6 +986,7 @@ mod tests {
             open_source: Some(false),
             distribution: Some("precompiled".into()),
             homepage: None,
+            repo_url: None,
         }
     }
 

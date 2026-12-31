@@ -145,6 +145,8 @@ pub struct PluginRecord {
     pub distribution: Option<String>,
     #[serde(default)]
     pub homepage: Option<String>,
+    #[serde(default)]
+    pub repo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -191,6 +193,8 @@ pub struct MarketPluginItem {
     pub distribution: Option<String>,
     #[serde(default)]
     pub homepage: Option<String>,
+    #[serde(default)]
+    pub repo_url: Option<String>,
     #[serde(default)]
     pub changelog: Option<String>,
     /// OS-specific package URLs (.dtplugin / .zip), e.g. {"windows":"...", "macos":"...", "linux":"...", "*":"..."}
@@ -367,6 +371,8 @@ pub struct PluginSubmissionItem {
     pub changelog: String,
     pub open_source: bool,
     pub distribution: String,
+    #[serde(default)]
+    pub repo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -402,6 +408,8 @@ pub struct ApproveSubmissionRequest {
     pub changelog: String,
     pub open_source: bool,
     pub distribution: String,
+    #[serde(default)]
+    pub repo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
