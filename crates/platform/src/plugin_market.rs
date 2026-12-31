@@ -54,14 +54,41 @@ fn build_http_client() -> Result<reqwest::blocking::Client, String> {
         .map_err(|e| format!("初始化网络客户端失败: {e}"))
 }
 
+pub const OFFICIAL_GITEE_REGISTRY_URL: &str =
+    "https://gitee.com/XiaoLangGittee/DevTools-Plugins/raw/main/registry.json";
+pub const OFFICIAL_GITHUB_REGISTRY_URL: &str =
+    "https://raw.githubusercontent.com/DuZunTianXia/DevTools-Plugins/main/registry.json";
+
+/// Built-in official marketplace sources returned on first launch before the user
+/// saves a custom `market_sources.json` (can still be toggled or deleted by the user).
+/// Gitee is enabled by default for faster downloads in China.
+pub fn default_official_market_sources() -> Vec<MarketSource> {
+    vec![
+        MarketSource {
+            id: "gitee-official".into(),
+            name: "DevTools 官方插件市场 (Gitee 国内镜像)".into(),
+            url: OFFICIAL_GITEE_REGISTRY_URL.into(),
+            enabled: true,
+        },
+        MarketSource {
+            id: "github-official".into(),
+            name: "DevTools 官方插件市场 (GitHub)".into(),
+            url: OFFICIAL_GITHUB_REGISTRY_URL.into(),
+            enabled: false,
+        },
+    ]
+}
+
 pub fn list_market_sources() -> Vec<MarketSource> {
     let path = market_sources_file();
-    if let Ok(raw) = fs::read_to_string(&path) {
-        if let Ok(list) = serde_json::from_str::<Vec<MarketSource>>(&raw) {
-            return list;
+    if path.is_file() {
+        if let Ok(raw) = fs::read_to_string(&path) {
+            if let Ok(list) = serde_json::from_str::<Vec<MarketSource>>(&raw) {
+                return list;
+            }
         }
     }
-    Vec::new()
+    default_official_market_sources()
 }
 
 pub fn save_market_sources(sources: Vec<MarketSource>) -> Result<Vec<MarketSource>, String> {
@@ -937,5 +964,15 @@ mod tests {
         .is_ok());
         assert!(verify_sha256(b"abc", Some("0000")).is_err());
         assert!(verify_sha256(b"abc", None).is_ok());
+    }
+
+    #[test]
+    fn default_official_sources_enable_only_gitee() {
+        let sources = default_official_market_sources();
+        assert_eq!(sources.len(), 2);
+        let enabled: Vec<&MarketSource> = sources.iter().filter(|s| s.enabled).collect();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].id, "gitee-official");
+        assert!(sources.iter().any(|s| s.id == "github-official" && !s.enabled));
     }
 }
