@@ -36,6 +36,7 @@ import {
   Plus,
   Rocket,
   ClipboardCheck,
+  Send,
 } from "lucide-react";
 import {
   MarketFetchResult,
