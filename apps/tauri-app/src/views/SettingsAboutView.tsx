@@ -351,6 +351,32 @@ export const SettingsView: React.FC = () => {
               <option value="quit_keep">直接退出应用</option>
             </select>
           </div>
+
+          <div className="flex items-center justify-between pt-3 border-t border-[#F1F5F9]">
+            <div>
+              <div className="text-[13.5px] font-medium text-[#1E293B]">
+                界面外观主题
+              </div>
+              <div className="text-[12.5px] text-[#64748B]">
+                恢复宿主与所有插件的默认配色与圆角（可随时撤销主题插件的皮肤）
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem("devtools_host_theme");
+                window.dispatchEvent(
+                  new CustomEvent("devtools:host-theme-changed", {
+                    detail: { sourcePluginId: "host", tokens: {} },
+                  })
+                );
+                showToast("已恢复默认外观主题");
+              }}
+              className="px-3.5 py-1.5 rounded-lg bg-[#F4F7FB] hover:bg-[#E7EFFA] border border-[#E2E8F0] text-[12.5px] font-medium text-[#334155]"
+            >
+              恢复默认外观
+            </button>
+          </div>
         </section>
       </div>
 

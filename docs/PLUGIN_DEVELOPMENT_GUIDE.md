@@ -159,6 +159,7 @@ my-plugin/
 | `plugins:discover` | 发现已安装插件及其指令列表 | `DevToolsHost.plugins.list()` |
 | `plugins:call` | 跨插件调用其他插件的后端指令（含发现权限） | `DevToolsHost.plugins.invoke()` + `plugins.list()` |
 | `events:bus` | 跨插件事件总线广播与订阅 | `DevToolsHost.events.emit()` + `DevToolsHost.onEvent()` |
+| `ui:theme` | 安全修改主界面与所有插件的 CSS 主题变量（不开放宿主 DOM/Token 访问） | `DevToolsHost.ui.applyTheme()` / `resetTheme()` |
 | `rpc:stdio` | 声明提供 Stdio JSON-RPC 后端 | `DevToolsHost.invokeBackend()` / 运行台 / 跨插件调用 |
 
 > **免权基础能力**：读取/保存自身配置（`DevToolsHost.settings.*`）、写入剪贴板（`DevToolsHost.copyText()`）、读取自身上下文（`DevToolsHost.getContext()`）无需额外声明权限。
@@ -241,7 +242,8 @@ window.DevToolsHost.onEvent((eventName, payload) => {
 - `DevToolsHost.storage.get(key) / set(key, val) / delete(key) / list()`：插件隔离 KV 存储。
 - `DevToolsHost.fs.readText(path) / writeText(path, content) / listDir(path) / exists(path)`：通用本地文件读写与目录列举（需 `fs:read` / `fs:write`）。
 - `DevToolsHost.plugins.list() / invoke(pluginId, actionId, input) / open(pluginId, params)`：跨插件联动。
-- `DevToolsHost.events.emit(eventName, payload)` & `DevToolsHost.onEvent((eventName, payload) => ...)`：事件总线。
+- `DevToolsHost.events.emit(eventName, payload)` & `DevToolsHost.onEvent((eventName, payload) => ...)`：事件总线（需 `events:bus`）。
+- `DevToolsHost.ui.getTheme() / applyTheme(tokens) / resetTheme()`：主题换肤（需 `ui:theme`）。允许安全修改白名单 CSS 变量：`bg`、`surface`、`surface-soft`、`border`、`border-strong`、`primary`、`primary-hover`、`primary-soft`、`text`、`muted`、`subtle`、`titlebar-bg`、`modal-bg`、`radius`；宿主会自动广播 `theme_changed` 事件到所有插件。
 - `DevToolsHost.exec(program, args, cwd)`：执行本机命令（需 `process:exec`）。
 - `DevToolsHost.call(method, params)`：底层网关调用（如 `system.info`、`shell.openDir`）。
 - `DevToolsHost.copyText(text)`：写入剪贴板。

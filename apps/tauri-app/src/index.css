@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --dt-bg: #f2f6fc;
+  --dt-surface: #ffffff;
+  --dt-surface-soft: #f8fafc;
+  --dt-border: #e5ecf6;
+  --dt-border-strong: #dce6f5;
+  --dt-primary: #1a73f8;
+  --dt-primary-hover: #1565d8;
+  --dt-primary-soft: #ebf3ff;
+  --dt-text: #1e293b;
+  --dt-muted: #64748b;
+  --dt-subtle: #94a3b8;
+  --dt-titlebar-bg: transparent;
+  --dt-modal-bg: #ffffff;
+  --dt-radius: 12px;
+}
+
 @layer base {
   html,
   body,
@@ -10,8 +27,8 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #f2f6fc;
-    color: #1e293b;
+    background-color: var(--dt-bg);
+    color: var(--dt-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

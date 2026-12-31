@@ -153,6 +153,11 @@ function buildInjectedHead(
     exec: function(program, args, cwd) {
       return sendRequest("host_call", "process.exec", { program: String(program), args: args || [], cwd: cwd || undefined });
     },
+    ui: {
+      getTheme: function() { return sendRequest("host_call", "ui.getTheme", {}); },
+      applyTheme: function(tokens) { return sendRequest("host_call", "ui.applyTheme", { tokens: tokens || {} }); },
+      resetTheme: function() { return sendRequest("host_call", "ui.resetTheme", {}); }
+    },
     onEvent: function(fn) {
       listeners.add(fn);
       return function() { listeners.delete(fn); };
@@ -264,11 +269,26 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
         "*"
       );
     };
+    const onThemeChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tokens: Record<string, string> }>).detail;
+      if (!detail || !iframeRef.current?.contentWindow) return;
+      iframeRef.current.contentWindow.postMessage(
+        {
+          channel: "devtools-plugin-v2",
+          type: "event",
+          eventName: "theme_changed",
+          payload: detail.tokens,
+        },
+        "*"
+      );
+    };
     window.addEventListener("devtools:plugin-bus", onBusEvent);
     window.addEventListener("devtools:plugin-settings-changed", onSettingsChanged);
+    window.addEventListener("devtools:host-theme-changed", onThemeChanged);
     return () => {
       window.removeEventListener("devtools:plugin-bus", onBusEvent);
       window.removeEventListener("devtools:plugin-settings-changed", onSettingsChanged);
+      window.removeEventListener("devtools:host-theme-changed", onThemeChanged);
     };
   }, [plugin.id]);
 
@@ -353,6 +373,71 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
               })
             );
             reply(true, { emitted: true, eventName });
+            return;
+          }
+
+          if (method === "ui.getTheme") {
+            try {
+              const saved = localStorage.getItem("devtools_host_theme");
+              reply(true, saved ? JSON.parse(saved) : {});
+            } catch {
+              reply(true, {});
+            }
+            return;
+          }
+
+          if (method === "ui.applyTheme") {
+            if (!plugin.permissions.includes("ui:theme") && !plugin.permissions.includes("*")) {
+              reply(false, null, "权限拒绝：插件未声明 ui:theme 权限");
+              return;
+            }
+            const ALLOWED_KEYS = new Set([
+              "bg",
+              "surface",
+              "surface-soft",
+              "border",
+              "border-strong",
+              "primary",
+              "primary-hover",
+              "primary-soft",
+              "text",
+              "muted",
+              "subtle",
+              "titlebar-bg",
+              "modal-bg",
+              "radius",
+            ]);
+            const rawTokens = (params.tokens || {}) as Record<string, unknown>;
+            const safeTokens: Record<string, string> = {};
+            for (const [k, v] of Object.entries(rawTokens)) {
+              const key = k.replace(/^--dt-/, "").trim();
+              if (!ALLOWED_KEYS.has(key)) continue;
+              const val = String(v ?? "").trim();
+              if (!val || val.length > 80 || /[;{}<>()\\]|url\s*\(/i.test(val)) continue;
+              safeTokens[key] = val;
+            }
+            localStorage.setItem("devtools_host_theme", JSON.stringify(safeTokens));
+            window.dispatchEvent(
+              new CustomEvent("devtools:host-theme-changed", {
+                detail: { sourcePluginId: plugin.id, tokens: safeTokens },
+              })
+            );
+            reply(true, { applied: true, tokens: safeTokens });
+            return;
+          }
+
+          if (method === "ui.resetTheme") {
+            if (!plugin.permissions.includes("ui:theme") && !plugin.permissions.includes("*")) {
+              reply(false, null, "权限拒绝：插件未声明 ui:theme 权限");
+              return;
+            }
+            localStorage.removeItem("devtools_host_theme");
+            window.dispatchEvent(
+              new CustomEvent("devtools:host-theme-changed", {
+                detail: { sourcePluginId: plugin.id, tokens: {} },
+              })
+            );
+            reply(true, { reset: true });
             return;
           }
 

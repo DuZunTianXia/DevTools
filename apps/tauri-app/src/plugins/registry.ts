@@ -100,6 +100,7 @@ export const PERMISSION_META: Record<
   "plugins:discover": { label: "发现其他插件", tone: "blue" },
   "plugins:call": { label: "跨插件联动调用", tone: "emerald" },
   "events:bus": { label: "插件事件总线", tone: "blue" },
+  "ui:theme": { label: "界面主题换肤", tone: "amber" },
 };
 
 export const PLATFORM_LABELS: Record<string, string> = {

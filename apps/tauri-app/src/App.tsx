@@ -99,6 +99,48 @@ export default function App() {
     void loadPlugins();
   }, [loadPlugins]);
 
+  // Apply persisted & plugin-driven CSS theme tokens safely (never grants raw DOM/Token access)
+  useEffect(() => {
+    const THEME_KEYS = [
+      "bg",
+      "surface",
+      "surface-soft",
+      "border",
+      "border-strong",
+      "primary",
+      "primary-hover",
+      "primary-soft",
+      "text",
+      "muted",
+      "subtle",
+      "titlebar-bg",
+      "modal-bg",
+      "radius",
+    ];
+    const applyTokens = (tokens: Record<string, string>) => {
+      const root = document.documentElement;
+      for (const k of THEME_KEYS) {
+        if (tokens[k]) {
+          root.style.setProperty(`--dt-${k}`, tokens[k]);
+        } else {
+          root.style.removeProperty(`--dt-${k}`);
+        }
+      }
+    };
+    try {
+      const saved = localStorage.getItem("devtools_host_theme");
+      if (saved) applyTokens(JSON.parse(saved));
+    } catch {
+      // ignore corrupted theme json
+    }
+    const onTheme = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tokens: Record<string, string> }>).detail;
+      applyTokens(detail?.tokens || {});
+    };
+    window.addEventListener("devtools:host-theme-changed", onTheme);
+    return () => window.removeEventListener("devtools:host-theme-changed", onTheme);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -205,7 +247,10 @@ export default function App() {
   const isEdgeToEdge = route.page === "plugin_ui";
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#F2F6FC] overflow-hidden select-none">
+    <div
+      className="h-screen w-screen flex flex-col overflow-hidden select-none"
+      style={{ backgroundColor: "var(--dt-bg)", color: "var(--dt-text)" }}
+    >
       <TitleBar
         onBrandClick={
           menuLayout === "top" ? openFirstPluginOrCenter : undefined
