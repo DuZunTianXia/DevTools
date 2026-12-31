@@ -109,12 +109,9 @@ pub fn save_market_sources(sources: Vec<MarketSource>) -> Result<Vec<MarketSourc
         .collect();
 
     let path = market_sources_file();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let text = serde_json::to_string_pretty(&cleaned)
         .map_err(|e| format!("序列化市场源配置失败: {e}"))?;
-    fs::write(&path, text).map_err(|e| format!("保存市场源配置失败: {e}"))?;
+    crate::atomic_write_file(&path, &text)?;
     Ok(cleaned)
 }
 
@@ -243,6 +240,13 @@ fn resolve_download_for_source(source_url: &str, raw_url: &str) -> String {
     trimmed.to_string()
 }
 
+fn is_official_source(source: &MarketSource) -> bool {
+    source.id == "gitee-official"
+        || source.id == "github-official"
+        || source.url.trim() == OFFICIAL_GITEE_REGISTRY_URL
+        || source.url.trim() == OFFICIAL_GITHUB_REGISTRY_URL
+}
+
 pub fn fetch_market_plugins() -> MarketFetchResult {
     let sources = list_market_sources();
     let enabled_sources: Vec<MarketSource> = sources.into_iter().filter(|s| s.enabled).collect();
@@ -254,11 +258,12 @@ pub fn fetch_market_plugins() -> MarketFetchResult {
         .collect();
 
     let cur_os = current_os_name();
-    let mut merged: BTreeMap<String, MarketPluginItem> = BTreeMap::new();
+    let mut merged: BTreeMap<String, (bool, MarketPluginItem)> = BTreeMap::new();
     let mut errors: Vec<String> = Vec::new();
     let client_res = build_http_client();
 
     for source in enabled_sources {
+        let source_is_official = is_official_source(&source);
         let raw_text = if is_remote_target(&source.url) {
             match &client_res {
                 Ok(client) => match client.get(&source.url).send() {
@@ -380,20 +385,100 @@ pub fn fetch_market_plugins() -> MarketFetchResult {
             };
 
             let should_insert = match merged.get(&raw.id) {
-                Some(existing) => is_newer_version(&item.version, &existing.version),
+                Some((existing_official, existing)) => {
+                    if *existing_official && !source_is_official {
+                        // Never allow a third-party source to hijack an official plugin ID
+                        false
+                    } else if source_is_official && !*existing_official {
+                        true
+                    } else {
+                        is_newer_version(&item.version, &existing.version)
+                    }
+                }
                 None => true,
             };
             if should_insert {
-                merged.insert(raw.id, item);
+                merged.insert(raw.id, (source_is_official, item));
             }
         }
     }
 
     MarketFetchResult {
         sources_checked,
-        plugins: merged.into_values().collect(),
+        plugins: merged.into_values().map(|(_, item)| item).collect(),
         errors,
     }
+}
+
+fn dir_belongs_to_other_plugin(dir: &Path, plugin_id: &str) -> bool {
+    let manifest_path = dir.join("plugin.json");
+    if !manifest_path.is_file() {
+        return false;
+    }
+    let Ok(raw) = fs::read_to_string(&manifest_path) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    match val.get("id").and_then(|v| v.as_str()).map(str::trim) {
+        Some(existing_id) if !existing_id.is_empty() => existing_id != plugin_id,
+        _ => false,
+    }
+}
+
+/// Resolve an installation directory that never collides with a different plugin ID
+/// even when `sanitize_dir_name(id)` maps distinct IDs (e.g. `com.a.b` vs `com-a-b`)
+/// to the same folder name.
+fn resolve_install_dir(root: &Path, plugin_id: &str, existing_dir: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = existing_dir {
+        return dir;
+    }
+    let base = root.join(sanitize_dir_name(plugin_id));
+    if !base.exists() || !dir_belongs_to_other_plugin(&base, plugin_id) {
+        return base;
+    }
+    let suffix = &sha256_hex(plugin_id.as_bytes())[..8];
+    root.join(format!("{}-{suffix}", sanitize_dir_name(plugin_id)))
+}
+
+/// Three-phase rollback-safe directory replacement:
+/// `target -> backup`, `staging -> target` (rolling back `backup -> target` on failure),
+/// then remove `backup`.
+fn atomic_swap_dir(root: &Path, staging_dir: &Path, target_dir: &Path, plugin_id: &str) -> Result<(), String> {
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let backup_dir = root.join(format!(".backup-{}-{ts}", sanitize_dir_name(plugin_id)));
+    let had_existing = target_dir.exists();
+
+    if had_existing {
+        fs::rename(target_dir, &backup_dir).map_err(|e| {
+            let _ = fs::remove_dir_all(staging_dir);
+            format!("暂存旧版本插件目录失败（请确认插件进程未占用文件）: {e}")
+        })?;
+    }
+
+    let place_new = fs::rename(staging_dir, target_dir).or_else(|_| {
+        copy_dir_recursive(staging_dir, target_dir)?;
+        let _ = fs::remove_dir_all(staging_dir);
+        Ok::<(), String>(())
+    });
+
+    if let Err(err) = place_new {
+        let _ = fs::remove_dir_all(target_dir);
+        if had_existing && backup_dir.exists() {
+            let _ = fs::rename(&backup_dir, target_dir);
+        }
+        let _ = fs::remove_dir_all(staging_dir);
+        return Err(format!("安装新版本插件失败（已自动回滚旧版本）: {err}"));
+    }
+
+    if had_existing && backup_dir.exists() {
+        let _ = fs::remove_dir_all(&backup_dir);
+    }
+    Ok(())
 }
 
 fn sanitize_dir_name(id: &str) -> String {
@@ -494,7 +579,7 @@ fn install_plugin_from_zip_bytes(bytes: &[u8]) -> Result<Vec<PluginRecord>, Stri
         .and_then(|p| p.plugin_dir)
         .map(PathBuf::from);
 
-    let target_dir = existing_dir.unwrap_or_else(|| root.join(sanitize_dir_name(&plugin_id)));
+    let target_dir = resolve_install_dir(&root, &plugin_id, existing_dir);
 
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -560,19 +645,8 @@ fn install_plugin_from_zip_bytes(bytes: &[u8]) -> Result<Vec<PluginRecord>, Stri
         return Err(e);
     }
 
-    // Replace target_dir atomically (with copy fallback)
-    if target_dir.exists() {
-        fs::remove_dir_all(&target_dir)
-            .map_err(|e| {
-                let _ = fs::remove_dir_all(&staging_dir);
-                format!("替换旧版本插件目录失败（请确认插件进程未占用文件）: {e}")
-            })?;
-    }
-
-    if fs::rename(&staging_dir, &target_dir).is_err() {
-        copy_dir_recursive(&staging_dir, &target_dir)?;
-        let _ = fs::remove_dir_all(&staging_dir);
-    }
+    // Three-phase rollback-safe swap: target -> backup, staging -> target, delete backup
+    atomic_swap_dir(&root, &staging_dir, &target_dir, &plugin_id)?;
 
     mark_plugin_installed(&plugin_id)?;
     Ok(list_plugins())
@@ -974,5 +1048,69 @@ mod tests {
         assert_eq!(enabled.len(), 1);
         assert_eq!(enabled[0].id, "gitee-official");
         assert!(sources.iter().any(|s| s.id == "github-official" && !s.enabled));
+    }
+
+    #[test]
+    fn resolve_install_dir_avoids_sanitized_name_collision() {
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("devtools-collision-test-{ts}"));
+        let existing = root.join("com-foo-bar");
+        fs::create_dir_all(&existing).unwrap();
+        fs::write(existing.join("plugin.json"), r#"{"id":"com.foo.bar"}"#).unwrap();
+
+        // Same plugin ID reuses the directory
+        assert_eq!(resolve_install_dir(&root, "com.foo.bar", None), existing);
+        // Different ID collapsing to same sanitized name gets a hash suffix
+        let other = resolve_install_dir(&root, "com-foo-bar", None);
+        assert_ne!(other, existing);
+        assert!(other.file_name().unwrap().to_string_lossy().starts_with("com-foo-bar-"));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn atomic_swap_dir_replaces_and_cleans_backup() {
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("devtools-swap-test-{ts}"));
+        let target = root.join("demo");
+        let staging = root.join(".staging-demo-1");
+        fs::create_dir_all(&target).unwrap();
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(target.join("ver.txt"), "1.0.0").unwrap();
+        fs::write(staging.join("ver.txt"), "2.0.0").unwrap();
+
+        atomic_swap_dir(&root, &staging, &target, "demo").unwrap();
+        assert_eq!(fs::read_to_string(target.join("ver.txt")).unwrap(), "2.0.0");
+        assert!(!staging.exists());
+        let leftovers: Vec<_> = fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with(".backup-"))
+            .collect();
+        assert!(leftovers.is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn atomic_write_file_writes_and_replaces_cleanly() {
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir()
+            .join(format!("devtools-aw-test-{ts}"))
+            .join("state.json");
+        crate::atomic_write_file(&path, "{\"v\":1}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"v\":1}");
+        crate::atomic_write_file(&path, "{\"v\":2}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"v\":2}");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 }

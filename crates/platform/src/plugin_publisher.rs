@@ -73,12 +73,9 @@ pub fn save_publisher_config(mut config: PublisherConfig) -> Result<PublisherCon
         .collect();
 
     let path = publisher_config_file();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let text = serde_json::to_string_pretty(&config)
         .map_err(|e| format!("序列化发布器配置失败: {e}"))?;
-    fs::write(&path, text).map_err(|e| format!("保存发布器配置失败: {e}"))?;
+    crate::atomic_write_file(&path, &text)?;
     Ok(config)
 }
 

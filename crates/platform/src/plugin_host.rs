@@ -248,12 +248,9 @@ fn load_state() -> PluginStateStore {
 
 fn save_state(store: &PluginStateStore) -> Result<(), String> {
     let path = state_file();
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let text = serde_json::to_string_pretty(store)
         .map_err(|e| format!("序列化插件状态失败: {e}"))?;
-    fs::write(&path, text).map_err(|e| format!("保存插件状态失败: {e}"))
+    crate::atomic_write_file(&path, &text)
 }
 
 fn scan_plugins_in_dir(
@@ -267,11 +264,21 @@ fn scan_plugins_in_dir(
     };
     let cur_os = current_os_name().to_string();
 
-    for entry in entries.flatten() {
-        let dir = entry.path();
-        if !dir.is_dir() {
-            continue;
-        }
+    // Sort directory entries deterministically and skip internal staging/backup folders
+    let mut dirs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            if !p.is_dir() {
+                return false;
+            }
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            !name.starts_with(".staging-") && !name.starts_with(".backup-")
+        })
+        .collect();
+    dirs.sort();
+
+    for dir in dirs {
         let manifest_path = dir.join("plugin.json");
         let Ok(raw) = fs::read_to_string(&manifest_path) else {
             continue;
@@ -279,6 +286,22 @@ fn scan_plugins_in_dir(
         let Ok(manifest) = serde_json::from_str::<DiskPluginManifest>(&raw) else {
             continue;
         };
+
+        if let Some(existing) = map.get(&manifest.id) {
+            let keep_new = crate::plugin_market::is_newer_version(&manifest.version, &existing.version);
+            eprintln!(
+                "[devtools-plugin-host] 警告：检测到重复插件 ID `{}`（{} v{} vs {} v{}），保留 {}",
+                manifest.id,
+                existing.plugin_dir.as_deref().unwrap_or("?"),
+                existing.version,
+                dir.display(),
+                manifest.version,
+                if keep_new { dir.display().to_string() } else { existing.plugin_dir.clone().unwrap_or_default() }
+            );
+            if !keep_new {
+                continue;
+            }
+        }
 
         let normalized_platforms: Vec<String> = if manifest.platforms.is_empty() {
             vec!["windows".into(), "macos".into(), "linux".into()]
@@ -669,12 +692,10 @@ fn save_plugin_kv(
     plugin_id: &str,
     map: &HashMap<String, serde_json::Value>,
 ) -> Result<(), String> {
-    let dir = plugin_storage_dir();
-    fs::create_dir_all(&dir).map_err(|e| format!("创建插件存储目录失败: {e}"))?;
-    let path = dir.join(format!("{}.json", sanitize_plugin_id_for_file(plugin_id)));
+    let path = plugin_storage_dir().join(format!("{}.json", sanitize_plugin_id_for_file(plugin_id)));
     let text = serde_json::to_string_pretty(map)
         .map_err(|e| format!("序列化插件存储失败: {e}"))?;
-    fs::write(path, text).map_err(|e| format!("写入插件存储失败: {e}"))
+    crate::atomic_write_file(&path, &text)
 }
 
 pub fn storage_get(plugin_id: &str, key: &str) -> serde_json::Value {
@@ -945,12 +966,10 @@ pub fn save_plugin_settings(plugin_id: &str, values: serde_json::Value) -> Resul
     let obj = values
         .as_object()
         .ok_or_else(|| "插件配置必须为 JSON 对象".to_string())?;
-    let dir = plugin_settings_dir();
-    fs::create_dir_all(&dir).map_err(|e| format!("创建插件配置目录失败: {e}"))?;
     let path = settings_file_for_plugin(plugin_id);
     let text = serde_json::to_string_pretty(obj)
         .map_err(|e| format!("序列化插件配置失败: {e}"))?;
-    fs::write(&path, text).map_err(|e| format!("保存插件配置失败: {e}"))?;
+    crate::atomic_write_file(&path, &text)?;
     Ok(get_plugin_settings(plugin_id))
 }
 
