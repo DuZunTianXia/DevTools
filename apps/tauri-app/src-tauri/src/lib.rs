@@ -2,8 +2,10 @@ use std::sync::Arc;
 
 use devtools_app_service::AppService;
 use devtools_core::{
-    AppSettings, MarketFetchResult, MarketSource, PluginInvokeResult, PluginPackageResult,
-    PluginRecord, PublishRequest, PublishTargetResult, PublisherConfig,
+    AppSettings, ApproveSubmissionRequest, MarketFetchResult, MarketSource, PluginInvokeResult,
+    PluginPackageResult, PluginRecord, PluginSubmissionDraft, PluginSubmissionItem,
+    PublishRequest, PublishTargetResult, PublisherConfig, RejectSubmissionRequest,
+    ReviewDownloadResult, SubmissionSubmitResult,
 };
 use tauri::State;
 
@@ -324,6 +326,71 @@ async fn publish_plugin(
     run_blocking(move || svc.publish_plugin(req).map_err(|e| e.to_string())).await?
 }
 
+// ---- Plugin Submission & Admin Review Workflow ----
+
+#[tauri::command]
+async fn submit_plugin_submission(
+    service: State<'_, SharedService>,
+    draft: PluginSubmissionDraft,
+) -> Result<SubmissionSubmitResult, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.submit_plugin_submission(draft).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+async fn list_pending_submissions(
+    service: State<'_, SharedService>,
+    target_ids: Option<Vec<String>>,
+) -> Result<Vec<PluginSubmissionItem>, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.list_pending_submissions(target_ids).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+async fn download_submission_for_review(
+    service: State<'_, SharedService>,
+    download_url: String,
+    expected_sha256: Option<String>,
+    plugin_id: String,
+    version: String,
+) -> Result<ReviewDownloadResult, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || {
+        svc.download_submission_for_review(
+            &download_url,
+            expected_sha256.as_deref(),
+            &plugin_id,
+            &version,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn approve_and_merge_submission(
+    service: State<'_, SharedService>,
+    req: ApproveSubmissionRequest,
+) -> Result<Vec<PublishTargetResult>, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.approve_and_merge_submission(req).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+async fn reject_submission(
+    service: State<'_, SharedService>,
+    req: RejectSubmissionRequest,
+) -> Result<(), String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.reject_submission(req).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+async fn open_reviews_dir(service: State<'_, SharedService>) -> Result<(), String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.open_reviews_dir().map_err(|e| e.to_string())).await?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shared_service = Arc::new(AppService::new());
@@ -372,6 +439,12 @@ pub fn run() {
             get_publisher_config,
             save_publisher_config,
             publish_plugin,
+            submit_plugin_submission,
+            list_pending_submissions,
+            download_submission_for_review,
+            approve_and_merge_submission,
+            reject_submission,
+            open_reviews_dir,
         ])
         .run(tauri::generate_context!())
         .expect("启动工具箱应用失败");

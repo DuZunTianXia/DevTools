@@ -161,3 +161,84 @@ export interface PublishTargetResult {
   registryRawUrl?: string | null;
   sha256?: string | null;
 }
+
+export interface PluginSubmissionDraft {
+  pluginId: string;
+  provider: "github" | "gitee" | string;
+  owner: string;
+  repo: string;
+  downloadUrl: string;
+  changelog: string;
+  universalPlatform: boolean;
+  token?: string | null;
+}
+
+export interface SubmissionSubmitResult {
+  mode: "api_created" | "browser_prefill" | string;
+  issueUrl: string;
+  title: string;
+  body: string;
+  packagePath: string;
+  sha256: string;
+  platform: string;
+}
+
+export interface PluginSubmissionItem {
+  sourceTargetId: string;
+  sourceTargetName: string;
+  provider: string;
+  owner: string;
+  repo: string;
+  issueNumber: number;
+  issueUrl: string;
+  title: string;
+  issueAuthor: string;
+  createdAt: string;
+  pluginId: string;
+  pluginName: string;
+  version: string;
+  description: string;
+  author: string;
+  category: string;
+  icon?: string | null;
+  kind: string;
+  platform: string;
+  downloadUrl: string;
+  sha256?: string | null;
+  changelog: string;
+  openSource: boolean;
+  distribution: string;
+}
+
+export interface ReviewDownloadResult {
+  filePath: string;
+  sizeBytes: number;
+  sha256: string;
+  sha256Matched: boolean;
+}
+
+export interface ApproveSubmissionRequest {
+  submissionTargetId: string;
+  issueNumber: number;
+  publishTargetIds: string[];
+  downloadUrl: string;
+  expectedSha256?: string | null;
+  pluginId: string;
+  pluginName: string;
+  version: string;
+  description: string;
+  author: string;
+  category: string;
+  icon?: string | null;
+  kind: string;
+  platform: string;
+  changelog: string;
+  openSource: boolean;
+  distribution: string;
+}
+
+export interface RejectSubmissionRequest {
+  submissionTargetId: string;
+  issueNumber: number;
+  reason: string;
+}

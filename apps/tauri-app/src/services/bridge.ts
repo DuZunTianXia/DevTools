@@ -1,13 +1,19 @@
 import {
   AppSettings,
+  ApproveSubmissionRequest,
   MarketFetchResult,
   MarketSource,
   PluginInvokeResult,
   PluginPackageResult,
   PluginRecord,
+  PluginSubmissionDraft,
+  PluginSubmissionItem,
   PublishRequest,
   PublishTargetResult,
   PublisherConfig,
+  RejectSubmissionRequest,
+  ReviewDownloadResult,
+  SubmissionSubmitResult,
 } from "../types/domain";
 
 const isTauriRuntime = (): boolean =>
@@ -207,5 +213,52 @@ export const apiBridge = {
 
   async publishPlugin(req: PublishRequest): Promise<PublishTargetResult[]> {
     return tauriInvoke<PublishTargetResult[]>("publish_plugin", { req });
+  },
+
+  // ---- Plugin Submission & Admin Review Workflow ----
+  async submitPluginSubmission(
+    draft: PluginSubmissionDraft
+  ): Promise<SubmissionSubmitResult> {
+    return tauriInvoke<SubmissionSubmitResult>("submit_plugin_submission", {
+      draft,
+    });
+  },
+
+  async listPendingSubmissions(
+    targetIds?: string[] | null
+  ): Promise<PluginSubmissionItem[]> {
+    return tauriInvoke<PluginSubmissionItem[]>("list_pending_submissions", {
+      targetIds: targetIds ?? null,
+    });
+  },
+
+  async downloadSubmissionForReview(
+    downloadUrl: string,
+    expectedSha256: string | null | undefined,
+    pluginId: string,
+    version: string
+  ): Promise<ReviewDownloadResult> {
+    return tauriInvoke<ReviewDownloadResult>("download_submission_for_review", {
+      downloadUrl,
+      expectedSha256: expectedSha256 ?? null,
+      pluginId,
+      version,
+    });
+  },
+
+  async approveAndMergeSubmission(
+    req: ApproveSubmissionRequest
+  ): Promise<PublishTargetResult[]> {
+    return tauriInvoke<PublishTargetResult[]>("approve_and_merge_submission", {
+      req,
+    });
+  },
+
+  async rejectSubmission(req: RejectSubmissionRequest): Promise<void> {
+    await tauriInvoke<void>("reject_submission", { req });
+  },
+
+  async openReviewsDir(): Promise<void> {
+    await tauriInvoke<void>("open_reviews_dir");
   },
 };

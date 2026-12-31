@@ -189,6 +189,58 @@ impl AppService {
         devtools_platform::plugin_publisher::publish_plugin(req).map_err(CoreError::System)
     }
 
+    // ---- Plugin Submission & Admin Review Workflow ----
+
+    pub fn submit_plugin_submission(
+        &self,
+        draft: devtools_core::PluginSubmissionDraft,
+    ) -> Result<devtools_core::SubmissionSubmitResult, CoreError> {
+        devtools_platform::plugin_review::submit_plugin_submission(draft).map_err(CoreError::System)
+    }
+
+    pub fn list_pending_submissions(
+        &self,
+        target_ids: Option<Vec<String>>,
+    ) -> Result<Vec<devtools_core::PluginSubmissionItem>, CoreError> {
+        devtools_platform::plugin_review::list_pending_submissions(target_ids)
+            .map_err(CoreError::System)
+    }
+
+    pub fn download_submission_for_review(
+        &self,
+        download_url: &str,
+        expected_sha256: Option<&str>,
+        plugin_id: &str,
+        version: &str,
+    ) -> Result<devtools_core::ReviewDownloadResult, CoreError> {
+        devtools_platform::plugin_review::download_submission_for_review(
+            download_url,
+            expected_sha256,
+            plugin_id,
+            version,
+        )
+        .map_err(CoreError::System)
+    }
+
+    pub fn approve_and_merge_submission(
+        &self,
+        req: devtools_core::ApproveSubmissionRequest,
+    ) -> Result<Vec<devtools_core::PublishTargetResult>, CoreError> {
+        devtools_platform::plugin_review::approve_and_merge_submission(req)
+            .map_err(CoreError::System)
+    }
+
+    pub fn reject_submission(
+        &self,
+        req: devtools_core::RejectSubmissionRequest,
+    ) -> Result<(), CoreError> {
+        devtools_platform::plugin_review::reject_submission(req).map_err(CoreError::System)
+    }
+
+    pub fn open_reviews_dir(&self) -> Result<(), CoreError> {
+        devtools_platform::plugin_review::open_reviews_dir().map_err(CoreError::System)
+    }
+
     /// Centralized permission-enforced Host Capability Gateway for Manifest v2 plugins.
     /// Exposes strictly generic microkernel capabilities — zero domain/plugin business logic.
     pub fn plugin_host_call(

@@ -2,6 +2,7 @@ pub mod app_settings;
 pub mod plugin_host;
 pub mod plugin_market;
 pub mod plugin_publisher;
+pub mod plugin_review;
 
 use std::fs;
 use std::path::{Path, PathBuf};

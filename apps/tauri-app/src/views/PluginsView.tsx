@@ -35,6 +35,7 @@ import {
   ArrowUpCircle,
   Plus,
   Rocket,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   MarketFetchResult,
@@ -50,6 +51,10 @@ import {
   PublisherConfigModal,
   PublishPluginModal,
 } from "../components/PluginPublisherModals";
+import {
+  SubmitPluginModal,
+  ReviewQueueModal,
+} from "../components/PluginReviewModals";
 import { apiBridge } from "../services/bridge";
 import {
   PERMISSION_META,
@@ -438,6 +443,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   const [publisherTargets, setPublisherTargets] = useState<PublisherTarget[]>([]);
   const [showPublisherConfigModal, setShowPublisherConfigModal] = useState(false);
   const [publishingPlugin, setPublishingPlugin] = useState<PluginRecord | null>(null);
+  const [submittingPlugin, setSubmittingPlugin] = useState<PluginRecord | null>(null);
+  const [showReviewQueueModal, setShowReviewQueueModal] = useState(false);
 
   // Right contextual panel: either RPC Runner or Plugin Settings
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
@@ -1207,6 +1214,16 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
           <button
             type="button"
+            onClick={() => setShowReviewQueueModal(true)}
+            title="拉取任意已配置 GitHub / Gitee 仓库的待审核插件申请，支持下载校验与多源合并发布"
+            className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-[#4338CA] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <ClipboardCheck className="w-3 h-3" />
+            <span>审核队列</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleOpenDocs()}
             className="h-7 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors"
           >
@@ -1937,6 +1954,18 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                         {plugin.pluginDir && (
                           <button
                             type="button"
+                            disabled={isBusy}
+                            onClick={() => setSubmittingPlugin(plugin)}
+                            title="向官方或第三方市场提交发布审核申请（支持免 Token 跳转浏览器提交）"
+                            className="h-6 w-6 rounded-md hover:bg-[#ECFDF5] text-[#94A3B8] hover:text-[#059669] inline-flex items-center justify-center transition-colors disabled:opacity-40"
+                          >
+                            <Send className="w-3 h-3" />
+                          </button>
+                        )}
+
+                        {plugin.pluginDir && (
+                          <button
+                            type="button"
                             onClick={() => void handleOpenSinglePluginDir(plugin)}
                             title={`打开插件目录：${plugin.pluginDir}`}
                             className="h-6 w-6 rounded-md hover:bg-[#F1F5F9] text-[#94A3B8] hover:text-[#334155] inline-flex items-center justify-center transition-colors"
@@ -2634,6 +2663,19 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         onClose={() => setPublishingPlugin(null)}
         onOpenConfig={() => setShowPublisherConfigModal(true)}
         onAddMarketSource={handleAddMarketSourceQuick}
+      />
+
+      <SubmitPluginModal
+        plugin={submittingPlugin}
+        targets={publisherTargets}
+        onClose={() => setSubmittingPlugin(null)}
+      />
+
+      <ReviewQueueModal
+        open={showReviewQueueModal}
+        targets={publisherTargets}
+        onClose={() => setShowReviewQueueModal(false)}
+        onReloadPlugins={onReload}
       />
     </div>
   );

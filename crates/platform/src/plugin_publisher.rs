@@ -115,7 +115,7 @@ pub fn registry_raw_url(target: &PublisherTarget) -> String {
     }
 }
 
-fn build_http_client() -> Result<Client, String> {
+pub(crate) fn build_http_client() -> Result<Client, String> {
     let settings = crate::app_settings::get_settings();
     let mut builder = Client::builder()
         .timeout(Duration::from_secs(120))
@@ -758,7 +758,7 @@ fn gitee_put_file(
 
 // ---- Main Publish Orchestrator ----
 
-fn publish_to_single_target(
+pub(crate) fn publish_to_single_target(
     client: &Client,
     target: &PublisherTarget,
     plugin: &PluginRecord,

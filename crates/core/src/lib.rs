@@ -304,3 +304,110 @@ pub struct PublishTargetResult {
     #[serde(default)]
     pub sha256: Option<String>,
 }
+
+// ---- Plugin Submission & Admin Review Workflow (GitHub & Gitee Issues) ----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSubmissionDraft {
+    pub plugin_id: String,
+    /// "github" | "gitee"
+    pub provider: String,
+    pub owner: String,
+    pub repo: String,
+    pub download_url: String,
+    #[serde(default)]
+    pub changelog: String,
+    #[serde(default)]
+    pub universal_platform: bool,
+    /// Optional ordinary-user Token to submit the Issue via API directly without opening a browser.
+    #[serde(default)]
+    pub token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionSubmitResult {
+    pub mode: String, // "api_created" | "browser_prefill"
+    pub issue_url: String,
+    pub title: String,
+    pub body: String,
+    pub package_path: String,
+    pub sha256: String,
+    pub platform: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginSubmissionItem {
+    pub source_target_id: String,
+    pub source_target_name: String,
+    pub provider: String,
+    pub owner: String,
+    pub repo: String,
+    pub issue_number: u64,
+    pub issue_url: String,
+    pub title: String,
+    pub issue_author: String,
+    pub created_at: String,
+    pub plugin_id: String,
+    pub plugin_name: String,
+    pub version: String,
+    pub description: String,
+    pub author: String,
+    pub category: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    pub kind: String,
+    pub platform: String,
+    pub download_url: String,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    #[serde(default)]
+    pub changelog: String,
+    pub open_source: bool,
+    pub distribution: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewDownloadResult {
+    pub file_path: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+    pub sha256_matched: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApproveSubmissionRequest {
+    pub submission_target_id: String,
+    pub issue_number: u64,
+    /// One or more configured publisher target IDs where the verified plugin will be published.
+    pub publish_target_ids: Vec<String>,
+    pub download_url: String,
+    #[serde(default)]
+    pub expected_sha256: Option<String>,
+    pub plugin_id: String,
+    pub plugin_name: String,
+    pub version: String,
+    pub description: String,
+    pub author: String,
+    pub category: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+    pub kind: String,
+    pub platform: String,
+    #[serde(default)]
+    pub changelog: String,
+    pub open_source: bool,
+    pub distribution: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RejectSubmissionRequest {
+    pub submission_target_id: String,
+    pub issue_number: u64,
+    pub reason: String,
+}
