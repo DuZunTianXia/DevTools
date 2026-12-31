@@ -131,6 +131,7 @@ my-plugin/
 | `order` | `number` | 否 | `100` | 导航与列表排序权重，越小越靠前 |
 | `platforms` | `string[]` | 否 | `["windows","macos","linux"]` | 支持的操作系统列表：`windows`、`macos`、`linux` 或 `*`。宿主自动拦截不兼容当前系统的插件 |
 | `persistent` | `boolean` | 否 | `false` | 设为 `true` 时启用**常驻子进程池**（推荐所有 Rust / Go / Zig 插件开启） |
+| `autoStart` | `boolean` | 否 | `false` | 设为 `true` 且同时开启 `persistent: true` 并声明 `background:daemon` 权限时，主程序启动即在后台自动拉起该插件进程 |
 | `ui` | `object` | 否 | `null` | `{ "entry": "ui/index.html", "mode": "sandbox_iframe" }` |
 | `entryCommand` | `string[]` | 否 | `null` | 跨平台统一启动命令数组，如 `["python", "worker.py"]` |
 | `entryCommands` | `object` | 否 | `null` | 按系统区分的启动命令映射（优先级高于 `entryCommand`），键为 `windows` / `macos` / `linux` / `*` |
@@ -248,9 +249,14 @@ window.DevToolsHost.onEvent((eventName, payload) => {
 - `DevToolsHost.storage.get(key) / set(key, val) / delete(key) / list()`：插件隔离 KV 存储。
 - `DevToolsHost.fs.readText(path) / writeText(path, content) / listDir(path) / exists(path)`：通用本地文件读写与目录列举（需 `fs:read` / `fs:write`）。
 - `DevToolsHost.plugins.list() / invoke(pluginId, actionId, input) / open(pluginId, params)`：跨插件联动。
-- `DevToolsHost.events.emit(eventName, payload)` & `DevToolsHost.onEvent((eventName, payload) => ...)`：事件总线（需 `events:bus`）。
+- `DevToolsHost.events.emit(eventName, payload)` & `DevToolsHost.onEvent((eventName, payload) => ...)`：跨窗口全局事件总线（需 `events:bus`；Tauri 模式下会通过全局 `plugin-bus-event` 同步广播至主窗口与所有已打开的插件独立窗口）。
 - `DevToolsHost.ui.getTheme() / applyTheme(tokens) / resetTheme()`：主题换肤（需 `ui:theme`）。允许安全修改白名单 CSS 变量：`bg`、`surface`、`surface-soft`、`border`、`border-strong`、`primary`、`primary-hover`、`primary-soft`、`text`、`muted`、`subtle`、`titlebar-bg`、`modal-bg`、`radius`；宿主会自动广播 `theme_changed` 事件到所有插件。
-- `DevToolsHost.exec(program, args, cwd)`：执行本机命令（需 `process:exec`）。
+- `DevToolsHost.tray.setItems([{ id, label }])`：动态注册/替换当前插件在系统托盘右键菜单中的子项（需 `tray:menu`；传空数组可清空）；点击菜单项时插件通过 `onEvent("tray_menu_click", { itemId })` 接收。
+- `DevToolsHost.system.info() / getAutostart() / setAutostart(enabled)`：读取系统信息（需 `system:info`）或查询/设置工具箱开机自动启动（需 `system:autostart`）。
+- `DevToolsHost.notify(title, body)`：发送原生桌面系统通知（需 `notify:send`）。
+- `DevToolsHost.exec(program, args, cwd)`：以当前用户权限执行本机命令（需 `process:exec`）。
+- `DevToolsHost.execElevated(program, args, cwd)`：申请管理员提权执行命令（需 `process:admin`，Windows 拉起 UAC / macOS `osascript` / Linux `pkexec`）。
+- `DevToolsHost.window.open({ label, title, width, height, alwaysOnTop, decorations })` & `DevToolsHost.window.close(label)`：打开/关闭插件独立窗口或置顶悬浮窗（需 `window:open`；不同 `label` 支持同时打开多窗口，禁止关闭主窗口 `"main"`）。
 - `DevToolsHost.call(method, params)`：底层网关调用（如 `system.info`、`shell.openDir`）。
 - `DevToolsHost.copyText(text)`：写入剪贴板。
 
