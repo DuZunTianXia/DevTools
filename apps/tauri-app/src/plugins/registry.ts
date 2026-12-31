@@ -101,6 +101,10 @@ export const PERMISSION_META: Record<
   "plugins:call": { label: "跨插件联动调用", tone: "emerald" },
   "events:bus": { label: "插件事件总线", tone: "blue" },
   "ui:theme": { label: "界面主题换肤", tone: "amber" },
+  "tray:menu": { label: "系统托盘菜单", tone: "amber" },
+  "background:daemon": { label: "后台自启守护", tone: "rose" },
+  "system:autostart": { label: "开机自启控制", tone: "rose" },
+  "notify:send": { label: "系统通知推送", tone: "blue" },
 };
 
 export const PLATFORM_LABELS: Record<string, string> = {

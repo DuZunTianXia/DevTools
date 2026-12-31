@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use devtools_app_service::AppService;
 use devtools_core::{
@@ -7,9 +8,109 @@ use devtools_core::{
     PluginSubmissionItem, PublishRequest, PublishTargetResult, PublisherConfig,
     RejectSubmissionRequest, ReviewDownloadResult, SubmissionSubmitResult,
 };
-use tauri::State;
+use serde::{Deserialize, Serialize};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 type SharedService = Arc<AppService>;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginTrayMenuItem {
+    id: String,
+    label: String,
+}
+
+#[derive(Default)]
+struct TrayMenuRegistry {
+    items: Mutex<BTreeMap<String, Vec<PluginTrayMenuItem>>>,
+}
+
+fn rebuild_tray_menu(app: &AppHandle, registry: &TrayMenuRegistry) {
+    let Ok(show_item) = MenuItem::with_id(app, "host:show", "显示主窗口", true, None::<&str>) else {
+        return;
+    };
+    let Ok(quit_item) = MenuItem::with_id(app, "host:quit", "退出工具箱", true, None::<&str>) else {
+        return;
+    };
+    let Ok(menu) = Menu::new(app) else {
+        return;
+    };
+    let _ = menu.append(&show_item);
+
+    if let Ok(map) = registry.items.lock() {
+        let has_plugin_items = map.values().any(|list| !list.is_empty());
+        if has_plugin_items {
+            if let Ok(sep) = PredefinedMenuItem::separator(app) {
+                let _ = menu.append(&sep);
+            }
+            for (plugin_id, list) in map.iter() {
+                for it in list {
+                    let full_id = format!("plugin::{plugin_id}::{}", it.id);
+                    if let Ok(mi) = MenuItem::with_id(app, full_id, &it.label, true, None::<&str>) {
+                        let _ = menu.append(&mi);
+                    }
+                }
+            }
+        }
+    }
+
+    if let Ok(sep) = PredefinedMenuItem::separator(app) {
+        let _ = menu.append(&sep);
+    }
+    let _ = menu.append(&quit_item);
+
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+#[tauri::command]
+async fn get_autostart_enabled(service: State<'_, SharedService>) -> Result<bool, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.get_autostart_enabled()).await
+}
+
+#[tauri::command]
+async fn set_autostart_enabled(
+    service: State<'_, SharedService>,
+    enabled: bool,
+) -> Result<bool, String> {
+    let svc = Arc::clone(&service);
+    run_blocking(move || svc.set_autostart_enabled(enabled).map_err(|e| e.to_string())).await?
+}
+
+#[tauri::command]
+fn set_plugin_tray_items(
+    app: AppHandle,
+    service: State<'_, SharedService>,
+    registry: State<'_, TrayMenuRegistry>,
+    plugin_id: String,
+    items: Vec<PluginTrayMenuItem>,
+) -> Result<(), String> {
+    let plugin = service
+        .list_plugins()
+        .into_iter()
+        .find(|p| p.id == plugin_id)
+        .ok_or_else(|| format!("未找到插件: {plugin_id}"))?;
+    let allowed = plugin
+        .permissions
+        .iter()
+        .any(|p| p == "tray:menu" || p == "*");
+    if !allowed {
+        return Err(format!("权限拒绝：插件「{}」未声明 tray:menu 权限", plugin.name));
+    }
+    if let Ok(mut map) = registry.items.lock() {
+        if items.is_empty() {
+            map.remove(&plugin_id);
+        } else {
+            map.insert(plugin_id, items);
+        }
+    }
+    rebuild_tray_menu(&app, &registry);
+    Ok(())
+}
 
 async fn run_blocking<T, F>(f: F) -> Result<T, String>
 where
@@ -421,15 +522,74 @@ async fn open_reviews_dir(service: State<'_, SharedService>) -> Result<(), Strin
 pub fn run() {
     let shared_service = Arc::new(AppService::new());
     let close_service = Arc::clone(&shared_service);
+    let startup_service = Arc::clone(&shared_service);
 
     tauri::Builder::default()
         .manage(shared_service)
+        .manage(TrayMenuRegistry::default())
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let registry = app.state::<TrayMenuRegistry>();
+
+            let mut tray_builder = TrayIconBuilder::with_id("main-tray")
+                .tooltip("工具箱 (DevTools)")
+                .on_menu_event(move |app, event| {
+                    let id = event.id().as_ref().to_string();
+                    if id == "host:show" {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.unminimize();
+                            let _ = win.set_focus();
+                        }
+                    } else if id == "host:quit" {
+                        app.exit(0);
+                    } else if let Some(rest) = id.strip_prefix("plugin::") {
+                        if let Some((plugin_id, item_id)) = rest.split_once("::") {
+                            let _ = app.emit(
+                                "tray-menu-click",
+                                serde_json::json!({
+                                    "pluginId": plugin_id,
+                                    "itemId": item_id,
+                                }),
+                            );
+                        }
+                    }
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        if let Some(win) = tray.app_handle().get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.unminimize();
+                            let _ = win.set_focus();
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _ = tray_builder.build(app);
+            rebuild_tray_menu(&handle, &registry);
+
+            // Spawn background daemon plugins declaring `autoStart: true` + `persistent: true` + `background:daemon`
+            let bg_svc = Arc::clone(&startup_service);
+            std::thread::spawn(move || {
+                let _ = bg_svc.start_autostart_plugins();
+            });
+
+            Ok(())
+        })
         .on_window_event(move |window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let settings = close_service.get_app_settings();
                 if settings.close_behavior.as_str() == "tray" {
                     api.prevent_close();
-                    let _ = window.minimize();
+                    let _ = window.hide();
                 }
             }
         })
@@ -439,6 +599,9 @@ pub fn run() {
             clear_download_cache,
             open_data_dir,
             check_app_update,
+            get_autostart_enabled,
+            set_autostart_enabled,
+            set_plugin_tray_items,
             list_plugins,
             set_plugin_enabled,
             reorder_plugins,

@@ -29,6 +29,8 @@ export const SettingsView: React.FC = () => {
   const [dataRoot, setDataRoot] = useState("");
   const [httpProxy, setHttpProxy] = useState("");
   const [closeBehavior, setCloseBehavior] = useState("tray");
+  const [autostart, setAutostart] = useState(false);
+  const [autostartBusy, setAutostartBusy] = useState(false);
   const [cacheSizeMb, setCacheSizeMb] = useState(0);
   const [marketSources, setMarketSources] = useState<MarketSource[]>([]);
   const [copiedSpec, setCopiedSpec] = useState(false);
@@ -47,9 +49,10 @@ export const SettingsView: React.FC = () => {
     let cancelled = false;
     const loadAll = async () => {
       try {
-        const [settings, sources] = await Promise.all([
+        const [settings, sources, bootEnabled] = await Promise.all([
           apiBridge.getAppSettings(),
           apiBridge.listMarketSources(),
+          apiBridge.getAutostartEnabled().catch(() => false),
         ]);
         if (!cancelled) {
           setDataRoot(settings.dataRoot);
@@ -57,6 +60,7 @@ export const SettingsView: React.FC = () => {
           setCloseBehavior(settings.closeBehavior);
           setCacheSizeMb(settings.cacheSizeMb);
           setMarketSources(sources);
+          setAutostart(Boolean(bootEnabled));
         }
       } catch (e) {
         if (!cancelled) {
@@ -533,9 +537,51 @@ export const SettingsView: React.FC = () => {
                   color: "var(--dt-text)",
                 }}
               >
-                <option value="tray">最小化窗口以保持后台常驻插件运行（推荐）</option>
+                <option value="tray">隐藏到系统托盘以保持后台常驻插件运行（推荐）</option>
                 <option value="quit_keep">直接退出应用</option>
               </select>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-3 pt-3.5 border-t"
+              style={{ borderColor: "var(--dt-border)" }}
+            >
+              <div>
+                <div className="text-[13px] font-semibold" style={{ color: "var(--dt-text)" }}>
+                  开机自动启动
+                </div>
+                <div className="text-[12px] mt-0.5" style={{ color: "var(--dt-muted)" }}>
+                  登录系统后自动启动工具箱（并自动拉起声明了 <code className="font-mono">autoStart</code> 的后台插件）
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={autostartBusy}
+                onClick={async () => {
+                  setAutostartBusy(true);
+                  try {
+                    const next = await apiBridge.setAutostartEnabled(!autostart);
+                    setAutostart(next);
+                    toast.success(next ? "已开启开机自动启动" : "已关闭开机自动启动");
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : String(e));
+                  } finally {
+                    setAutostartBusy(false);
+                  }
+                }}
+                className={`h-7 px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors disabled:opacity-60 ${
+                  autostart
+                    ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
+                    : "bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    autostart ? "bg-[#059669]" : "bg-[#94A3B8]"
+                  }`}
+                />
+                {autostart ? "已开启" : "已关闭"}
+              </button>
             </div>
 
             <div

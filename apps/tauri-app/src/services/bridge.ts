@@ -60,6 +60,21 @@ export const apiBridge = {
     return tauriInvoke<AppUpdateCheckResult>("check_app_update");
   },
 
+  async getAutostartEnabled(): Promise<boolean> {
+    return tauriInvoke<boolean>("get_autostart_enabled");
+  },
+
+  async setAutostartEnabled(enabled: boolean): Promise<boolean> {
+    return tauriInvoke<boolean>("set_autostart_enabled", { enabled });
+  },
+
+  async setPluginTrayItems(
+    pluginId: string,
+    items: Array<{ id: string; label: string }>
+  ): Promise<void> {
+    await tauriInvoke<void>("set_plugin_tray_items", { pluginId, items });
+  },
+
   // ---- Microkernel Plugin Host ----
 
   async listPlugins(): Promise<PluginRecord[]> {

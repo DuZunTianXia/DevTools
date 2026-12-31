@@ -155,6 +155,8 @@ pub struct PluginRecord {
     #[serde(default)]
     pub persistent: bool,
     #[serde(default)]
+    pub auto_start: bool,
+    #[serde(default)]
     pub actions: Vec<PluginActionDef>,
     #[serde(default)]
     pub settings_schema: Vec<PluginSettingField>,

@@ -81,6 +81,7 @@ export interface PluginRecord {
   entryCommand?: string[] | null;
   entryCommands?: Record<string, string[]> | null;
   persistent?: boolean;
+  autoStart?: boolean;
   actions: PluginActionDef[];
   settingsSchema?: PluginSettingField[];
   pluginDir?: string | null;

@@ -109,6 +109,156 @@ pub fn open_data_dir() -> Result<(), String> {
     open_directory(&root.to_string_lossy())
 }
 
+// ---- OS Autostart on Boot ----
+
+#[cfg(target_os = "windows")]
+const WIN_RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(target_os = "windows")]
+const WIN_RUN_NAME: &str = "DevTools";
+
+pub fn get_autostart_enabled() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("reg")
+            .args(["query", WIN_RUN_KEY, "/v", WIN_RUN_NAME])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        dirs::home_dir()
+            .map(|h| h.join("Library/LaunchAgents/com.devtools.local.plist").is_file())
+            .unwrap_or(false)
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        dirs::config_dir()
+            .map(|c| c.join("autostart/devtools.desktop").is_file())
+            .unwrap_or(false)
+    }
+}
+
+pub fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
+    let exe = std::env::current_exe()
+        .map_err(|e| format!("获取当前程序路径失败: {e}"))?
+        .to_string_lossy()
+        .into_owned();
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = if enabled {
+            let quoted = format!("\"{exe}\"");
+            std::process::Command::new("reg")
+                .args(["add", WIN_RUN_KEY, "/v", WIN_RUN_NAME, "/t", "REG_SZ", "/d", &quoted, "/f"])
+                .creation_flags(0x0800_0000)
+                .output()
+                .map_err(|e| format!("设置开机自启失败: {e}"))?
+        } else {
+            std::process::Command::new("reg")
+                .args(["delete", WIN_RUN_KEY, "/v", WIN_RUN_NAME, "/f"])
+                .creation_flags(0x0800_0000)
+                .output()
+                .map_err(|e| format!("取消开机自启失败: {e}"))?
+        };
+        if enabled && !out.status.success() {
+            return Err(format!(
+                "写入开机自启注册表失败: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        return Ok(get_autostart_enabled());
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let home = dirs::home_dir().ok_or_else(|| "无法定位用户主目录".to_string())?;
+        let plist_path = home.join("Library/LaunchAgents/com.devtools.local.plist");
+        if enabled {
+            let plist = format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.devtools.local</string>
+  <key>ProgramArguments</key><array><string>{exe}</string></array>
+  <key>RunAtLoad</key><true/>
+</dict></plist>"#
+            );
+            crate::atomic_write_file(&plist_path, &plist)?;
+        } else if plist_path.exists() {
+            let _ = fs::remove_file(&plist_path);
+        }
+        return Ok(get_autostart_enabled());
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let cfg = dirs::config_dir().ok_or_else(|| "无法定位配置目录".to_string())?;
+        let desktop_path = cfg.join("autostart/devtools.desktop");
+        if enabled {
+            let content = format!(
+                "[Desktop Entry]\nType=Application\nName=DevTools\nExec=\"{exe}\"\nX-GNOME-Autostart-enabled=true\n"
+            );
+            crate::atomic_write_file(&desktop_path, &content)?;
+        } else if desktop_path.exists() {
+            let _ = fs::remove_file(&desktop_path);
+        }
+        return Ok(get_autostart_enabled());
+    }
+}
+
+// ---- Native System Notifications ----
+
+pub fn send_system_notification(title: &str, body: &str) -> Result<(), String> {
+    let t = title.trim();
+    let b = body.trim();
+    if t.is_empty() && b.is_empty() {
+        return Err("通知标题与内容不能同时为空".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let esc = |s: &str| s.replace('\'', "''").replace('\n', " ");
+        let script = format!(
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; \
+             [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; \
+             $x = New-Object Windows.Data.Xml.Dom.XmlDocument; \
+             $x.LoadXml('<toast><visual><binding template=\"ToastText02\"><text id=\"1\">{}</text><text id=\"2\">{}</text></binding></visual></toast>'); \
+             $n = [Windows.UI.Notifications.ToastNotification]::new($x); \
+             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('DevTools').Show($n);",
+            esc(t),
+            esc(b)
+        );
+        let _ = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(0x0800_0000)
+            .spawn();
+        return Ok(());
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+        let expr = format!("display notification \"{}\" with title \"{}\"", esc(b), esc(t));
+        let _ = std::process::Command::new("osascript")
+            .args(["-e", &expr])
+            .spawn();
+        return Ok(());
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("notify-send")
+            .args([t, b])
+            .spawn();
+        return Ok(());
+    }
+}
+
 // ---- App Self-Update Check (Gitee + GitHub Releases) ----
 
 const OFFICIAL_GITEE_RELEASE_API: &str =

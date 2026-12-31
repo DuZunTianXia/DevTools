@@ -160,6 +160,10 @@ my-plugin/
 | `plugins:call` | 跨插件调用其他插件的后端指令（含发现权限） | `DevToolsHost.plugins.invoke()` + `plugins.list()` |
 | `events:bus` | 跨插件事件总线广播与订阅 | `DevToolsHost.events.emit()` + `DevToolsHost.onEvent()` |
 | `ui:theme` | 安全修改主界面与所有插件的 CSS 主题变量（不开放宿主 DOM/Token 访问） | `DevToolsHost.ui.applyTheme()` / `resetTheme()` |
+| `tray:menu` | 向宿主右下角系统托盘右键菜单注册自定义项并接收点击事件 | `DevToolsHost.tray.setItems()` + `onEvent("tray_menu_click")` |
+| `background:daemon` | 配合 `autoStart: true` + `persistent: true` 在宿主启动时自动后台拉起进程 | Manifest 声明即可 |
+| `system:autostart` | 查询/设置工具箱开机自动启动 | `DevToolsHost.system.getAutostart()` / `setAutostart()` |
+| `notify:send` | 发送操作系统原生桌面通知 | `DevToolsHost.notify(title, body)` |
 | `rpc:stdio` | 声明提供 Stdio JSON-RPC 后端 | `DevToolsHost.invokeBackend()` / 运行台 / 跨插件调用 |
 
 > **免权基础能力**：读取/保存自身配置（`DevToolsHost.settings.*`）、写入剪贴板（`DevToolsHost.copyText()`）、读取自身上下文（`DevToolsHost.getContext()`）无需额外声明权限。

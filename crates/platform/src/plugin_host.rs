@@ -47,6 +47,57 @@ pub fn stop_all_persistent_workers() {
     }
 }
 
+/// Spawn persistent backend workers on app startup for all enabled plugins
+/// declaring `autoStart: true` + `persistent: true` (and `background:daemon` or `*` permission).
+pub fn start_autostart_plugins() -> Vec<String> {
+    let mut started = Vec::new();
+    for plugin in list_plugins() {
+        if !plugin.enabled || !plugin.supported_on_current_os {
+            continue;
+        }
+        if !plugin.auto_start || !plugin.persistent {
+            continue;
+        }
+        let has_perm = plugin
+            .permissions
+            .iter()
+            .any(|p| p == "background:daemon" || p == "*");
+        if !has_perm {
+            continue;
+        }
+        let Some(entry) = resolve_entry_command(&plugin) else {
+            continue;
+        };
+        let Some(plugin_dir) = plugin.plugin_dir.as_deref() else {
+            continue;
+        };
+        let Ok(mut pool) = worker_pool().lock() else {
+            continue;
+        };
+        if pool.contains_key(&plugin.id) {
+            continue;
+        }
+        let mut cmd = spawn_command_for_plugin(entry, plugin_dir);
+        if let Ok(mut child) = cmd.spawn() {
+            if let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) {
+                pool.insert(
+                    plugin.id.clone(),
+                    PersistentWorker {
+                        child,
+                        stdin,
+                        stdout: BufReader::new(stdout),
+                        next_id: 1,
+                    },
+                );
+                started.push(plugin.id);
+            } else {
+                let _ = child.kill();
+            }
+        }
+    }
+    started
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct PluginStateStore {
     enabled_map: HashMap<String, bool>,
@@ -95,6 +146,8 @@ struct DiskPluginManifest {
     entry_commands: Option<HashMap<String, Vec<String>>>,
     #[serde(default)]
     persistent: bool,
+    #[serde(default)]
+    auto_start: bool,
     #[serde(default)]
     actions: Vec<PluginActionDef>,
     #[serde(default)]
@@ -355,6 +408,7 @@ fn scan_plugins_in_dir(
             entry_command: manifest.entry_command,
             entry_commands: manifest.entry_commands,
             persistent: manifest.persistent,
+            auto_start: manifest.auto_start,
             actions: manifest.actions,
             settings_schema: manifest.settings_schema,
             plugin_dir: Some(dir.to_string_lossy().into_owned()),

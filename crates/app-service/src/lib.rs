@@ -39,6 +39,18 @@ impl AppService {
         devtools_platform::app_settings::check_app_update(current_version)
     }
 
+    pub fn get_autostart_enabled(&self) -> bool {
+        devtools_platform::app_settings::get_autostart_enabled()
+    }
+
+    pub fn set_autostart_enabled(&self, enabled: bool) -> Result<bool, CoreError> {
+        devtools_platform::app_settings::set_autostart_enabled(enabled).map_err(CoreError::System)
+    }
+
+    pub fn start_autostart_plugins(&self) -> Vec<String> {
+        devtools_platform::plugin_host::start_autostart_plugins()
+    }
+
     // ---- Microkernel Plugin Host ----
 
     pub fn list_plugins(&self) -> Vec<devtools_core::PluginRecord> {
@@ -282,6 +294,29 @@ impl AppService {
                     "hostApiVersion": "2.0",
                     "pluginsDir": devtools_platform::plugin_host::plugins_root_dir().to_string_lossy().to_string(),
                 }))
+            }
+            "system.autostart.get" => {
+                require("system:autostart")?;
+                Ok(serde_json::json!({
+                    "enabled": self.get_autostart_enabled(),
+                }))
+            }
+            "system.autostart.set" => {
+                require("system:autostart")?;
+                let enabled = params
+                    .get("enabled")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let now = self.set_autostart_enabled(enabled)?;
+                Ok(serde_json::json!({ "enabled": now }))
+            }
+            "notify.send" => {
+                require("notify:send")?;
+                let title = params.get("title").and_then(|v| v.as_str()).unwrap_or("工具箱");
+                let body = params.get("body").and_then(|v| v.as_str()).unwrap_or("");
+                devtools_platform::app_settings::send_system_notification(title, body)
+                    .map_err(CoreError::System)?;
+                Ok(serde_json::json!({ "sent": true }))
             }
             "storage.get" => {
                 require("storage:local")?;

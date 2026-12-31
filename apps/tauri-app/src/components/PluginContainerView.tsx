@@ -158,6 +158,17 @@ function buildInjectedHead(
       applyTheme: function(tokens) { return sendRequest("host_call", "ui.applyTheme", { tokens: tokens || {} }); },
       resetTheme: function() { return sendRequest("host_call", "ui.resetTheme", {}); }
     },
+    notify: function(title, body) {
+      return sendRequest("host_call", "notify.send", { title: String(title || ""), body: String(body || "") });
+    },
+    system: {
+      info: function() { return sendRequest("host_call", "system.info", {}); },
+      getAutostart: function() { return sendRequest("host_call", "system.autostart.get", {}); },
+      setAutostart: function(enabled) { return sendRequest("host_call", "system.autostart.set", { enabled: Boolean(enabled) }); }
+    },
+    tray: {
+      setItems: function(items) { return sendRequest("host_call", "tray.setItems", { items: Array.isArray(items) ? items : [] }); }
+    },
     onEvent: function(fn) {
       listeners.add(fn);
       return function() { listeners.delete(fn); };
@@ -285,10 +296,31 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
     window.addEventListener("devtools:plugin-bus", onBusEvent);
     window.addEventListener("devtools:plugin-settings-changed", onSettingsChanged);
     window.addEventListener("devtools:host-theme-changed", onThemeChanged);
+    let unlistenTray: (() => void) | null = null;
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      void import("@tauri-apps/api/event").then(({ listen }) =>
+        listen<{ pluginId: string; itemId: string }>("tray-menu-click", (ev) => {
+          if (ev.payload?.pluginId === plugin.id && iframeRef.current?.contentWindow) {
+            iframeRef.current.contentWindow.postMessage(
+              {
+                channel: "devtools-plugin-v2",
+                type: "event",
+                eventName: "tray_menu_click",
+                payload: { itemId: ev.payload.itemId },
+              },
+              "*"
+            );
+          }
+        }).then((fn) => {
+          unlistenTray = fn;
+        })
+      );
+    }
     return () => {
       window.removeEventListener("devtools:plugin-bus", onBusEvent);
       window.removeEventListener("devtools:plugin-settings-changed", onSettingsChanged);
       window.removeEventListener("devtools:host-theme-changed", onThemeChanged);
+      if (unlistenTray) unlistenTray();
     };
   }, [plugin.id]);
 
@@ -423,6 +455,19 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
               })
             );
             reply(true, { applied: true, tokens: safeTokens });
+            return;
+          }
+
+          if (method === "tray.setItems") {
+            const rawItems = Array.isArray(params.items) ? params.items : [];
+            const cleanItems = rawItems
+              .map((it) => ({
+                id: String((it as { id?: unknown })?.id || "").trim(),
+                label: String((it as { label?: unknown })?.label || "").trim(),
+              }))
+              .filter((it) => it.id && it.label);
+            await apiBridge.setPluginTrayItems(plugin.id, cleanItems);
+            reply(true, { updated: true, count: cleanItems.length });
             return;
           }
 
