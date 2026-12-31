@@ -176,6 +176,37 @@ fn close_plugin_window(app: AppHandle, label: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn emit_plugin_bus_event(
+    app: AppHandle,
+    service: State<'_, SharedService>,
+    plugin_id: String,
+    event_name: String,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    let plugin = service
+        .list_plugins()
+        .into_iter()
+        .find(|p| p.id == plugin_id)
+        .ok_or_else(|| format!("未找到插件: {plugin_id}"))?;
+    let allowed = plugin
+        .permissions
+        .iter()
+        .any(|p| p == "events:bus" || p == "*");
+    if !allowed {
+        return Err(format!("权限拒绝：插件「{}」未声明 events:bus 权限", plugin.name));
+    }
+    app.emit(
+        "plugin-bus-event",
+        serde_json::json!({
+            "sourcePluginId": plugin_id,
+            "eventName": event_name,
+            "payload": payload,
+        }),
+    )
+    .map_err(|e| format!("广播跨窗口事件失败: {e}"))
+}
+
 async fn run_blocking<T, F>(f: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -668,6 +699,7 @@ pub fn run() {
             set_plugin_tray_items,
             open_plugin_window,
             close_plugin_window,
+            emit_plugin_bus_event,
             list_plugins,
             set_plugin_enabled,
             reorder_plugins,

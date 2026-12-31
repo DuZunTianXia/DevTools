@@ -91,6 +91,18 @@ export const apiBridge = {
     await tauriInvoke<void>("close_plugin_window", { label });
   },
 
+  async emitPluginBusEvent(
+    pluginId: string,
+    eventName: string,
+    payload: unknown
+  ): Promise<void> {
+    await tauriInvoke<void>("emit_plugin_bus_event", {
+      pluginId,
+      eventName,
+      payload: payload ?? null,
+    });
+  },
+
   // ---- Microkernel Plugin Host ----
 
   async listPlugins(): Promise<PluginRecord[]> {

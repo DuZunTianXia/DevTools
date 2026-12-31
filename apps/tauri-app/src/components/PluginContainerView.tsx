@@ -304,9 +304,10 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
     window.addEventListener("devtools:plugin-settings-changed", onSettingsChanged);
     window.addEventListener("devtools:host-theme-changed", onThemeChanged);
     let unlistenTray: (() => void) | null = null;
+    let unlistenBus: (() => void) | null = null;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-      void import("@tauri-apps/api/event").then(({ listen }) =>
-        listen<{ pluginId: string; itemId: string }>("tray-menu-click", (ev) => {
+      void import("@tauri-apps/api/event").then(({ listen }) => {
+        void listen<{ pluginId: string; itemId: string }>("tray-menu-click", (ev) => {
           if (ev.payload?.pluginId === plugin.id && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
               {
@@ -320,14 +321,36 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
           }
         }).then((fn) => {
           unlistenTray = fn;
-        })
-      );
+        });
+
+        void listen<{ sourcePluginId: string; eventName: string; payload: unknown }>(
+          "plugin-bus-event",
+          (ev) => {
+            if (!ev.payload || !iframeRef.current?.contentWindow) return;
+            iframeRef.current.contentWindow.postMessage(
+              {
+                channel: "devtools-plugin-v2",
+                type: "event",
+                eventName: ev.payload.eventName,
+                payload: {
+                  sourcePluginId: ev.payload.sourcePluginId,
+                  data: ev.payload.payload,
+                },
+              },
+              "*"
+            );
+          }
+        ).then((fn) => {
+          unlistenBus = fn;
+        });
+      });
     }
     return () => {
       window.removeEventListener("devtools:plugin-bus", onBusEvent);
       window.removeEventListener("devtools:plugin-settings-changed", onSettingsChanged);
       window.removeEventListener("devtools:host-theme-changed", onThemeChanged);
       if (unlistenTray) unlistenTray();
+      if (unlistenBus) unlistenBus();
     };
   }, [plugin.id]);
 
@@ -402,15 +425,23 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
               reply(false, null, "缺少 eventName 参数");
               return;
             }
-            window.dispatchEvent(
-              new CustomEvent("devtools:plugin-bus", {
-                detail: {
-                  sourcePluginId: plugin.id,
-                  eventName,
-                  payload: params.payload ?? null,
-                },
-              })
-            );
+            if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+              await apiBridge.emitPluginBusEvent(
+                plugin.id,
+                eventName,
+                params.payload ?? null
+              );
+            } else {
+              window.dispatchEvent(
+                new CustomEvent("devtools:plugin-bus", {
+                  detail: {
+                    sourcePluginId: plugin.id,
+                    eventName,
+                    payload: params.payload ?? null,
+                  },
+                })
+              );
+            }
             reply(true, { emitted: true, eventName });
             return;
           }
