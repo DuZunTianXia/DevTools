@@ -557,17 +557,24 @@ fn gitee_publish_asset(
         target.owner, target.repo
     );
 
-    // 1. Get existing release by tag, or create one
+    // 1. Get existing release by tag (verify it has a numeric `id`; Gitee may return 200 with empty body)
     let get_resp = client
         .get(format!("{base}/releases/tags/{tag}"))
         .query(&[("access_token", &target.token)])
         .send()
         .map_err(|e| format!("查询 Gitee Release 失败: {e}"))?;
 
-    let release_json: Value = if get_resp.status().is_success() {
+    let existing_release = if get_resp.status().is_success() {
         get_resp
-            .json()
-            .map_err(|e| format!("解析 Gitee Release 响应失败: {e}"))?
+            .json::<Value>()
+            .ok()
+            .filter(|v| v.get("id").and_then(|id| id.as_u64()).is_some())
+    } else {
+        None
+    };
+
+    let release_json: Value = if let Some(rel) = existing_release {
+        rel
     } else {
         let create_resp = client
             .post(format!("{base}/releases"))
@@ -630,6 +637,7 @@ fn gitee_publish_asset(
 
     let up_resp = client
         .post(format!("{base}/releases/{release_id}/attach_files"))
+        .query(&[("access_token", &target.token)])
         .header(
             "Content-Type",
             format!("multipart/form-data; boundary={boundary}"),
