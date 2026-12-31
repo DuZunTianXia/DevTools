@@ -1,0 +1,5 @@
+# GNU ld auto-exports every symbol when linking a cdylib; the Tauri lib has
+# ~90k symbols, overflowing the 16-bit PE export ordinal limit.
+# Disable auto-export so only explicit exports (rustc's export list) are kept.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "link-arg=-Wl,--exclude-all-symbols"]

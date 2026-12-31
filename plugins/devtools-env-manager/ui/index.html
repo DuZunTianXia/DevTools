@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>软件环境管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    .wrap { display: flex; flex-direction: column; height: 100vh; padding: 18px 22px; gap: 12px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .title { font-size: 17px; font-weight: 700; color: var(--dt-text); margin: 0; }
+    .sub { font-size: 12px; color: var(--dt-muted); margin-top: 2px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tabs { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--dt-border); padding-bottom: 8px; flex-wrap: wrap; }
+    .tab {
+      height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--dt-muted); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all .15s;
+    }
+    .tab:hover { background: var(--dt-surface-soft); color: var(--dt-text); }
+    .tab.active { background: var(--dt-primary-soft); color: var(--dt-primary); border-color: #BFDBFE; }
+    .btn {
+      height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-text); font-size: 12px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all .15s;
+    }
+    .btn:hover { border-color: var(--dt-primary); color: var(--dt-primary); background: var(--dt-primary-soft); }
+    .btn-primary { background: var(--dt-primary); border-color: var(--dt-primary); color: #fff; }
+    .btn-primary:hover { background: var(--dt-primary-hover); color: #fff; }
+    .btn-ok { background: var(--dt-green-soft); border-color: #A7F3D0; color: var(--dt-green); }
+    .btn-ok:hover { background: var(--dt-green); border-color: var(--dt-green); color: #fff; }
+    .btn-danger { background: var(--dt-red-soft); border-color: #FECACA; color: var(--dt-red); }
+    .btn-danger:hover { background: var(--dt-red); border-color: var(--dt-red); color: #fff; }
+    .btn-sm { height: 25px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+    .input {
+      height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-text); font-size: 12px; outline: none; width: 210px;
+    }
+    .input:focus { border-color: var(--dt-primary); background: #fff; }
+    .banner {
+      padding: 8px 12px; border-radius: 8px; font-size: 12px; display: none;
+      align-items: center; justify-content: space-between;
+    }
+    .banner.err { display: flex; background: var(--dt-red-soft); border: 1px solid #FECACA; color: var(--dt-red); }
+    .banner.ok { display: flex; background: var(--dt-green-soft); border: 1px solid #A7F3D0; color: var(--dt-green); }
+    .stats { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: var(--dt-surface-soft); border: 1px solid var(--dt-border); color: var(--dt-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.blue { background: var(--dt-primary-soft); border-color: #BFDBFE; color: var(--dt-primary); }
+    .pill.green { background: var(--dt-green-soft); border-color: #A7F3D0; color: var(--dt-green); }
+    .pill.red { background: var(--dt-red-soft); border-color: #FECACA; color: var(--dt-red); }
+    .panel { flex: 1; min-height: 0; overflow: auto; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 11px;
+      padding-bottom: 12px;
+    }
+    .card {
+      border: 1px solid var(--dt-border); border-radius: 12px; background: #fff;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card:hover { border-color: #BFDBFE; }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-name { font-size: 14px; font-weight: 700; color: var(--dt-text); }
+    .card-sub { font-size: 11.5px; color: var(--dt-muted); }
+    .badge { padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .badge.ok { background: var(--dt-green-soft); color: var(--dt-green); }
+    .badge.off { background: var(--dt-surface-soft); color: var(--dt-subtle); }
+    .badge.run { background: #DBEAFE; color: #1D4ED8; }
+    .badge.err { background: var(--dt-red-soft); color: var(--dt-red); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; word-break: break-all; }
+    .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; border-top: 1px dashed #E2E8F0; }
+    .table-wrap { border: 1px solid var(--dt-border); border-radius: 12px; background: #fff; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      position: sticky; top: 0; background: #F8FAFC; color: var(--dt-muted); font-size: 11.5px;
+      font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--dt-border);
+    }
+    td { padding: 8px 12px; border-bottom: 1px solid #F1F5F9; font-size: 12px; vertical-align: middle; }
+    .empty { padding: 40px 16px; text-align: center; color: var(--dt-subtle); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1 class="title">软件环境管理</h1>
+        <div class="sub">100% 独立混合型插件（devtools.env-manager）· 全功能由插件自身 Rust 常驻进程提供</div>
+      </div>
+      <div class="toolbar">
+        <input id="searchInput" class="input" placeholder="搜索工具、服务、路径或变量..." />
+        <label class="btn" style="user-select:none;">
+          <input id="onlyInstalled" type="checkbox" style="margin:0;" />
+          <span>仅已安装</span>
+        </label>
+        <button id="refreshBtn" class="btn btn-primary" type="button">重新扫描</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="runtimes" type="button">语言与开发工具</button>
+      <button class="tab" data-tab="services" type="button">本地服务与端口</button>
+      <button class="tab" data-tab="path" type="button">PATH 诊断</button>
+      <button class="tab" data-tab="envvars" type="button">常用环境变量</button>
+    </div>
+
+    <div id="banner" class="banner"></div>
+    <div id="statsBar" class="stats"></div>
+    <div id="panel" class="panel"></div>
+  </div>
+
+  <script>
+    const state = {
+      tab: "runtimes",
+      query: "",
+      onlyInstalled: false,
+      runtimesData: null,
+      servicesData: null,
+      pathData: null,
+      envVarsData: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showBanner(msg, type = "ok") {
+      const el = $("banner");
+      if (!msg) {
+        el.className = "banner";
+        el.textContent = "";
+        return;
+      }
+      el.className = "banner " + type;
+      el.textContent = msg;
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function callRust(action, payload = {}) {
+      const rpc = await window.DevToolsHost.invokeBackend(action, JSON.stringify(payload));
+      if (!rpc || !rpc.ok) {
+        throw new Error(rpc?.stderr || rpc?.output || "Rust 插件后端返回失败");
+      }
+      const rawText = typeof rpc.output === "string" ? rpc.output.trim() : "";
+      if (!rawText) return {};
+      const parsed = JSON.parse(rawText);
+      if (parsed?.error) {
+        throw new Error(parsed.error.message || JSON.stringify(parsed.error));
+      }
+      return parsed?.result ?? parsed;
+    }
+
+    async function loadTab(tab) {
+      showBanner("");
+      try {
+        if (tab === "runtimes") {
+          state.runtimesData = await callRust("scan_runtimes");
+        } else if (tab === "services") {
+          state.servicesData = await callRust("list_services");
+        } else if (tab === "path") {
+          state.pathData = await callRust("check_path_entries");
+        } else if (tab === "envvars") {
+          state.envVarsData = await callRust("get_env_vars");
+        }
+      } catch (e) {
+        showBanner("插件 Rust 后端调用失败: " + (e?.message || e), "err");
+      }
+      render();
+    }
+
+    function setTab(next) {
+      state.tab = next;
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === next);
+      });
+      if (
+        (next === "runtimes" && !state.runtimesData) ||
+        (next === "services" && !state.servicesData) ||
+        (next === "path" && !state.pathData) ||
+        (next === "envvars" && !state.envVarsData)
+      ) {
+        void loadTab(next);
+      } else {
+        render();
+      }
+    }
+
+    async function controlService(serviceId, op) {
+      try {
+        await callRust("control_service", { serviceId, op });
+        showBanner("已向系统服务发送 " + op + " 指令", "ok");
+        await loadTab("services");
+      } catch (e) {
+        showBanner(e?.message || String(e), "err");
+      }
+    }
+
+    function render() {
+      const q = state.query.trim().toLowerCase();
+      const statsEl = $("statsBar");
+      const panel = $("panel");
+
+      if (state.tab === "runtimes") {
+        const d = state.runtimesData;
+        if (!d) {
+          statsEl.innerHTML = '<span class="pill">正在调用 Rust 后端扫描...</span>';
+          panel.innerHTML = '<div class="empty">正在扫描本机运行时...</div>';
+          return;
+        }
+        const all = d.runtimes || [];
+        const installed = all.filter((r) => r.installed).length;
+        statsEl.innerHTML =
+          '<span class="pill blue">探测项 ' + all.length + "</span>" +
+          '<span class="pill green">本机已安装 ' + installed + "</span>" +
+          '<span class="pill mono">' + esc((d.os || "-") + "/" + (d.arch || "-")) + "</span>";
+
+        const list = all.filter((r) => {
+          if (state.onlyInstalled && !r.installed) return false;
+          if (!q) return true;
+          return (
+            r.name.toLowerCase().includes(q) ||
+            r.category.toLowerCase().includes(q) ||
+            (r.version || "").toLowerCase().includes(q) ||
+            (r.binPath || "").toLowerCase().includes(q)
+          );
+        });
+        if (!list.length) {
+          panel.innerHTML = '<div class="empty">暂无匹配的运行时</div>';
+          return;
+        }
+        panel.innerHTML =
+          '<div class="grid">' +
+          list
+            .map(
+              (r) =>
+                '<div class="card">' +
+                  '<div class="card-top">' +
+                    '<div><div class="card-name">' + esc(r.name) + '</div><div class="card-sub">' + esc(r.category) + "</div></div>" +
+                    '<span class="badge ' + (r.installed ? "ok" : "off") + '">' + (r.installed ? "已安装" : "未安装") + "</span>" +
+                  "</div>" +
+                  '<div class="mono" style="font-size:11.5px;color:var(--dt-text);">' + esc(r.version || "未检测到版本") + "</div>" +
+                  '<div class="mono" style="font-size:11px;color:var(--dt-subtle);">' + esc(r.binPath || "-") + "</div>" +
+                "</div>"
+            )
+            .join("") +
+          "</div>";
+      } else if (state.tab === "services") {
+        const d = state.servicesData;
+        if (!d) {
+          statsEl.innerHTML = '<span class="pill">正在检测本地服务...</span>';
+          panel.innerHTML = '<div class="empty">正在探测端口与服务...</div>';
+          return;
+        }
+        const all = d.services || [];
+        const running = all.filter((s) => s.running).length;
+        statsEl.innerHTML =
+          '<span class="pill blue">服务探测 ' + all.length + "</span>" +
+          '<span class="pill green">监听运行中 ' + running + "</span>";
+
+        const list = all.filter((s) => {
+          if (state.onlyInstalled && !s.installed) return false;
+          if (!q) return true;
+          return (
+            s.name.toLowerCase().includes(q) ||
+            s.category.toLowerCase().includes(q) ||
+            String(s.port).includes(q)
+          );
+        });
+        panel.innerHTML =
+          '<div class="grid">' +
+          list
+            .map(
+              (s) =>
+                '<div class="card">' +
+                  '<div class="card-top">' +
+                    '<div><div class="card-name">' + esc(s.name) + '</div><div class="card-sub">' + esc(s.category) + " · 默认端口 " + esc(s.port) + "</div></div>" +
+                    '<span class="badge ' + (s.running ? "run" : s.installed ? "ok" : "off") + '">' +
+                      (s.running ? "运行中" : s.installed ? "已安装" : "未检测到") +
+                    "</span>" +
+                  "</div>" +
+                  '<div class="mono" style="font-size:11.5px;color:var(--dt-muted);">' + esc(s.version || s.binPath || "-") + "</div>" +
+                  '<div class="card-actions">' +
+                    (s.running
+                      ? '<button class="btn btn-sm btn-danger" data-op="stop" data-id="' + esc(s.id) + '" type="button">停止</button>' +
+                        '<button class="btn btn-sm" data-op="restart" data-id="' + esc(s.id) + '" type="button">重启</button>'
+                      : '<button class="btn btn-sm btn-ok" data-op="start" data-id="' + esc(s.id) + '" type="button">启动</button>') +
+                    '<button class="btn btn-sm" data-port="' + esc(s.port) + '" type="button">查端口</button>' +
+                    (["mysql", "mariadb", "postgresql", "redis"].includes(s.id)
+                      ? '<button class="btn btn-sm" data-db="' + esc(s.id) + '" type="button">打开数据库助手</button>'
+                      : "") +
+                  "</div>" +
+                "</div>"
+            )
+            .join("") +
+          "</div>";
+
+        panel.querySelectorAll("[data-op]").forEach((b) => {
+          b.onclick = () => void controlService(b.dataset.id, b.dataset.op);
+        });
+        panel.querySelectorAll("[data-port]").forEach((b) => {
+          b.onclick = () => window.DevToolsHost.openPlugin("devtools.ports", { query: b.dataset.port });
+        });
+        panel.querySelectorAll("[data-db]").forEach((b) => {
+          b.onclick = () => window.DevToolsHost.openPlugin("devtools.db-assistant", { serviceId: b.dataset.db });
+        });
+      } else if (state.tab === "path") {
+        const d = state.pathData;
+        if (!d) {
+          statsEl.innerHTML = '<span class="pill">正在诊断 PATH...</span>';
+          panel.innerHTML = '<div class="empty">正在读取系统 PATH...</div>';
+          return;
+        }
+        statsEl.innerHTML =
+          '<span class="pill blue">总条目 ' + (d.total ?? 0) + "</span>" +
+          '<span class="pill green">有效 ' + (d.existing ?? 0) + "</span>" +
+          '<span class="pill red">失效 ' + (d.missing ?? 0) + "</span>" +
+          '<span class="pill">重复 ' + (d.duplicates ?? 0) + "</span>";
+        const entries = (d.entries || []).filter((e) => !q || e.path.toLowerCase().includes(q));
+        panel.innerHTML =
+          '<div class="table-wrap"><table><thead><tr><th>#</th><th>PATH 目录</th><th>状态</th><th>重复</th></tr></thead><tbody>' +
+          entries
+            .map(
+              (e, i) =>
+                "<tr><td class=\"mono\">" + (i + 1) + "</td>" +
+                "<td class=\"mono\">" + esc(e.path) + "</td>" +
+                '<td><span class="badge ' + (e.exists ? "ok" : "err") + '">' + (e.exists ? "存在" : "不存在") + "</span></td>" +
+                '<td>' + (e.duplicate ? '<span class="badge err">重复</span>' : '<span class="badge off">唯一</span>') + "</td></tr>"
+            )
+            .join("") +
+          "</tbody></table></div>";
+      } else if (state.tab === "envvars") {
+        const d = state.envVarsData;
+        if (!d) {
+          statsEl.innerHTML = '<span class="pill">正在读取环境变量...</span>';
+          panel.innerHTML = '<div class="empty">正在读取开发环境变量...</div>';
+          return;
+        }
+        const vars = (d.vars || []).filter((v) => {
+          if (state.onlyInstalled && !v.set) return false;
+          if (!q) return true;
+          return v.key.toLowerCase().includes(q) || (v.value || "").toLowerCase().includes(q);
+        });
+        const setCount = (d.vars || []).filter((v) => v.set).length;
+        statsEl.innerHTML =
+          '<span class="pill blue">检查项 ' + (d.vars || []).length + "</span>" +
+          '<span class="pill green">已配置 ' + setCount + "</span>";
+        panel.innerHTML =
+          '<div class="table-wrap"><table><thead><tr><th>变量名</th><th>状态</th><th>当前值</th></tr></thead><tbody>' +
+          vars
+            .map(
+              (v) =>
+                "<tr><td class=\"mono\"><strong>" + esc(v.key) + "</strong></td>" +
+                '<td><span class="badge ' + (v.set ? "ok" : "off") + '">' + (v.set ? "已设置" : "未设置") + "</span></td>" +
+                '<td class="mono" style="color:var(--dt-muted);">' + esc(v.value || "-") + "</td></tr>"
+            )
+            .join("") +
+          "</tbody></table></div>";
+      }
+    }
+
+    function applySettings(settings) {
+      if (!settings || typeof settings !== "object") return;
+      if (typeof settings.showOnlyInstalled === "boolean") {
+        state.onlyInstalled = settings.showOnlyInstalled;
+        $("onlyInstalled").checked = settings.showOnlyInstalled;
+      }
+      if (settings.defaultTab && ["runtimes", "services", "path", "envvars"].includes(settings.defaultTab)) {
+        setTab(settings.defaultTab);
+      }
+      render();
+    }
+
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.onclick = () => setTab(b.dataset.tab);
+    });
+    $("searchInput").oninput = (e) => {
+      state.query = e.target.value;
+      render();
+    };
+    $("onlyInstalled").onchange = (e) => {
+      state.onlyInstalled = e.target.checked;
+      render();
+    };
+    $("refreshBtn").onclick = () => void loadTab(state.tab);
+
+    (async function boot() {
+      try {
+        const settings = await window.DevToolsHost.settings.getAll();
+        applySettings(settings);
+        if (window.DevToolsHost.onEvent) {
+          window.DevToolsHost.onEvent((evt) => {
+            if (evt?.eventName === "settings_updated" && evt?.payload) {
+              applySettings(evt.payload);
+            }
+          });
+        }
+      } catch (_) {}
+      await loadTab(state.tab);
+    })();
+  </script>
+</body>
+</html>

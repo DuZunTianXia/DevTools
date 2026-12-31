@@ -1,0 +1,485 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  PanelLeft,
+  PanelLeftClose,
+  PanelTop,
+  LayoutPanelLeft,
+  Search,
+  Puzzle,
+} from "lucide-react";
+import { TitleBar } from "./components/TitleBar";
+import { CommandPalette } from "./components/CommandPalette";
+import { PluginContainerView } from "./components/PluginContainerView";
+import { AppCubeLogo } from "./components/BrandIcons";
+import { PluginsView } from "./views/PluginsView";
+import { AboutView, SettingsView } from "./views/SettingsAboutView";
+import { PluginRecord } from "./types/domain";
+import { apiBridge } from "./services/bridge";
+import {
+  buildPrimaryNav,
+  CoreNavKey,
+  getStatusHintForRoute,
+  NavItemDef,
+  SECONDARY_NAV,
+} from "./plugins/registry";
+
+type AppRoute =
+  | { page: "plugin_ui"; pluginId: string }
+  | { page: "plugins" }
+  | { page: "settings" }
+  | { page: "about" };
+
+type MenuLayout = "side" | "top";
+
+export default function App() {
+  const [route, setRoute] = useState<AppRoute>({ page: "plugins" });
+  const [initialRouteResolved, setInitialRouteResolved] = useState(false);
+  const [menuLayout, setMenuLayout] = useState<MenuLayout>(() => {
+    const saved = localStorage.getItem("devtools_menu_layout");
+    return saved === "side" ? "side" : "top";
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    const saved = localStorage.getItem("devtools_sidebar_collapsed");
+    return saved === null ? true : saved === "true";
+  });
+
+  const [plugins, setPlugins] = useState<PluginRecord[]>([]);
+  const [loadingPlugins, setLoadingPlugins] = useState(false);
+  const [initialRpcPluginId, setInitialRpcPluginId] = useState<string | null>(
+    null
+  );
+  const [pluginLaunchParams, setPluginLaunchParams] = useState<
+    Record<string, Record<string, unknown>>
+  >({});
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const primaryNav = useMemo(() => buildPrimaryNav(plugins), [plugins]);
+
+  const toggleMenuLayout = () => {
+    setMenuLayout((prev) => {
+      const next: MenuLayout = prev === "side" ? "top" : "side";
+      localStorage.setItem("devtools_menu_layout", next);
+      return next;
+    });
+  };
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("devtools_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
+
+  const loadPlugins = useCallback(async () => {
+    setLoadingPlugins(true);
+    try {
+      const list = await apiBridge.listPlugins();
+      setPlugins(list);
+      setInitialRouteResolved((resolved) => {
+        if (!resolved) {
+          const firstUi = list.find((p) => p.enabled && p.ui?.entry);
+          if (firstUi) {
+            setRoute({ page: "plugin_ui", pluginId: firstUi.id });
+          } else {
+            setRoute({ page: "plugins" });
+          }
+        }
+        return true;
+      });
+    } catch {
+      setPlugins([]);
+      setInitialRouteResolved(true);
+    } finally {
+      setLoadingPlugins(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPlugins();
+  }, [loadPlugins]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+        e.preventDefault();
+        setRoute({ page: "settings" });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const activePlugin = useMemo(() => {
+    if (route.page !== "plugin_ui") return undefined;
+    return plugins.find((p) => p.id === route.pluginId);
+  }, [plugins, route]);
+
+  useEffect(() => {
+    if (
+      initialRouteResolved &&
+      route.page === "plugin_ui" &&
+      (!activePlugin || !activePlugin.enabled)
+    ) {
+      setRoute({ page: "plugins" });
+    }
+  }, [initialRouteResolved, route, activePlugin]);
+
+  const openPluginById = useCallback(
+    (pluginId: string, params?: Record<string, unknown>) => {
+      const target = plugins.find((p) => p.id === pluginId);
+      if (!target || !target.enabled) {
+        setRoute({ page: "plugins" });
+        return;
+      }
+      if (params) {
+        setPluginLaunchParams((prev) => ({
+          ...prev,
+          [pluginId]: { ...params, _ts: Date.now() },
+        }));
+      }
+      if (target.ui?.entry) {
+        setRoute({ page: "plugin_ui", pluginId });
+      } else {
+        setInitialRpcPluginId(pluginId);
+        setRoute({ page: "plugins" });
+      }
+    },
+    [plugins]
+  );
+
+  const navigateItem = (item: NavItemDef) => {
+    if (item.target.kind === "core") {
+      setRoute({ page: item.target.page });
+      if (item.target.page === "plugins") {
+        void loadPlugins();
+      }
+    } else {
+      openPluginById(item.target.pluginId);
+    }
+  };
+
+  const isNavItemActive = (item: NavItemDef): boolean => {
+    if (item.target.kind === "plugin_ui") {
+      return (
+        route.page === "plugin_ui" && route.pluginId === item.target.pluginId
+      );
+    }
+    return route.page === item.target.page;
+  };
+
+  const handleTogglePlugin = async (pluginId: string, enabled: boolean) => {
+    const updated = await apiBridge.setPluginEnabled(pluginId, enabled);
+    setPlugins(updated);
+  };
+
+  const handleCreateSamplePlugin = async (
+    template: "rust-native" | "python-toolbox" | "node-toolbox" | "hybrid-ui"
+  ) => {
+    const updated = await apiBridge.createSamplePlugin(template);
+    setPlugins(updated);
+  };
+
+  const handleUninstallPlugin = async (pluginId: string) => {
+    const updated = await apiBridge.uninstallPlugin(pluginId);
+    setPlugins(updated);
+  };
+
+  const handleOpenPluginsDir = async () => {
+    await apiBridge.openPluginsDir();
+  };
+
+  const openFirstPluginOrCenter = () => {
+    const firstUi = plugins.find((p) => p.enabled && p.ui?.entry);
+    if (firstUi) {
+      setRoute({ page: "plugin_ui", pluginId: firstUi.id });
+    } else {
+      setRoute({ page: "plugins" });
+    }
+  };
+
+  const enabledPluginCount = plugins.filter((p) => p.enabled).length;
+  const isEdgeToEdge = route.page === "plugin_ui";
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-[#F2F6FC] overflow-hidden select-none">
+      <TitleBar
+        onBrandClick={
+          menuLayout === "top" ? openFirstPluginOrCenter : undefined
+        }
+        centerNav={
+          menuLayout === "top" ? (
+            <nav className="flex items-center gap-1 bg-white/90 p-1 rounded-xl border border-[#E5ECF6] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              {primaryNav.map((item) => {
+                const active = isNavItemActive(item);
+                const Icon = item.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateItem(item)}
+                    className={`h-7 px-3 rounded-lg text-[12.5px] inline-flex items-center gap-1.5 transition-all ${
+                      active
+                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
+                        : "text-[#475569] hover:text-[#1A73F8] hover:bg-[#F8FAFC] font-medium"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{item.label}</span>
+                    {item.badgeCount !== undefined && (
+                      <span className="px-1.5 py-[1px] rounded-full bg-[#ECFDF5] text-[#059669] text-[10.5px] font-semibold tabular-nums">
+                        +{item.badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : undefined
+        }
+        rightActions={
+          menuLayout === "top" ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                title="全局命令面板 (Ctrl+K)"
+                className="h-7 px-2.5 rounded-lg bg-white/90 hover:bg-white border border-[#E5ECF6] text-[#64748B] hover:text-[#1A73F8] text-[12px] inline-flex items-center gap-1.5 mr-1 transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">快捷搜索</span>
+                <kbd className="px-1 rounded bg-[#F1F5F9] font-mono text-[10.5px] text-[#64748B]">
+                  Ctrl+K
+                </kbd>
+              </button>
+              {SECONDARY_NAV.map((item) => {
+                const active = isNavItemActive(item);
+                const Icon = item.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.label}
+                    onClick={() => navigateItem(item)}
+                    className={`h-7 px-2.5 rounded-lg text-[12px] inline-flex items-center gap-1.5 transition-colors ${
+                      active
+                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
+                        : "text-[#64748B] hover:text-[#1A73F8] hover:bg-white/80"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
+      />
+
+      <div className="flex-1 min-h-0 flex px-2.5 gap-2.5">
+        {menuLayout === "side" && (
+          <aside
+            className={`shrink-0 flex flex-col justify-between bg-white rounded-[14px] border border-[#E5ECF6] shadow-[0_2px_10px_rgba(15,23,42,0.03)] py-3 transition-[width] duration-200 ${
+              sidebarCollapsed ? "w-[60px] items-center px-1.5" : "w-[196px] px-2.5"
+            }`}
+          >
+            <div className="w-full flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={openFirstPluginOrCenter}
+                title="工具箱"
+                className={`mb-2.5 flex items-center rounded-xl transition-colors hover:bg-[#F4F7FC] ${
+                  sidebarCollapsed
+                    ? "justify-center w-11 h-11 mx-auto"
+                    : "gap-2.5 px-2.5 py-2"
+                }`}
+              >
+                <AppCubeLogo size={sidebarCollapsed ? 28 : 26} />
+                {!sidebarCollapsed && (
+                  <span className="text-[14px] font-bold text-[#1E293B] truncate">
+                    工具箱
+                  </span>
+                )}
+              </button>
+
+              {primaryNav.map((item) => {
+                const active = isNavItemActive(item);
+                const Icon = item.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateItem(item)}
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={`group relative flex items-center rounded-xl transition-all ${
+                      sidebarCollapsed
+                        ? "justify-center w-11 h-10 mx-auto"
+                        : "gap-2.5 px-3 h-10 w-full"
+                    } ${
+                      active
+                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
+                        : "text-[#64748B] hover:bg-[#F4F7FC] hover:text-[#1E293B] font-medium"
+                    }`}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#1A73F8]" />
+                    )}
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    {!sidebarCollapsed && (
+                      <span className="text-[13px] truncate flex-1 text-left">
+                        {item.label}
+                      </span>
+                    )}
+                    {!sidebarCollapsed && item.badgeCount !== undefined && (
+                      <span className="px-1.5 py-[1px] rounded-full bg-[#ECFDF5] text-[#059669] text-[10.5px] font-semibold tabular-nums">
+                        +{item.badgeCount}
+                      </span>
+                    )}
+                    {sidebarCollapsed && (
+                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[54px] z-50 px-2.5 py-1 rounded-lg bg-[#1E293B] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
+                        {item.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="w-full flex flex-col gap-1 pt-2 border-t border-[#EDF2FA]">
+              {SECONDARY_NAV.map((item) => {
+                const active = isNavItemActive(item);
+                const Icon = item.Icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateItem(item)}
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={`group relative flex items-center rounded-xl transition-all ${
+                      sidebarCollapsed
+                        ? "justify-center w-11 h-9 mx-auto"
+                        : "gap-2.5 px-3 h-9 w-full"
+                    } ${
+                      active
+                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
+                        : "text-[#64748B] hover:bg-[#F4F7FC] hover:text-[#1E293B] font-medium"
+                    }`}
+                  >
+                    <Icon className="w-[17px] h-[17px] shrink-0" />
+                    {!sidebarCollapsed && (
+                      <span className="text-[13px] truncate">{item.label}</span>
+                    )}
+                    {sidebarCollapsed && (
+                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[54px] z-50 px-2.5 py-1 rounded-lg bg-[#1E293B] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
+                        {item.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
+        <main
+          className={`flex-1 min-w-0 bg-white rounded-[14px] border border-[#E5ECF6] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col ${
+            isEdgeToEdge ? "" : "px-6 py-5"
+          }`}
+        >
+          <div className="flex-1 min-h-0 overflow-hidden">
+            {route.page === "plugin_ui" && activePlugin && (
+              <PluginContainerView
+                plugin={activePlugin}
+                launchParams={pluginLaunchParams[activePlugin.id] ?? null}
+                onOpenPlugin={openPluginById}
+              />
+            )}
+
+            {route.page === "plugins" && (
+              <PluginsView
+                plugins={plugins}
+                loading={loadingPlugins}
+                initialPluginId={initialRpcPluginId}
+                onConsumeInitialPlugin={() => setInitialRpcPluginId(null)}
+                onReload={loadPlugins}
+                onTogglePlugin={handleTogglePlugin}
+                onCreateSamplePlugin={handleCreateSamplePlugin}
+                onUninstallPlugin={handleUninstallPlugin}
+                onOpenPluginsDir={handleOpenPluginsDir}
+                onOpenUiPlugin={(pluginId) => openPluginById(pluginId)}
+              />
+            )}
+
+            {route.page === "settings" && <SettingsView />}
+
+            {route.page === "about" && <AboutView />}
+          </div>
+        </main>
+      </div>
+
+      <footer className="h-7 px-3 flex items-center justify-between gap-3 text-[11.5px] text-[#64748B] shrink-0">
+        <div className="flex items-center gap-1.5">
+          {menuLayout === "side" && (
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+              className="h-5 px-1.5 rounded hover:bg-white/80 hover:text-[#1A73F8] inline-flex items-center gap-1 transition-colors"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeft className="w-3.5 h-3.5" />
+              ) : (
+                <PanelLeftClose className="w-3.5 h-3.5" />
+              )}
+              <span>{sidebarCollapsed ? "展开导航" : "收起导航"}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMenuLayout}
+            title="切换侧边导航 / 顶部导航"
+            className="h-5 px-1.5 rounded hover:bg-white/80 hover:text-[#1A73F8] inline-flex items-center gap-1 transition-colors"
+          >
+            {menuLayout === "side" ? (
+              <PanelTop className="w-3.5 h-3.5" />
+            ) : (
+              <LayoutPanelLeft className="w-3.5 h-3.5" />
+            )}
+            <span>{menuLayout === "side" ? "顶部导航" : "侧边导航"}</span>
+          </button>
+
+          <span className="text-[#CBD5E1]">|</span>
+
+          <button
+            type="button"
+            onClick={() => setRoute({ page: "plugins" })}
+            className="inline-flex items-center gap-1 hover:text-[#1A73F8] transition-colors tabular-nums"
+          >
+            <Puzzle className="w-3 h-3" />
+            <span>
+              已启用插件 {enabledPluginCount}/{plugins.length}
+            </span>
+          </button>
+        </div>
+
+        <div className="truncate text-[#94A3B8]">
+          {getStatusHintForRoute(route.page, activePlugin)}
+        </div>
+      </footer>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        plugins={plugins}
+        onNavigateCore={(page: CoreNavKey) => setRoute({ page })}
+        onOpenPlugin={(pluginId) => openPluginById(pluginId)}
+        onReloadPlugins={() => void loadPlugins()}
+      />
+    </div>
+  );
+}

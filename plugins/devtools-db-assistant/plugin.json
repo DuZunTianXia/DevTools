@@ -1,0 +1,75 @@
+{
+  "manifestVersion": 2,
+  "id": "devtools.db-assistant",
+  "name": "数据库与 Redis 助手",
+  "version": "2.0.0",
+  "description": "完整自包含的混合插件（Rust 原生 RESP 后端 + 独立管理 UI）：支持 MySQL / MariaDB / PostgreSQL 查询与 Redis 键值管理。",
+  "author": "DevTools Official",
+  "category": "数据存储",
+  "kind": "hybrid",
+  "builtin": true,
+  "icon": "database",
+  "navLabel": "数据库助手",
+  "order": 40,
+  "platforms": ["windows", "macos", "linux"],
+  "persistent": true,
+  "ui": {
+    "entry": "ui/index.html",
+    "mode": "sandbox_iframe"
+  },
+  "entryCommands": {
+    "windows": ["target/release/devtools-db-assistant-plugin.exe"],
+    "macos": ["target/release/devtools-db-assistant-plugin"],
+    "linux": ["target/release/devtools-db-assistant-plugin"]
+  },
+  "permissions": [
+    "db:connect",
+    "redis:connect",
+    "rpc:stdio",
+    "nav:open",
+    "plugins:discover",
+    "plugins:call",
+    "events:bus"
+  ],
+  "actions": [
+    { "id": "db_databases", "name": "列出数据库", "description": "列出 MySQL/MariaDB/PostgreSQL 实例中的所有数据库", "inputPlaceholder": "{\"conn\":{\"kind\":\"mysql\",\"host\":\"127.0.0.1\",\"port\":3306}}" },
+    { "id": "db_tables", "name": "列出数据表", "description": "列出指定数据库中的所有数据表", "inputPlaceholder": "{\"conn\":{\"kind\":\"mysql\",\"host\":\"127.0.0.1\",\"port\":3306,\"database\":\"test\"}}" },
+    { "id": "db_query", "name": "执行 SQL 查询", "description": "通过插件独立 Rust 后端执行 SQL 并返回结构化表格", "inputPlaceholder": "{\"conn\":{...},\"sql\":\"SELECT 1;\"}" },
+    { "id": "redis_keys", "name": "扫描 Redis Key", "description": "原生 TCP RESP 协议列举 Redis 键值与 TTL", "inputPlaceholder": "{\"conn\":{\"kind\":\"redis\",\"host\":\"127.0.0.1\",\"port\":6379},\"pattern\":\"*\"}" },
+    { "id": "redis_exec", "name": "执行 Redis 命令", "description": "原生 TCP RESP 协议执行任意 Redis 命令", "inputPlaceholder": "{\"conn\":{\"kind\":\"redis\",\"host\":\"127.0.0.1\",\"port\":6379},\"commandLine\":\"INFO server\"}" },
+    { "id": "redis_ping", "name": "Redis 原生 RESP 探活", "description": "快速测试目标 Redis 实例的连通性与延迟", "inputPlaceholder": "默认 127.0.0.1:6379" }
+  ],
+  "settingsSchema": [
+    {
+      "key": "defaultQueryLimit",
+      "label": "默认 SQL 查询最大行数",
+      "type": "number",
+      "default": 200,
+      "min": 10,
+      "max": 5000,
+      "description": "浏览数据表时默认附加的 LIMIT 上限，避免大表卡顿"
+    },
+    {
+      "key": "defaultRedisScanLimit",
+      "label": "Redis 默认扫描 Key 数量",
+      "type": "number",
+      "default": 80,
+      "min": 10,
+      "max": 1000,
+      "description": "连接 Redis 后单次列举键值的默认上限"
+    },
+    {
+      "key": "defaultDbKind",
+      "label": "默认数据库类型",
+      "type": "select",
+      "default": "mysql",
+      "options": [
+        { "label": "MySQL", "value": "mysql" },
+        { "label": "MariaDB", "value": "mariadb" },
+        { "label": "PostgreSQL", "value": "postgresql" },
+        { "label": "Redis", "value": "redis" }
+      ],
+      "description": "新建连接时默认选中的引擎类型"
+    }
+  ]
+}

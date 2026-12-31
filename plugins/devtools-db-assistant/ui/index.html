@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>数据库与 Redis 助手</title>
+  <style>
+    .wrap { display: flex; flex-direction: column; height: 100vh; padding: 18px 22px; gap: 12px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .title { font-size: 16px; font-weight: 700; margin: 0; }
+    .sub { font-size: 12px; color: var(--dt-muted); margin-top: 2px; }
+    .conn-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 10px 12px; border-radius: 12px; border: 1px solid var(--dt-border); background: var(--dt-surface-soft);
+    }
+    select, input, textarea {
+      border: 1px solid var(--dt-border); border-radius: 8px; background: #fff;
+      color: var(--dt-text); font-size: 12.5px; outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--dt-primary); }
+    .conn-bar select, .conn-bar input { height: 32px; padding: 0 10px; }
+    .btn {
+      height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: #fff; color: var(--dt-text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--dt-primary); color: var(--dt-primary); background: var(--dt-primary-soft); }
+    .btn-primary { background: var(--dt-primary); border-color: var(--dt-primary); color: #fff; }
+    .btn-primary:hover { background: var(--dt-primary-hover); color: #fff; }
+    .main { flex: 1; min-height: 0; display: flex; gap: 12px; overflow: hidden; }
+    .sidebar {
+      width: 220px; flex-shrink: 0; border: 1px solid var(--dt-border); border-radius: 12px;
+      background: #fff; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .side-head {
+      padding: 9px 12px; background: var(--dt-surface-soft); border-bottom: 1px solid var(--dt-border);
+      font-size: 12px; font-weight: 700; color: var(--dt-text); display: flex; justify-content: space-between; align-items: center;
+    }
+    .side-list { flex: 1; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+    .side-item {
+      padding: 6px 10px; border-radius: 7px; border: none; background: transparent; text-align: left;
+      font-size: 12px; color: var(--dt-text); cursor: pointer; font-family: ui-monospace, Consolas, monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .side-item:hover { background: var(--dt-primary-soft); color: var(--dt-primary); }
+    .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    .editor-box {
+      border: 1px solid var(--dt-border); border-radius: 12px; background: #fff; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .editor-bar {
+      padding: 8px 12px; background: var(--dt-surface-soft); border-bottom: 1px solid var(--dt-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    textarea.sql {
+      width: 100%; height: 118px; border: none; border-radius: 0; padding: 10px 12px;
+      font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; resize: vertical; line-height: 1.5;
+    }
+    .result-box {
+      flex: 1; min-height: 0; border: 1px solid var(--dt-border); border-radius: 12px;
+      background: #fff; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .result-body { flex: 1; min-height: 0; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      position: sticky; top: 0; background: #F8FAFC; padding: 8px 12px; font-size: 11.5px;
+      color: var(--dt-muted); border-bottom: 1px solid var(--dt-border); font-family: ui-monospace, Consolas, monospace;
+    }
+    td {
+      padding: 7px 12px; font-size: 12px; border-bottom: 1px solid #F1F5F9;
+      font-family: ui-monospace, Consolas, monospace; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    pre.out { margin: 0; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+    .status { font-size: 12px; color: var(--dt-muted); }
+    .status.err { color: var(--dt-red); }
+    .status.ok { color: var(--dt-green); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1 class="title">数据库与 Redis 助手</h1>
+        <div class="sub">独立 UI 插件（devtools.db-assistant）· 通过 DevToolsHost 权限网关执行 SQL 与原生 Redis RESP</div>
+      </div>
+      <div id="statusText" class="status">配置本地连接参数后点击「连接 / 刷新」</div>
+    </div>
+
+    <div class="conn-bar">
+      <select id="kind">
+        <option value="mysql">MySQL</option>
+        <option value="mariadb">MariaDB</option>
+        <option value="postgresql">PostgreSQL</option>
+        <option value="redis">Redis</option>
+      </select>
+      <input id="host" value="127.0.0.1" placeholder="主机" style="width:120px;" />
+      <input id="port" type="number" value="3306" placeholder="端口" style="width:80px;" />
+      <input id="user" value="root" placeholder="用户名" style="width:100px;" />
+      <input id="password" type="password" placeholder="密码（可空）" style="width:120px;" />
+      <input id="database" placeholder="数据库名（可空）" style="width:130px;" />
+      <button id="connectBtn" class="btn btn-primary" type="button">连接 / 加载列表</button>
+    </div>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div class="side-head">
+          <span id="sideTitle">数据库 / 表</span>
+          <span id="sideCount" style="color:var(--dt-subtle);font-weight:500;">0</span>
+        </div>
+        <div id="sideList" class="side-list">
+          <div style="padding:16px;color:var(--dt-subtle);font-size:12px;">点击「连接 / 加载列表」拉取表或 Key</div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <div class="editor-box">
+          <div class="editor-bar">
+            <span id="editorTitle" style="font-size:12px;font-weight:700;">SQL 查询编辑器（Ctrl+Enter 执行）</span>
+            <button id="runBtn" class="btn btn-primary" type="button">执行</button>
+          </div>
+          <textarea id="cmdInput" class="sql" placeholder="SELECT VERSION();"></textarea>
+        </div>
+
+        <div class="result-box">
+          <div class="editor-bar">
+            <span style="font-size:12px;font-weight:700;">执行结果</span>
+            <span id="resultMeta" class="status">-</span>
+          </div>
+          <div id="resultBody" class="result-body">
+            <pre class="out" style="color:var(--dt-subtle);">尚未执行查询或命令。</pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const DEFAULT_PORTS = { mysql: 3306, mariadb: 3306, postgresql: 5432, redis: 6379 };
+
+    function getConn() {
+      return {
+        kind: $("kind").value,
+        host: $("host").value.trim() || "127.0.0.1",
+        port: Number($("port").value) || DEFAULT_PORTS[$("kind").value] || 3306,
+        user: $("user").value.trim() || undefined,
+        password: $("password").value || undefined,
+        database: $("database").value.trim() || undefined
+      };
+    }
+
+    function setStatus(cls, text) {
+      const el = $("statusText");
+      el.className = "status " + cls;
+      el.textContent = text;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function syncModeUi() {
+      const isRedis = $("kind").value === "redis";
+      $("sideTitle").textContent = isRedis ? "Redis Keys (*)" : "数据库 / 数据表";
+      $("editorTitle").textContent = isRedis
+        ? "Redis RESP 命令（Ctrl+Enter 执行，如 PING / INFO / GET key）"
+        : "SQL 查询编辑器（Ctrl+Enter 执行）";
+      $("cmdInput").placeholder = isRedis ? "PING" : "SHOW DATABASES;";
+      if (!$("cmdInput").value.trim()) {
+        $("cmdInput").value = isRedis ? "PING" : "SELECT 1 AS ok;";
+      }
+    }
+
+    async function callDbBackend(action, payload) {
+      const rpc = await window.DevToolsHost.invokeBackend(action, JSON.stringify(payload));
+      if (!rpc || !rpc.ok) throw new Error(rpc?.stderr || rpc?.output || "Rust 插件执行失败");
+      return JSON.parse(rpc.output || "null");
+    }
+
+    async function loadSidebar() {
+      const conn = getConn();
+      setStatus("", "正在连接 " + conn.kind + " (" + conn.host + ":" + conn.port + ")...");
+      try {
+        if (conn.kind === "redis") {
+          const keys = await callDbBackend("redis_keys", { conn, pattern: "*", limit: 100 });
+          const list = Array.isArray(keys) ? keys : [];
+          $("sideCount").textContent = String(list.length);
+          $("sideList").innerHTML = list.length
+            ? list.map((k) => `<button class="side-item" data-redis-key="${escapeHtml(k.key)}" title="${escapeHtml(k.key)} (${escapeHtml(k.keyType)})">${escapeHtml(k.key)}</button>`).join("")
+            : '<div style="padding:12px;color:var(--dt-subtle);font-size:12px;">当前库暂无 Key</div>';
+          setStatus("ok", "已连接 Redis，加载 " + list.length + " 个 Key");
+        } else {
+          const items = conn.database
+            ? await callDbBackend("db_tables", { conn })
+            : await callDbBackend("db_databases", { conn });
+          const list = Array.isArray(items) ? items : [];
+          $("sideCount").textContent = String(list.length);
+          $("sideList").innerHTML = list.length
+            ? list.map((name) => `<button class="side-item" data-sql-item="${escapeHtml(name)}" data-is-table="${conn.database ? "1" : "0"}">${escapeHtml(name)}</button>`).join("")
+            : '<div style="padding:12px;color:var(--dt-subtle);font-size:12px;">未发现结果</div>';
+          setStatus("ok", "已连接 " + conn.kind + "，加载 " + list.length + (conn.database ? " 张表" : " 个数据库"));
+        }
+      } catch (err) {
+        setStatus("err", "连接失败：" + err.message);
+      }
+    }
+
+    async function runCommand() {
+      const conn = getConn();
+      const text = $("cmdInput").value.trim();
+      if (!text) return;
+      $("runBtn").textContent = "执行中...";
+      try {
+        if (conn.kind === "redis") {
+          const res = await callDbBackend("redis_exec", { conn, commandLine: text });
+          $("resultMeta").textContent = (res.durationMs ?? 0) + " ms";
+          $("resultBody").innerHTML = `<pre class="out">${escapeHtml(res.output || "(empty)")}</pre>`;
+          setStatus("ok", "Redis 命令执行完成");
+        } else {
+          const res = await callDbBackend("db_query", { conn, sql: text });
+          $("resultMeta").textContent = `${res.rowCount} 行 · ${res.durationMs} ms · ${res.message || ""}`;
+          if (res.columns && res.columns.length > 0) {
+            const thead = "<tr>" + res.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("") + "</tr>";
+            const tbody = (res.rows || []).map((r) => "<tr>" + r.map((v) => `<td title="${escapeHtml(v)}">${escapeHtml(v)}</td>`).join("") + "</tr>").join("");
+            $("resultBody").innerHTML = `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+          } else {
+            $("resultBody").innerHTML = `<pre class="out">${escapeHtml(res.message || "执行成功")}</pre>`;
+          }
+          setStatus("ok", "SQL 执行成功");
+        }
+      } catch (err) {
+        $("resultMeta").textContent = "执行出错";
+        $("resultBody").innerHTML = `<pre class="out" style="color:var(--dt-red);">${escapeHtml(err.message)}</pre>`;
+        setStatus("err", err.message);
+      } finally {
+        $("runBtn").textContent = "执行";
+      }
+    }
+
+    $("kind").addEventListener("change", () => {
+      $("port").value = DEFAULT_PORTS[$("kind").value] || 3306;
+      syncModeUi();
+    });
+    $("connectBtn").addEventListener("click", loadSidebar);
+    $("runBtn").addEventListener("click", runCommand);
+    $("cmdInput").addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runCommand(); }
+    });
+
+    $("sideList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button.side-item");
+      if (!btn) return;
+      if (btn.dataset.redisKey !== undefined) {
+        $("cmdInput").value = "GET " + btn.dataset.redisKey;
+        runCommand();
+      } else if (btn.dataset.sqlItem !== undefined) {
+        if (btn.dataset.isTable === "1") {
+          $("cmdInput").value = "SELECT * FROM " + btn.dataset.sqlItem + " LIMIT 50;";
+          runCommand();
+        } else {
+          $("database").value = btn.dataset.sqlItem;
+          loadSidebar();
+        }
+      }
+    });
+
+    const ctx = window.DevToolsHost.getContext();
+    if (ctx && ctx.launchParams && ctx.launchParams.serviceId) {
+      const sid = String(ctx.launchParams.serviceId);
+      if (DEFAULT_PORTS[sid]) {
+        $("kind").value = sid;
+        $("port").value = DEFAULT_PORTS[sid];
+      }
+    }
+    syncModeUi();
+  </script>
+</body>
+</html>

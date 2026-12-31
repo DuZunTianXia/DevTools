@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 2,
+  "id": "devtools.api-debug",
+  "name": "API 接口调试工作台",
+  "version": "2.0.0",
+  "description": "完整自包含的混合插件（Rust 常驻探活后端 + 独立 HTTP 调试 UI）：无 CORS 限制，支持自定义 Header、JSON 格式化与跨插件联动。",
+  "author": "DevTools Official",
+  "category": "接口开发",
+  "kind": "hybrid",
+  "builtin": true,
+  "icon": "send",
+  "navLabel": "API 调试",
+  "order": 30,
+  "platforms": ["windows", "macos", "linux"],
+  "persistent": true,
+  "ui": {
+    "entry": "ui/index.html",
+    "mode": "sandbox_iframe"
+  },
+  "entryCommands": {
+    "windows": ["target/release/devtools-api-debug-plugin.exe"],
+    "macos": ["target/release/devtools-api-debug-plugin"],
+    "linux": ["target/release/devtools-api-debug-plugin"]
+  },
+  "permissions": [
+    "http:request",
+    "rpc:stdio",
+    "nav:open",
+    "plugins:discover",
+    "plugins:call",
+    "events:bus"
+  ],
+  "actions": [
+    {
+      "id": "http_request",
+      "name": "发起原生 HTTP 请求",
+      "description": "由插件自身 Rust 常驻后端直接发起无 CORS 限制的 HTTP/HTTPS 请求",
+      "inputPlaceholder": "输入包含 method/url/headers/body 的 JSON 字符串"
+    },
+    {
+      "id": "tcp_probe",
+      "name": "TCP 端口连通性探活",
+      "description": "通过独立 Rust 常驻进程测试目标 host:port 的 TCP 握手延迟（微秒级）",
+      "inputPlaceholder": "例如 127.0.0.1:8080"
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "defaultTimeoutMs",
+      "label": "默认请求超时（毫秒）",
+      "type": "number",
+      "default": 15000,
+      "min": 1000,
+      "max": 120000,
+      "description": "发起 HTTP 调试请求时的默认超时时间"
+    },
+    {
+      "key": "defaultUserAgent",
+      "label": "默认 User-Agent",
+      "type": "string",
+      "default": "Toolbox-ApiDebug/2.0",
+      "description": "当请求未显式指定 User-Agent 时自动附加的请求头"
+    },
+    {
+      "key": "prettyFormatJson",
+      "label": "自动美化 JSON 响应",
+      "type": "boolean",
+      "default": true,
+      "description": "收到 JSON 响应体时自动缩进格式化展示"
+    }
+  ]
+}

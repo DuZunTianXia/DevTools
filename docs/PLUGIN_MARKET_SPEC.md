@@ -1,0 +1,176 @@
+# DevTools 独立插件仓库与插件市场规范（Dual-Repo Marketplace Spec）
+
+本文档定义了 **工具箱（DevTools）主程序仓库** 与 **独立插件市场仓库（DevTools-Plugins）** 分离开源时的标准目录结构、`registry.json` 市场索引格式，以及 **开源插件** 与 **闭源预编译 `.dtplugin` 分发包** 的打包发布规范。
+
+---
+
+## 1. 双仓库架构设计
+
+建议在 GitHub 上维护两个完全独立的仓库：
+
+1. **主程序仓库（例如 `DevTools`）**：
+   - 仅包含纯微内核宿主框架（Rust + Tauri v2 + React）。
+   - 不强绑定任何第三方或业务插件，通过「插件中心 → 插件市场」按需从插件仓库拉取 `registry.json` 并一键安装/更新。
+2. **插件市场仓库（例如 `DevTools-Plugins`）**：
+   - 根目录存放统一的市场索引文件 `registry.json`。
+   - 开源插件源码放在 `plugins/<plugin-folder>/` 下；闭源插件只需在 `registry.json` 中登记元数据，并将编译好的 `.dtplugin` 包托管在 GitHub Releases、私有对象存储或任意直链地址。
+
+推荐的独立插件仓库目录结构：
+
+```text
+DevTools-Plugins/
+├── registry.json                    # 市场核心索引（宿主直接拉取此文件）
+├── README.md
+├── .github/
+│   └── workflows/
+│       └── release-plugins.yml      # 自动多平台编译并打包 .dtplugin 上传至 Release
+└── plugins/                         # 开源插件源码目录（闭源插件无需放源码）
+    ├── devtools-env-manager/
+    │   ├── plugin.json
+    │   ├── Cargo.toml
+    │   ├── src/main.rs
+    │   └── ui/index.html
+    └── my-awesome-plugin/
+        ├── plugin.json
+        └── ui/index.html
+```
+
+---
+
+## 2. 市场索引文件 `registry.json` 规范
+
+宿主在「插件市场 → 市场源管理」中支持添加任意数量的 `registry.json`（既可以是 GitHub Raw 远程地址，也可以是本机绝对路径用于离线调试）。
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "DevTools 官方插件市场",
+  "description": "DevTools 官方与社区插件索引",
+  "plugins": [
+    {
+      "id": "devtools.env-manager",
+      "name": "软件环境管理",
+      "version": "1.1.0",
+      "description": "本机开发语言、本地服务与 PATH 诊断工具（支持预编译零编译直接运行）。",
+      "author": "DevTools Official",
+      "category": "核心工具",
+      "icon": "layers",
+      "kind": "hybrid",
+      "platforms": ["windows", "macos", "linux"],
+      "tags": ["env", "rust", "system"],
+      "openSource": true,
+      "distribution": "precompiled",
+      "homepage": "<你的插件主页或仓库地址>",
+      "changelog": "新增服务快速探活与配置热同步",
+      "downloads": {
+        "windows": "<Release直链>/devtools-env-manager-v1.1.0-windows-x86_64.dtplugin",
+        "macos": "<Release直链>/devtools-env-manager-v1.1.0-macos-aarch64.dtplugin",
+        "linux": "<Release直链>/devtools-env-manager-v1.1.0-linux-x86_64.dtplugin"
+      }
+    },
+    {
+      "id": "vendor.pro-db-studio",
+      "name": "商业版数据库增强引擎",
+      "version": "2.0.3",
+      "description": "闭源预编译商业插件示例：仅分发编译产物与前端界面，不含源码，用户端无需安装 Rust/Node 编译器。",
+      "author": "Acme Studio",
+      "category": "数据库",
+      "icon": "database",
+      "kind": "hybrid",
+      "platforms": ["windows", "macos"],
+      "tags": ["database", "closed-source", "pro"],
+      "openSource": false,
+      "distribution": "precompiled",
+      "changelog": "优化大表导出速度并修复连接池超时",
+      "downloads": {
+        "windows": "<Release或CDN直链>/vendor-pro-db-studio-v2.0.3-windows-x86_64.dtplugin",
+        "macos": "<Release或CDN直链>/vendor-pro-db-studio-v2.0.3-macos-aarch64.dtplugin"
+      }
+    },
+    {
+      "id": "community.json-formatter",
+      "name": "纯前端 JSON 格式化",
+      "version": "1.0.0",
+      "description": "纯前端 UI 插件，跨平台通用，只需一个包。",
+      "author": "Community",
+      "category": "开发辅助",
+      "icon": "code",
+      "kind": "ui_tool",
+      "platforms": ["*"],
+      "tags": ["json", "ui"],
+      "openSource": true,
+      "distribution": "ui_only",
+      "downloads": {
+        "*": "./dist/community-json-formatter-v1.0.0-universal.dtplugin"
+      }
+    }
+  ]
+}
+```
+
+### 字段说明
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `id` | 是 | 全局唯一插件 ID，必须与压缩包内 `plugin.json` 的 `id` 一致 |
+| `version` | 是 | 语义化版本号（如 `1.2.0`），宿主据此与本地已装版本对比并自动提示「可更新」 |
+| `openSource` | 否 | `true` 表示开源插件（默认）；`false` 表示闭源插件，市场卡片会显示「闭源预编译」标识 |
+| `distribution` | 否 | `precompiled`（预编译二进制）/ `source`（源码包）/ `ui_only`（纯前端） |
+| `platforms` | 否 | 支持的系统列表：`["windows", "macos", "linux"]` 或 `["*"]` |
+| `downloads` | 是 | 按操作系统映射的 `.dtplugin` 或 `.zip` 包路径；支持远程直链、本地绝对路径或相对于 `registry.json` 的相对路径（如 `./dist/xxx.dtplugin`） |
+| `changelog` | 否 | 当前版本更新日志，将展示在市场卡片上 |
+
+---
+
+## 3. 闭源预编译插件包（`.dtplugin`）结构规范
+
+`.dtplugin` 本质上是标准 ZIP 压缩包（宿主同时兼容 `.dtplugin` 与 `.zip` 后缀，兼容根级 `plugin.json` 或单层目录包裹的压缩包）。
+
+闭源插件打包时 **不包含** `src/`、`Cargo.toml`、`Cargo.lock`、`target/`，仅包含运行所需产物：
+
+```text
+my-closed-plugin-v1.0.0-windows-x86_64.dtplugin (ZIP)
+├── plugin.json              # openSource: false, distribution: "precompiled"
+├── ui/                      # 可选：构建/混淆后的前端静态资源 (HTML/JS/CSS/图片)
+│   └── index.html
+└── bin/                     # 预编译好的原生可执行文件（Rust / Go / C++ 等任意语言）
+    └── my-closed-plugin.exe
+```
+
+对应的 `plugin.json` 关键配置：
+
+```json
+{
+  "manifestVersion": 2,
+  "id": "vendor.my-closed-plugin",
+  "name": "我的闭源原生插件",
+  "version": "1.0.0",
+  "kind": "hybrid",
+  "openSource": false,
+  "distribution": "precompiled",
+  "persistent": true,
+  "platforms": ["windows"],
+  "ui": { "entry": "ui/index.html" },
+  "entryCommands": {
+    "windows": ["bin/my-closed-plugin.exe"]
+  }
+}
+```
+
+### 一键闭源打包（宿主内置打包器）
+
+在工具箱「插件中心 → 已安装」列表中，点击任意插件卡片底部的 **打包图标（`Package`）**，宿主会自动完成：
+1. 若为 Rust 源码插件且尚未编译 Release，自动执行 `cargo build --release`。
+2. 仅提取 `ui/`、`assets/`、`resources/` 与编译好的二进制文件至 `bin/` 目录，彻底剥离 `src/` 与 `Cargo.toml`。
+3. 自动改写 `plugin.json`（设置 `"openSource": false`、`"distribution": "precompiled"` 并将 `entryCommands` 指向 `bin/<exe>`）。
+4. 输出 `.dtplugin` 文件到应用数据目录的 `packages/` 文件夹，可直接上传至 GitHub Releases 或发给用户通过「导入插件包」一键安装！
+
+---
+
+## 4. 版本更新与数据保留机制
+
+当用户在插件市场点击「一键更新」或通过「导入插件包」安装同 `id` 的新版本时：
+1. 宿主会先安全停止该插件正在运行的常驻进程（释放 Windows `.exe` 文件锁）。
+2. 在临时目录解压并校验 `plugin.json` 及路径安全性（防止路径穿越）。
+3. 原子替换插件安装目录，并在 macOS/Linux 上自动为 `bin/*` 赋予 `0o755` 可执行权限。
+4. 用户的插件配置（`plugin_settings/<id>.json`）与 KV 存储数据（`plugin_storage/<id>.json`）存放在独立目录，**更新后 100% 完整保留**。

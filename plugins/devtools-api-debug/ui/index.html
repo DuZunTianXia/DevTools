@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>API 接口调试工作台</title>
+  <style>
+    .wrap { display: flex; flex-direction: column; height: 100vh; padding: 18px 22px; gap: 12px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .title { font-size: 16px; font-weight: 700; margin: 0; }
+    .sub { font-size: 12px; color: var(--dt-muted); margin-top: 2px; }
+    .tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .tab {
+      height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-muted); font-size: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .tab.active { background: var(--dt-primary-soft); border-color: #BFDBFE; color: var(--dt-primary); font-weight: 600; }
+    .req-bar { display: flex; gap: 8px; align-items: center; }
+    select, input, textarea {
+      border: 1px solid var(--dt-border); border-radius: 8px; background: var(--dt-surface-soft);
+      color: var(--dt-text); font-size: 12.5px; outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--dt-primary); background: #fff; }
+    .method { height: 36px; padding: 0 10px; font-weight: 700; width: 104px; }
+    .url-input { flex: 1; height: 36px; padding: 0 12px; font-family: ui-monospace, Consolas, monospace; }
+    .btn {
+      height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-text); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--dt-primary); color: var(--dt-primary); background: var(--dt-primary-soft); }
+    .btn-primary { background: var(--dt-primary); border-color: var(--dt-primary); color: #fff; }
+    .btn-primary:hover { background: var(--dt-primary-hover); color: #fff; }
+    .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+    .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .panel {
+      display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--dt-border);
+      border-radius: 12px; background: #fff; overflow: hidden;
+    }
+    .panel-head {
+      padding: 8px 12px; background: var(--dt-surface-soft); border-bottom: 1px solid var(--dt-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .seg { display: flex; gap: 4px; }
+    .seg button {
+      height: 26px; padding: 0 10px; border-radius: 6px; border: none; background: transparent;
+      color: var(--dt-muted); font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .seg button.active { background: #fff; color: var(--dt-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+    .panel-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .kv-row { display: flex; gap: 6px; align-items: center; }
+    .kv-row input { flex: 1; height: 30px; padding: 0 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    textarea.code {
+      flex: 1; width: 100%; min-height: 180px; padding: 10px; font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px; resize: none; line-height: 1.5;
+    }
+    pre.resp {
+      margin: 0; flex: 1; padding: 10px; border-radius: 8px; background: #F8FAFC;
+      border: 1px solid #EDF2FA; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+      white-space: pre-wrap; word-break: break-all; overflow: auto; line-height: 1.5;
+    }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .badge.ok { background: var(--dt-green-soft); color: var(--dt-green); }
+    .badge.err { background: var(--dt-red-soft); color: var(--dt-red); }
+    .badge.muted { background: #F1F5F9; color: var(--dt-muted); }
+    .notice { font-size: 12px; color: var(--dt-green); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 class="title">API 接口调试工作台</h1>
+        <div class="sub">独立 UI 插件（devtools.api-debug）· 通过宿主原生 Rust HTTP 通道发送请求（无 CORS 限制）</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="notice" class="notice"></span>
+        <button id="copyCurlBtn" class="btn btn-sm" type="button">复制 cURL</button>
+        <button id="addTabBtn" class="btn btn-sm" type="button">+ 新标签</button>
+      </div>
+    </div>
+
+    <div id="tabs" class="tabs"></div>
+
+    <div class="req-bar">
+      <select id="method" class="method">
+        <option>GET</option>
+        <option>POST</option>
+        <option>PUT</option>
+        <option>PATCH</option>
+        <option>DELETE</option>
+        <option>HEAD</option>
+      </select>
+      <input id="url" class="url-input" placeholder="输入请求地址（Ctrl+Enter 发送）" />
+      <button id="sendBtn" class="btn btn-primary" type="button">发送请求</button>
+    </div>
+
+    <div class="split">
+      <!-- Request Panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="seg">
+            <button id="reqTabHeaders" class="active" type="button">Headers</button>
+            <button id="reqTabBody" type="button">Body (JSON / Raw)</button>
+          </div>
+          <button id="addHeaderBtn" class="btn btn-sm" type="button">+ 添加 Header</button>
+        </div>
+        <div id="reqBodyWrap" class="panel-body"></div>
+      </div>
+
+      <!-- Response Panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="seg">
+            <button id="resTabBody" class="active" type="button">响应体</button>
+            <button id="resTabHeaders" type="button">响应头</button>
+          </div>
+          <div id="resMeta" style="display:flex;gap:6px;align-items:center;">
+            <span class="badge muted">尚未发送</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="copyRespBtn" class="btn btn-sm" type="button">复制响应</button>
+          </div>
+          <pre id="resOut" class="resp">点击「发送请求」或按 Ctrl+Enter 发起原生 HTTP 调试请求。</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PROTO = "http:" + "//";
+    const $ = (id) => document.getElementById(id);
+
+    function createTab(port) {
+      return {
+        id: "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: port ? "端口 :" + port : "新请求",
+        method: "GET",
+        url: PROTO + "127.0.0.1:" + (port || 8080) + "/",
+        headers: [
+          { key: "Accept", value: "application/json", enabled: true },
+          { key: "Content-Type", value: "application/json", enabled: true }
+        ],
+        body: "",
+        reqSubTab: "headers",
+        resSubTab: "body",
+        response: null,
+        error: null
+      };
+    }
+
+    const ctx = window.DevToolsHost.getContext();
+    const initialPort = ctx && ctx.launchParams && ctx.launchParams.port ? Number(ctx.launchParams.port) : null;
+    const state = {
+      tabs: [createTab(initialPort)],
+      activeIdx: 0,
+      sending: false
+    };
+
+    function currentTab() { return state.tabs[state.activeIdx]; }
+
+    function notify(msg) {
+      $("notice").textContent = msg;
+      setTimeout(() => { if ($("notice").textContent === msg) $("notice").textContent = ""; }, 2200);
+    }
+
+    function prettyBody(raw) {
+      const s = String(raw || "").trim();
+      if ((s.startsWith("{") && s.endsWith("}")) || (s.startsWith("[") && s.endsWith("]"))) {
+        try { return JSON.stringify(JSON.parse(s), null, 2); } catch {}
+      }
+      return raw || "";
+    }
+
+    function renderTabs() {
+      $("tabs").innerHTML = state.tabs.map((t, idx) => `
+        <button class="tab ${idx === state.activeIdx ? "active" : ""}" data-idx="${idx}" type="button">
+          <span style="font-weight:700;font-size:11px;">${t.method}</span>
+          <span>${t.name}</span>
+          ${state.tabs.length > 1 ? `<span data-close="${idx}" style="margin-left:4px;opacity:.65;">×</span>` : ""}
+        </button>
+      `).join("");
+    }
+
+    function renderReqPanel() {
+      const t = currentTab();
+      $("method").value = t.method;
+      $("url").value = t.url;
+      $("reqTabHeaders").classList.toggle("active", t.reqSubTab === "headers");
+      $("reqTabBody").classList.toggle("active", t.reqSubTab === "body");
+      $("addHeaderBtn").style.display = t.reqSubTab === "headers" ? "inline-flex" : "none";
+
+      const wrap = $("reqBodyWrap");
+      if (t.reqSubTab === "headers") {
+        wrap.innerHTML = t.headers.map((h, i) => `
+          <div class="kv-row">
+            <input type="checkbox" data-h-en="${i}" ${h.enabled ? "checked" : ""} style="flex:0 0 auto;width:16px;height:16px;" />
+            <input data-h-k="${i}" value="${h.key.replace(/"/g, "&quot;")}" placeholder="Header 名称" />
+            <input data-h-v="${i}" value="${h.value.replace(/"/g, "&quot;")}" placeholder="Header 值" />
+            <button class="btn btn-sm" data-h-del="${i}" type="button">删</button>
+          </div>
+        `).join("");
+      } else {
+        wrap.innerHTML = `<textarea id="bodyEditor" class="code" placeholder='{"hello": "devtools"}'></textarea>`;
+        $("bodyEditor").value = t.body;
+        $("bodyEditor").addEventListener("input", (e) => { t.body = e.target.value; });
+      }
+    }
+
+    function renderResPanel() {
+      const t = currentTab();
+      $("resTabBody").classList.toggle("active", t.resSubTab === "body");
+      $("resTabHeaders").classList.toggle("active", t.resSubTab === "headers");
+
+      if (t.error) {
+        $("resMeta").innerHTML = `<span class="badge err">请求失败</span>`;
+        $("resOut").textContent = t.error;
+        return;
+      }
+      if (!t.response) {
+        $("resMeta").innerHTML = `<span class="badge muted">尚未发送</span>`;
+        $("resOut").textContent = "点击「发送请求」或按 Ctrl+Enter 发起原生 HTTP 调试请求。";
+        return;
+      }
+      const r = t.response;
+      const ok = r.statusCode >= 200 && r.statusCode < 400;
+      $("resMeta").innerHTML = `
+        <span class="badge ${ok ? "ok" : "err"}">${r.statusCode} ${r.statusText || ""}</span>
+        <span class="badge muted">${r.durationMs} ms</span>
+        <span class="badge muted">${r.sizeBytes} B</span>
+      `;
+      if (t.resSubTab === "body") {
+        $("resOut").textContent = prettyBody(r.body);
+      } else {
+        $("resOut").textContent = (r.headers || []).map((h) => h.key + ": " + h.value).join("\n") || "(无响应头)";
+      }
+    }
+
+    function renderAll() { renderTabs(); renderReqPanel(); renderResPanel(); }
+
+    async function sendRequest() {
+      if (state.sending) return;
+      const t = currentTab();
+      t.url = $("url").value.trim();
+      t.method = $("method").value;
+      if (!t.url) return;
+
+      state.sending = true;
+      $("sendBtn").textContent = "发送中...";
+      t.error = null;
+      try {
+        const cfg = await window.DevToolsHost.settings.getAll().catch(() => ({}));
+        const timeoutMs = Number(cfg?.defaultTimeoutMs) || 15000;
+        const rpc = await window.DevToolsHost.invokeBackend("http_request", JSON.stringify({
+          method: t.method,
+          url: t.url,
+          headers: t.headers.filter((h) => h.enabled && h.key.trim()),
+          body: ["GET", "HEAD"].includes(t.method) ? null : t.body,
+          timeoutMs
+        }));
+        if (!rpc || !rpc.ok) throw new Error(rpc?.stderr || rpc?.output || "Rust 插件 HTTP 请求失败");
+        t.response = JSON.parse(rpc.output || "{}");
+      } catch (err) {
+        t.error = err.message;
+        t.response = null;
+      } finally {
+        state.sending = false;
+        $("sendBtn").textContent = "发送请求";
+        renderAll();
+      }
+    }
+
+    $("tabs").addEventListener("click", (e) => {
+      const closeIdx = e.target.dataset.close;
+      if (closeIdx !== undefined) {
+        e.stopPropagation();
+        state.tabs.splice(Number(closeIdx), 1);
+        state.activeIdx = Math.max(0, state.activeIdx - 1);
+        renderAll();
+        return;
+      }
+      const btn = e.target.closest("button[data-idx]");
+      if (btn) {
+        state.activeIdx = Number(btn.dataset.idx);
+        renderAll();
+      }
+    });
+
+    $("addTabBtn").addEventListener("click", () => {
+      state.tabs.push(createTab());
+      state.activeIdx = state.tabs.length - 1;
+      renderAll();
+    });
+
+    $("method").addEventListener("change", (e) => { currentTab().method = e.target.value; renderTabs(); });
+    $("url").addEventListener("input", (e) => { currentTab().url = e.target.value; });
+    $("url").addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") sendRequest();
+    });
+    $("sendBtn").addEventListener("click", sendRequest);
+
+    $("reqTabHeaders").addEventListener("click", () => { currentTab().reqSubTab = "headers"; renderReqPanel(); });
+    $("reqTabBody").addEventListener("click", () => { currentTab().reqSubTab = "body"; renderReqPanel(); });
+    $("resTabBody").addEventListener("click", () => { currentTab().resSubTab = "body"; renderResPanel(); });
+    $("resTabHeaders").addEventListener("click", () => { currentTab().resSubTab = "headers"; renderResPanel(); });
+
+    $("addHeaderBtn").addEventListener("click", () => {
+      currentTab().headers.push({ key: "", value: "", enabled: true });
+      renderReqPanel();
+    });
+
+    $("reqBodyWrap").addEventListener("input", (e) => {
+      const t = currentTab();
+      if (e.target.dataset.hK !== undefined) t.headers[Number(e.target.dataset.hK)].key = e.target.value;
+      if (e.target.dataset.hV !== undefined) t.headers[Number(e.target.dataset.hV)].value = e.target.value;
+    });
+    $("reqBodyWrap").addEventListener("change", (e) => {
+      if (e.target.dataset.hEn !== undefined) currentTab().headers[Number(e.target.dataset.hEn)].enabled = e.target.checked;
+    });
+    $("reqBodyWrap").addEventListener("click", (e) => {
+      if (e.target.dataset.hDel !== undefined) {
+        currentTab().headers.splice(Number(e.target.dataset.hDel), 1);
+        renderReqPanel();
+      }
+    });
+
+    $("copyCurlBtn").addEventListener("click", async () => {
+      const t = currentTab();
+      const parts = ["curl", "-X", t.method, `'${t.url}'`];
+      t.headers.filter((h) => h.enabled && h.key.trim()).forEach((h) => {
+        parts.push("-H", `'${h.key}: ${h.value}'`);
+      });
+      if (!["GET", "HEAD"].includes(t.method) && t.body.trim()) {
+        parts.push("-d", `'${t.body.replace(/'/g, "\\'")}'`);
+      }
+      await window.DevToolsHost.copyText(parts.join(" "));
+      notify("已复制 cURL 命令");
+    });
+
+    $("copyRespBtn").addEventListener("click", async () => {
+      await window.DevToolsHost.copyText($("resOut").textContent || "");
+      notify("已复制响应内容");
+    });
+
+    window.DevToolsHost.onEvent((eventName, payload) => {
+      if (eventName === "launch_params" && payload && payload.port) {
+        state.tabs.push(createTab(Number(payload.port)));
+        state.activeIdx = state.tabs.length - 1;
+        renderAll();
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

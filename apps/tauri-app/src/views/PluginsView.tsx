@@ -1,0 +1,2604 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Puzzle,
+  RefreshCw,
+  FolderOpen,
+  Play,
+  Trash2,
+  Search,
+  Shield,
+  Terminal,
+  Code2,
+  ArrowUpRight,
+  Copy,
+  Check,
+  Clock,
+  Sparkles,
+  AlertCircle,
+  CheckCircle2,
+  X,
+  Blocks,
+  Hammer,
+  Zap,
+  SlidersHorizontal,
+  BookOpen,
+  RotateCcw,
+  Save,
+  Eye,
+  EyeOff,
+  Store,
+  Download,
+  Upload,
+  Package,
+  Globe,
+  Lock,
+  ArrowUpCircle,
+  Plus,
+  Rocket,
+} from "lucide-react";
+import {
+  MarketFetchResult,
+  MarketPluginItem,
+  MarketSource,
+  PluginActionDef,
+  PluginInvokeResult,
+  PluginRecord,
+  PluginSettingField,
+  PublisherTarget,
+} from "../types/domain";
+import {
+  PublisherConfigModal,
+  PublishPluginModal,
+} from "../components/PluginPublisherModals";
+import { apiBridge } from "../services/bridge";
+import {
+  PERMISSION_META,
+  PLATFORM_LABELS,
+  resolvePluginIcon,
+} from "../plugins/registry";
+
+export interface PluginsViewProps {
+  plugins: PluginRecord[];
+  loading: boolean;
+  initialPluginId?: string | null;
+  onConsumeInitialPlugin?: () => void;
+  onReload: () => Promise<void>;
+  onTogglePlugin: (pluginId: string, enabled: boolean) => Promise<void>;
+  onCreateSamplePlugin: (
+    template: "rust-native" | "python-toolbox" | "node-toolbox" | "hybrid-ui"
+  ) => Promise<void>;
+  onUninstallPlugin: (pluginId: string) => Promise<void>;
+  onOpenPluginsDir: () => Promise<void>;
+  onOpenUiPlugin: (pluginId: string) => void;
+}
+
+type ViewMode = "installed" | "market";
+type FilterTab = "all" | "builtin" | "external" | "enabled";
+type MarketFilterTab = "all" | "updates" | "open" | "closed" | "not_installed";
+type SidePanelMode = "rpc" | "settings";
+
+function formatOutputText(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+    (trimmed.startsWith("[") && trimmed.endsWith("]"))
+  ) {
+    try {
+      return JSON.stringify(JSON.parse(trimmed), null, 2);
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+interface DocSection {
+  id: string;
+  title: string;
+  content: string;
+}
+
+function splitMarkdownSections(md: string): DocSection[] {
+  const lines = md.split(/\r?\n/);
+  const sections: DocSection[] = [];
+  let currentTitle = "概览";
+  let currentLines: string[] = [];
+
+  const flush = () => {
+    const body = currentLines.join("\n").trim();
+    if (body) {
+      sections.push({
+        id: `doc-sec-${sections.length}`,
+        title: currentTitle,
+        content: body,
+      });
+    }
+  };
+
+  for (const line of lines) {
+    if (line.startsWith("## ")) {
+      flush();
+      currentTitle = line.replace(/^##\s+/, "").trim();
+      currentLines = [line];
+    } else {
+      currentLines.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-[1px] mx-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] font-mono text-[11.5px] text-[#0F172A]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#0F172A]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+const MarkdownBlock: React.FC<{ text: string }> = ({ text }) => {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const blocks = useMemo(() => {
+    const result: Array<
+      | { kind: "code"; lang: string; code: string }
+      | { kind: "table"; headers: string[]; rows: string[][] }
+      | { kind: "text"; lines: string[] }
+    > = [];
+    const lines = text.split(/\r?\n/);
+    let i = 0;
+    let textBuf: string[] = [];
+
+    const flushText = () => {
+      if (textBuf.length > 0) {
+        result.push({ kind: "text", lines: textBuf });
+        textBuf = [];
+      }
+    };
+
+    const splitRow = (row: string) =>
+      row
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((c) => c.trim());
+
+    while (i < lines.length) {
+      const trimmed = lines[i].trim();
+      if (trimmed.startsWith("```")) {
+        flushText();
+        const lang = trimmed.slice(3).trim();
+        const codeBuf: string[] = [];
+        i += 1;
+        while (i < lines.length && !lines[i].trim().startsWith("```")) {
+          codeBuf.push(lines[i]);
+          i += 1;
+        }
+        i += 1;
+        result.push({ kind: "code", lang, code: codeBuf.join("\n") });
+        continue;
+      }
+
+      if (
+        trimmed.startsWith("|") &&
+        i + 1 < lines.length &&
+        /^\|[\s:|\-]+\|?$/.test(lines[i + 1].trim())
+      ) {
+        flushText();
+        const headers = splitRow(trimmed);
+        i += 2;
+        const rows: string[][] = [];
+        while (i < lines.length && lines[i].trim().startsWith("|")) {
+          rows.push(splitRow(lines[i]));
+          i += 1;
+        }
+        result.push({ kind: "table", headers, rows });
+        continue;
+      }
+
+      textBuf.push(lines[i]);
+      i += 1;
+    }
+    flushText();
+    return result;
+  }, [text]);
+
+  const copyCode = async (key: string, code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="space-y-3 text-[12.5px] leading-relaxed text-[#334155]">
+      {blocks.map((blk, idx) => {
+        if (blk.kind === "code") {
+          const key = `code-${idx}`;
+          return (
+            <div
+              key={key}
+              className="rounded-xl overflow-hidden border border-[#1E293B] bg-[#0F172A]"
+            >
+              <div className="px-3 py-1.5 bg-[#1E293B] flex items-center justify-between text-[11px] text-[#94A3B8]">
+                <span className="font-mono uppercase">
+                  {blk.lang || "text"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyCode(key, blk.code)}
+                  className="inline-flex items-center gap-1 hover:text-white transition-colors"
+                >
+                  {copiedKey === key ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#34D399]" />
+                      <span className="text-[#34D399]">已复制</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>复制</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre className="p-3 overflow-x-auto text-[11.5px] font-mono text-[#E2E8F0] leading-relaxed">
+                <code>{blk.code}</code>
+              </pre>
+            </div>
+          );
+        }
+
+        if (blk.kind === "table") {
+          return (
+            <div
+              key={`tbl-${idx}`}
+              className="overflow-x-auto rounded-xl border border-[#DCE6F5]"
+            >
+              <table className="w-full border-collapse text-left text-[12px]">
+                <thead>
+                  <tr className="bg-[#F8FAFF] border-b border-[#DCE6F5]">
+                    {blk.headers.map((h, hIdx) => (
+                      <th
+                        key={hIdx}
+                        className="px-3 py-2 font-semibold text-[#1E293B] whitespace-nowrap"
+                      >
+                        {renderInlineMarkdown(h)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF2FA]">
+                  {blk.rows.map((row, rIdx) => (
+                    <tr key={rIdx} className="hover:bg-[#FAFCFF]">
+                      {row.map((cell, cIdx) => (
+                        <td key={cIdx} className="px-3 py-2 text-[#334155]">
+                          {renderInlineMarkdown(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+
+        return (
+          <div key={`txt-${idx}`} className="space-y-1.5">
+            {blk.lines.map((line, lIdx) => {
+              const trimmed = line.trim();
+              if (!trimmed) return null;
+              if (trimmed.startsWith("# ")) {
+                return (
+                  <h2
+                    key={lIdx}
+                    className="text-[17px] font-bold text-[#0F172A] pb-1.5 border-b border-[#E2E8F0]"
+                  >
+                    {renderInlineMarkdown(trimmed.slice(2))}
+                  </h2>
+                );
+              }
+              if (trimmed.startsWith("## ")) {
+                return (
+                  <h3
+                    key={lIdx}
+                    className="text-[15px] font-bold text-[#1E293B] pt-1"
+                  >
+                    {renderInlineMarkdown(trimmed.slice(3))}
+                  </h3>
+                );
+              }
+              if (trimmed.startsWith("### ")) {
+                return (
+                  <h4
+                    key={lIdx}
+                    className="text-[13.5px] font-semibold text-[#1A73F8] pt-1"
+                  >
+                    {renderInlineMarkdown(trimmed.slice(4))}
+                  </h4>
+                );
+              }
+              if (trimmed.startsWith("> ")) {
+                return (
+                  <blockquote
+                    key={lIdx}
+                    className="pl-3 py-1.5 border-l-3 border-[#1A73F8] bg-[#F8FAFF] rounded-r-lg text-[#475569] text-[12px]"
+                  >
+                    {renderInlineMarkdown(trimmed.slice(2))}
+                  </blockquote>
+                );
+              }
+              if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2 pl-1">
+                    <span className="text-[#1A73F8] font-bold mt-[1px]">•</span>
+                    <span>{renderInlineMarkdown(trimmed.slice(2))}</span>
+                  </div>
+                );
+              }
+              if (/^\d+\.\s/.test(trimmed)) {
+                const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
+                return (
+                  <div key={lIdx} className="flex items-start gap-2 pl-1">
+                    <span className="text-[#1A73F8] font-semibold shrink-0">
+                      {m?.[1]}
+                    </span>
+                    <span>{renderInlineMarkdown(m?.[2] ?? trimmed)}</span>
+                  </div>
+                );
+              }
+              if (trimmed === "---") {
+                return <div key={lIdx} className="h-px bg-[#E5ECF6] my-2" />;
+              }
+              return <p key={lIdx}>{renderInlineMarkdown(trimmed)}</p>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+export const PluginsView: React.FC<PluginsViewProps> = ({
+  plugins,
+  loading,
+  initialPluginId,
+  onConsumeInitialPlugin,
+  onReload,
+  onTogglePlugin,
+  onCreateSamplePlugin,
+  onUninstallPlugin,
+  onOpenPluginsDir,
+  onOpenUiPlugin,
+}) => {
+  const [viewMode, setViewMode] = useState<ViewMode>("installed");
+  const [filter, setFilter] = useState<FilterTab>("all");
+  const [marketFilter, setMarketFilter] = useState<MarketFilterTab>("all");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [buildingId, setBuildingId] = useState<string | null>(null);
+  const [packagingId, setPackagingId] = useState<string | null>(null);
+  const [creatingTemplate, setCreatingTemplate] = useState<string | null>(null);
+  const [confirmUninstallId, setConfirmUninstallId] = useState<string | null>(
+    null
+  );
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
+  const [lastPackagePath, setLastPackagePath] = useState<string | null>(null);
+
+  // Marketplace & Import state
+  const [marketSources, setMarketSources] = useState<MarketSource[]>([]);
+  const [marketResult, setMarketResult] = useState<MarketFetchResult | null>(
+    null
+  );
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [installingMarketId, setInstallingMarketId] = useState<string | null>(
+    null
+  );
+  const [showSourcesModal, setShowSourcesModal] = useState(false);
+  const [draftSources, setDraftSources] = useState<MarketSource[]>([]);
+  const [savingSources, setSavingSources] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importTarget, setImportTarget] = useState("");
+  const [importingPkg, setImportingPkg] = useState(false);
+
+  // Plugin Publisher (GitHub & Gitee) state
+  const [publisherTargets, setPublisherTargets] = useState<PublisherTarget[]>([]);
+  const [showPublisherConfigModal, setShowPublisherConfigModal] = useState(false);
+  const [publishingPlugin, setPublishingPlugin] = useState<PluginRecord | null>(null);
+
+  // Right contextual panel: either RPC Runner or Plugin Settings
+  const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
+  const [sideMode, setSideMode] = useState<SidePanelMode>("rpc");
+
+  // RPC Runner state
+  const [selectedActionId, setSelectedActionId] = useState<string>("");
+  const [actionInput, setActionInput] = useState<string>("");
+  const [runningAction, setRunningAction] = useState(false);
+  const [invokeResult, setInvokeResult] = useState<PluginInvokeResult | null>(
+    null
+  );
+  const [copiedOutput, setCopiedOutput] = useState(false);
+
+  // Plugin Settings Drawer state
+  const [settingsValues, setSettingsValues] = useState<Record<string, unknown>>(
+    {}
+  );
+  const [loadingSettings, setLoadingSettings] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [revealedSecrets, setRevealedSecrets] = useState<
+    Record<string, boolean>
+  >({});
+
+  // Built-in Dev Docs & Market Spec Modal (reads live .md files from App Data docs/ folder)
+  const [showDocsModal, setShowDocsModal] = useState(false);
+  const [activeDocTab, setActiveDocTab] = useState<"dev" | "market">("dev");
+  const [docsContent, setDocsContent] = useState<string>("");
+  const [docsPath, setDocsPath] = useState<string>("");
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [copiedDocPath, setCopiedDocPath] = useState(false);
+  const [copiedRegistryTpl, setCopiedRegistryTpl] = useState(false);
+  const [activeDocSectionIdx, setActiveDocSectionIdx] = useState(0);
+
+  const selectedPlugin = useMemo(
+    () => plugins.find((p) => p.id === selectedPluginId) ?? null,
+    [plugins, selectedPluginId]
+  );
+
+  const selectedAction: PluginActionDef | null = useMemo(() => {
+    if (!selectedPlugin || selectedPlugin.actions.length === 0) return null;
+    return (
+      selectedPlugin.actions.find((a) => a.id === selectedActionId) ??
+      selectedPlugin.actions[0]
+    );
+  }, [selectedPlugin, selectedActionId]);
+
+  const docSections = useMemo(
+    () => splitMarkdownSections(docsContent),
+    [docsContent]
+  );
+
+  useEffect(() => {
+    if (initialPluginId) {
+      const target = plugins.find((p) => p.id === initialPluginId);
+      if (target && target.actions.length > 0) {
+        setSelectedPluginId(target.id);
+        setSideMode("rpc");
+        setSelectedActionId(target.actions[0]?.id ?? "");
+        setInvokeResult(null);
+      }
+      onConsumeInitialPlugin?.();
+    }
+  }, [initialPluginId, plugins, onConsumeInitialPlugin]);
+
+  useEffect(() => {
+    if (selectedPlugin && selectedPlugin.actions.length > 0) {
+      if (!selectedPlugin.actions.some((a) => a.id === selectedActionId)) {
+        setSelectedActionId(selectedPlugin.actions[0].id);
+      }
+    }
+  }, [selectedPlugin, selectedActionId]);
+
+  // Load settings when switching to settings panel
+  useEffect(() => {
+    if (!selectedPlugin || sideMode !== "settings") return;
+    let cancelled = false;
+    setLoadingSettings(true);
+    apiBridge
+      .getPluginSettings(selectedPlugin.id)
+      .then((vals) => {
+        if (!cancelled) {
+          setSettingsValues(vals ?? {});
+          setLoadingSettings(false);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setBannerError(e instanceof Error ? e.message : String(e));
+          setLoadingSettings(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPlugin, sideMode]);
+
+  const loadMarketData = async () => {
+    setMarketLoading(true);
+    try {
+      const [sources, res] = await Promise.all([
+        apiBridge.listMarketSources(),
+        apiBridge.fetchMarketPlugins(),
+      ]);
+      setMarketSources(sources);
+      setMarketResult(res);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setMarketLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void apiBridge
+      .getPublisherConfig()
+      .then((cfg) => setPublisherTargets(cfg.targets || []))
+      .catch(() => {});
+  }, []);
+
+  const handleAddMarketSourceQuick = async (name: string, rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return;
+    const current = await apiBridge.listMarketSources();
+    if (current.some((s) => s.url.trim() === trimmed)) {
+      setBannerSuccess(`市场源「${name}」已在列表中`);
+      return;
+    }
+    const next: MarketSource[] = [
+      ...current,
+      {
+        id: `pub-${Date.now()}`,
+        name: name || "插件市场源",
+        url: trimmed,
+        enabled: true,
+      },
+    ];
+    const saved = await apiBridge.saveMarketSources(next);
+    setMarketSources(saved);
+    setBannerSuccess(`已将「${name}」加入本机市场源`);
+  };
+
+  useEffect(() => {
+    if (viewMode === "market" && !marketResult && !marketLoading) {
+      void loadMarketData();
+    }
+  }, [viewMode]);
+
+  const marketPlugins = marketResult?.plugins ?? [];
+
+  const marketCounts = useMemo(() => {
+    const updates = marketPlugins.filter((p) => p.hasUpdate).length;
+    const open = marketPlugins.filter((p) => p.openSource).length;
+    const closed = marketPlugins.filter((p) => !p.openSource).length;
+    const notInstalled = marketPlugins.filter((p) => !p.installedVersion).length;
+    return {
+      all: marketPlugins.length,
+      updates,
+      open,
+      closed,
+      notInstalled,
+    };
+  }, [marketPlugins]);
+
+  const filteredMarketPlugins = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return marketPlugins.filter((p) => {
+      if (marketFilter === "updates" && !p.hasUpdate) return false;
+      if (marketFilter === "open" && !p.openSource) return false;
+      if (marketFilter === "closed" && p.openSource) return false;
+      if (marketFilter === "not_installed" && p.installedVersion) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.author.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [marketPlugins, marketFilter, search]);
+
+  const counts = useMemo(() => {
+    const builtin = plugins.filter((p) => p.builtin).length;
+    const external = plugins.filter((p) => !p.builtin).length;
+    const enabled = plugins.filter((p) => p.enabled).length;
+    return { all: plugins.length, builtin, external, enabled };
+  }, [plugins]);
+
+  const filteredPlugins = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return plugins.filter((p) => {
+      if (filter === "builtin" && !p.builtin) return false;
+      if (filter === "external" && p.builtin) return false;
+      if (filter === "enabled" && !p.enabled) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.author.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.permissions.some((perm) => perm.toLowerCase().includes(q))
+      );
+    });
+  }, [plugins, filter, search]);
+
+  const handleOpenDocs = async (tab: "dev" | "market" = "dev") => {
+    setActiveDocTab(tab);
+    setShowDocsModal(true);
+    setDocsLoading(true);
+    try {
+      const res =
+        tab === "market"
+          ? await apiBridge.readPluginMarketSpec()
+          : await apiBridge.readPluginDevGuide();
+      setDocsContent(res.content);
+      setDocsPath(res.path);
+      setActiveDocSectionIdx(0);
+    } catch (e) {
+      setDocsContent(
+        `# 加载文档失败\n\n${e instanceof Error ? e.message : String(e)}`
+      );
+    } finally {
+      setDocsLoading(false);
+    }
+  };
+
+  const handleCopyRegistryTemplate = async () => {
+    const tpl = JSON.stringify(
+      {
+        schemaVersion: 1,
+        name: "我的自建插件市场",
+        description: "独立 GitHub 仓库或自建服务器托管的插件索引",
+        plugins: [
+          {
+            id: "vendor.my-plugin",
+            name: "示例插件",
+            version: "1.0.0",
+            description: "插件简介",
+            author: "YourName",
+            category: "开发工具",
+            icon: "puzzle",
+            kind: "hybrid",
+            platforms: ["windows", "macos", "linux"],
+            tags: ["example"],
+            openSource: false,
+            distribution: "precompiled",
+            changelog: "首个发布版本",
+            downloads: {
+              windows: "./dist/vendor-my-plugin-v1.0.0-windows-x86_64.dtplugin",
+              macos: "./dist/vendor-my-plugin-v1.0.0-macos-aarch64.dtplugin",
+              linux: "./dist/vendor-my-plugin-v1.0.0-linux-x86_64.dtplugin",
+            },
+          },
+        ],
+      },
+      null,
+      2
+    );
+    try {
+      await navigator.clipboard.writeText(tpl);
+      setCopiedRegistryTpl(true);
+      setBannerSuccess("已复制标准 registry.json 模板到剪贴板！");
+      setTimeout(() => setCopiedRegistryTpl(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenDocsDir = async () => {
+    setBannerError(null);
+    try {
+      await apiBridge.openDocsDir();
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleCopyDocPath = async () => {
+    if (!docsPath) return;
+    try {
+      await navigator.clipboard.writeText(docsPath);
+      setCopiedDocPath(true);
+      setTimeout(() => setCopiedDocPath(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenSinglePluginDir = async (plugin: PluginRecord) => {
+    setBannerError(null);
+    try {
+      await apiBridge.openPluginDir(plugin.id);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleToggle = async (plugin: PluginRecord) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setBusyId(plugin.id);
+    try {
+      await onTogglePlugin(plugin.id, !plugin.enabled);
+      setBannerSuccess(
+        `已${plugin.enabled ? "禁用" : "启用"}插件「${plugin.name}」`
+      );
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCreateSample = async (
+    template: "rust-native" | "python-toolbox" | "node-toolbox" | "hybrid-ui"
+  ) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setCreatingTemplate(template);
+    try {
+      await onCreateSamplePlugin(template);
+      if (template === "hybrid-ui") {
+        setSelectedPluginId(null);
+        setBannerSuccess(
+          "已生成并热加载「开发者便签」混合 UI 插件，可点击卡片「打开」体验！"
+        );
+      } else if (template === "rust-native") {
+        setSelectedPluginId("ext.rust-native");
+        setSideMode("rpc");
+        setInvokeResult(null);
+        setActionInput("");
+        setBannerSuccess(
+          "已生成 Rust 原生常驻插件脚手架！请先点击卡片上的「编译」，完成后即可体验 0ms 常驻进程池。"
+        );
+      } else {
+        const targetId =
+          template === "python-toolbox" ? "ext.python-toolbox" : "ext.node-codec";
+        setSelectedPluginId(targetId);
+        setSideMode("rpc");
+        setInvokeResult(null);
+        setActionInput("");
+        setBannerSuccess(
+          `已生成并热加载 ${
+            template === "python-toolbox" ? "Python" : "Node.js"
+          } 示例插件，可在右侧运行台直接执行！`
+        );
+      }
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCreatingTemplate(null);
+    }
+  };
+
+  const handleBuildPlugin = async (plugin: PluginRecord) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setBuildingId(plugin.id);
+    try {
+      const msg = await apiBridge.buildPlugin(plugin.id);
+      setBannerSuccess(msg);
+      setSelectedPluginId(plugin.id);
+      setSideMode("rpc");
+      if (plugin.actions.length > 0) {
+        setSelectedActionId(plugin.actions[0].id);
+      }
+      setInvokeResult(null);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuildingId(null);
+    }
+  };
+
+  const handleUninstall = async (plugin: PluginRecord) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setLastPackagePath(null);
+    setBusyId(plugin.id);
+    try {
+      await onUninstallPlugin(plugin.id);
+      if (selectedPluginId === plugin.id) {
+        setSelectedPluginId(null);
+        setInvokeResult(null);
+      }
+      setConfirmUninstallId(null);
+      setBannerSuccess(`已卸载插件「${plugin.name}」`);
+      if (marketResult) {
+        void loadMarketData();
+      }
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handlePackagePlugin = async (plugin: PluginRecord) => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setLastPackagePath(null);
+    setPackagingId(plugin.id);
+    try {
+      const res = await apiBridge.packagePlugin(plugin.id);
+      const kb = (res.sizeBytes / 1024).toFixed(1);
+      setLastPackagePath(res.outputPath);
+      const hashHint = res.sha256 ? ` · SHA-256: ${res.sha256}` : "";
+      setBannerSuccess(
+        `已将「${plugin.name}」打包为闭源预编译分发包 (${kb} KB)：${res.outputPath}${hashHint}`
+      );
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPackagingId(null);
+    }
+  };
+
+  const handleInstallMarketPlugin = async (item: MarketPluginItem) => {
+    if (!item.resolvedDownloadUrl) {
+      setBannerError(`插件「${item.name}」未提供当前操作系统的安装包地址`);
+      return;
+    }
+    setBannerError(null);
+    setBannerSuccess(null);
+    setLastPackagePath(null);
+    setInstallingMarketId(item.id);
+    try {
+      await apiBridge.installPluginFromUrl(
+        item.resolvedDownloadUrl,
+        item.resolvedSha256 ?? null
+      );
+      await onReload();
+      await loadMarketData();
+      setBannerSuccess(
+        item.hasUpdate
+          ? `已将插件「${item.name}」更新至 v${item.version}（配置与本地数据已保留）`
+          : `已成功安装插件「${item.name}」v${item.version}`
+      );
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setInstallingMarketId(null);
+    }
+  };
+
+  const handleOpenSourcesModal = async () => {
+    setBannerError(null);
+    try {
+      const sources = await apiBridge.listMarketSources();
+      setMarketSources(sources);
+      setDraftSources(
+        sources.length > 0
+          ? sources
+          : [{ id: "github-official", name: "官方插件仓库", url: "", enabled: true }]
+      );
+      setShowSourcesModal(true);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleSaveSources = async () => {
+    setSavingSources(true);
+    setBannerError(null);
+    try {
+      const saved = await apiBridge.saveMarketSources(draftSources);
+      setMarketSources(saved);
+      setShowSourcesModal(false);
+      setBannerSuccess(`已保存 ${saved.length} 个插件市场源`);
+      await loadMarketData();
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingSources(false);
+    }
+  };
+
+  const handleImportPackage = async () => {
+    const trimmed = importTarget.trim();
+    if (!trimmed) return;
+    setImportingPkg(true);
+    setBannerError(null);
+    setBannerSuccess(null);
+    setLastPackagePath(null);
+    try {
+      await apiBridge.installPluginFromUrl(trimmed);
+      await onReload();
+      if (marketResult) {
+        void loadMarketData();
+      }
+      setShowImportModal(false);
+      setImportTarget("");
+      setBannerSuccess("插件包导入并热加载成功！");
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setImportingPkg(false);
+    }
+  };
+
+  const handleRunAction = async () => {
+    if (!selectedPlugin || !selectedAction) return;
+    setRunningAction(true);
+    setBannerError(null);
+    try {
+      const res = await apiBridge.invokePluginAction(
+        selectedPlugin.id,
+        selectedAction.id,
+        actionInput
+      );
+      setInvokeResult(res);
+    } catch (e) {
+      setInvokeResult({
+        ok: false,
+        output: "",
+        durationMs: 0,
+        stderr: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setRunningAction(false);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    if (!selectedPlugin) return;
+    setSavingSettings(true);
+    setBannerError(null);
+    setBannerSuccess(null);
+    try {
+      const saved = await apiBridge.savePluginSettings(
+        selectedPlugin.id,
+        settingsValues
+      );
+      setSettingsValues(saved);
+      window.dispatchEvent(
+        new CustomEvent("devtools:plugin-settings-changed", {
+          detail: { pluginId: selectedPlugin.id, settings: saved },
+        })
+      );
+      setBannerSuccess(`已保存「${selectedPlugin.name}」的插件配置`);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleResetSettings = async () => {
+    if (!selectedPlugin) return;
+    setSavingSettings(true);
+    setBannerError(null);
+    setBannerSuccess(null);
+    try {
+      const reset = await apiBridge.resetPluginSettings(selectedPlugin.id);
+      setSettingsValues(reset);
+      window.dispatchEvent(
+        new CustomEvent("devtools:plugin-settings-changed", {
+          detail: { pluginId: selectedPlugin.id, settings: reset },
+        })
+      );
+      setBannerSuccess(`已恢复「${selectedPlugin.name}」的默认配置`);
+    } catch (e) {
+      setBannerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleCopyOutput = async () => {
+    if (!invokeResult) return;
+    const text = invokeResult.output || invokeResult.stderr || "";
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedOutput(true);
+      setTimeout(() => setCopiedOutput(false), 1500);
+    } catch {
+      // ignore
+    }
+  };
+
+  const renderSettingInput = (field: PluginSettingField) => {
+    const val = settingsValues[field.key] ?? field.default ?? "";
+
+    if (field.type === "boolean") {
+      const checked = Boolean(val);
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            setSettingsValues((prev) => ({ ...prev, [field.key]: !checked }))
+          }
+          className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
+            checked ? "bg-[#1A73F8]" : "bg-[#CBD5E1]"
+          }`}
+        >
+          <span
+            className={`absolute top-[2px] left-[2px] w-4 h-4 rounded-full bg-white shadow transition-transform ${
+              checked ? "translate-x-4" : "translate-x-0"
+            }`}
+          />
+        </button>
+      );
+    }
+
+    if (field.type === "select") {
+      return (
+        <select
+          value={String(val)}
+          onChange={(e) =>
+            setSettingsValues((prev) => ({
+              ...prev,
+              [field.key]: e.target.value,
+            }))
+          }
+          className="w-full h-8 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+        >
+          {(field.options ?? []).map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field.type === "textarea") {
+      return (
+        <textarea
+          rows={3}
+          value={String(val)}
+          placeholder={field.placeholder ?? ""}
+          onChange={(e) =>
+            setSettingsValues((prev) => ({
+              ...prev,
+              [field.key]: e.target.value,
+            }))
+          }
+          className="w-full p-2 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white resize-y"
+        />
+      );
+    }
+
+    if (field.type === "number") {
+      return (
+        <input
+          type="number"
+          value={val === "" ? "" : Number(val)}
+          min={field.min ?? undefined}
+          max={field.max ?? undefined}
+          placeholder={field.placeholder ?? ""}
+          onChange={(e) => {
+            const num = e.target.value === "" ? 0 : Number(e.target.value);
+            setSettingsValues((prev) => ({ ...prev, [field.key]: num }));
+          }}
+          className="w-full h-8 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+        />
+      );
+    }
+
+    if (field.type === "password") {
+      const shown = Boolean(revealedSecrets[field.key]);
+      return (
+        <div className="relative">
+          <input
+            type={shown ? "text" : "password"}
+            value={String(val)}
+            placeholder={field.placeholder ?? ""}
+            onChange={(e) =>
+              setSettingsValues((prev) => ({
+                ...prev,
+                [field.key]: e.target.value,
+              }))
+            }
+            className="w-full h-8 pl-2.5 pr-8 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+          />
+          <button
+            type="button"
+            onClick={() =>
+              setRevealedSecrets((prev) => ({
+                ...prev,
+                [field.key]: !shown,
+              }))
+            }
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569]"
+          >
+            {shown ? (
+              <EyeOff className="w-3.5 h-3.5" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <input
+        type="text"
+        value={String(val)}
+        placeholder={field.placeholder ?? ""}
+        onChange={(e) =>
+          setSettingsValues((prev) => ({
+            ...prev,
+            [field.key]: e.target.value,
+          }))
+        }
+        className="w-full h-8 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+      />
+    );
+  };
+
+  return (
+    <div className="h-full flex flex-col gap-3 overflow-hidden">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#EBF3FF] text-[#1A73F8] flex items-center justify-center shrink-0">
+            <Puzzle className="w-4 h-4" />
+          </div>
+          <div>
+            <h1 className="text-[16px] font-bold text-[#1E293B] leading-tight">
+              插件中心与扩展生态
+            </h1>
+            <p className="text-[11.5px] text-[#64748B]">
+              Manifest v2 · 支持 Rust 原生常驻进程池、插件配置页与跨插件联动总线
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            title="从远程下载链接或本地 .dtplugin / .zip 包导入插件"
+            className="h-7 px-2.5 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <Upload className="w-3 h-3" />
+            <span>导入插件包</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenSourcesModal()}
+            title="配置 GitHub 独立插件仓库 registry.json 或本地市场索引"
+            className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <Globe className="w-3 h-3" />
+            <span>市场源 ({marketSources.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPublisherConfigModal(true)}
+            title="配置 GitHub / Gitee 发布仓库与 Token，支持开发完插件后一键发布/更新"
+            className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-[#C2410C] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <Rocket className="w-3 h-3" />
+            <span>发布配置 ({publisherTargets.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenDocs()}
+            className="h-7 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>开发文档</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={creatingTemplate !== null}
+            onClick={() => void handleCreateSample("rust-native")}
+            className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+          >
+            <Zap className="w-3 h-3" />
+            <span>
+              {creatingTemplate === "rust-native" ? "生成中..." : "+ Rust 原生"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={creatingTemplate !== null}
+            onClick={() => void handleCreateSample("hybrid-ui")}
+            className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#4F46E5] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>
+              {creatingTemplate === "hybrid-ui" ? "生成中..." : "+ 混合 UI"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={creatingTemplate !== null}
+            onClick={() => void handleCreateSample("python-toolbox")}
+            className="h-7 px-2.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+          >
+            <Terminal className="w-3 h-3" />
+            <span>+ Python</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={creatingTemplate !== null}
+            onClick={() => void handleCreateSample("node-toolbox")}
+            className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+          >
+            <Code2 className="w-3 h-3" />
+            <span>+ Node</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void onOpenPluginsDir()}
+            title="打开统一插件目录（应用数据文件夹内，含所有内置与用户插件）"
+            className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <FolderOpen className="w-3 h-3" />
+            <span>插件目录</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void onReload()}
+            className="h-7 px-2.5 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`w-3 h-3 ${loading ? "animate-spin" : ""}`}
+            />
+            <span>热重载</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Feedback Banners */}
+      {bannerError && (
+        <div className="px-3 py-1.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{bannerError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBannerError(null)}
+            className="text-[#B91C1C]/70 hover:text-[#B91C1C]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {bannerSuccess && (
+        <div className="px-3 py-1.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] text-[12px] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate" title={bannerSuccess}>
+              {bannerSuccess}
+            </span>
+            {lastPackagePath && (
+              <button
+                type="button"
+                onClick={() => void apiBridge.openPackagesDir()}
+                className="px-2 py-0.5 rounded bg-white border border-[#A7F3D0] text-[#047857] hover:bg-[#D1FAE5] text-[11px] font-medium shrink-0"
+              >
+                打开打包目录
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setBannerSuccess(null);
+              setLastPackagePath(null);
+            }}
+            className="text-[#047857]/70 hover:text-[#047857]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Primary Mode Switch (Installed vs Marketplace) + Filters + Search */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 bg-[#EBF3FF] p-1 rounded-lg border border-[#C5D8F8]">
+            <button
+              type="button"
+              onClick={() => setViewMode("installed")}
+              className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                viewMode === "installed"
+                  ? "bg-white text-[#1A73F8] font-bold shadow-xs"
+                  : "text-[#475569] hover:text-[#1E293B] font-medium"
+              }`}
+            >
+              <Puzzle className="w-3.5 h-3.5" />
+              <span>已安装 ({counts.all})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("market")}
+              className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                viewMode === "market"
+                  ? "bg-white text-[#1A73F8] font-bold shadow-xs"
+                  : "text-[#475569] hover:text-[#1E293B] font-medium"
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>插件市场</span>
+              {marketCounts.updates > 0 && (
+                <span className="px-1.5 rounded-full bg-[#F59E0B] text-white text-[10px] font-bold">
+                  {marketCounts.updates} 更新
+                </span>
+              )}
+            </button>
+          </div>
+
+          {viewMode === "installed" ? (
+            <div className="flex items-center gap-1 bg-[#F4F7FC] p-1 rounded-lg border border-[#E5ECF6]">
+              {(
+                [
+                  { id: "all", label: "全部", count: counts.all },
+                  { id: "builtin", label: "内置", count: counts.builtin },
+                  { id: "external", label: "扩展", count: counts.external },
+                  { id: "enabled", label: "已启用", count: counts.enabled },
+                ] as const
+              ).map((tab) => {
+                const active = filter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilter(tab.id)}
+                    className={`h-6 px-2.5 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                      active
+                        ? "bg-white text-[#1A73F8] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`text-[10.5px] tabular-nums px-1.5 rounded-full ${
+                        active
+                          ? "bg-[#EBF3FF] text-[#1A73F8]"
+                          : "bg-[#E2E8F0]/70 text-[#64748B]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 bg-[#F4F7FC] p-1 rounded-lg border border-[#E5ECF6]">
+              {(
+                [
+                  { id: "all", label: "全部", count: marketCounts.all },
+                  { id: "updates", label: "可更新", count: marketCounts.updates },
+                  { id: "open", label: "开源", count: marketCounts.open },
+                  { id: "closed", label: "闭源预编译", count: marketCounts.closed },
+                  { id: "not_installed", label: "未安装", count: marketCounts.notInstalled },
+                ] as const
+              ).map((tab) => {
+                const active = marketFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMarketFilter(tab.id)}
+                    className={`h-6 px-2.5 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                      active
+                        ? "bg-white text-[#1A73F8] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`text-[10.5px] tabular-nums px-1.5 rounded-full ${
+                        active
+                          ? "bg-[#EBF3FF] text-[#1A73F8]"
+                          : "bg-[#E2E8F0]/70 text-[#64748B]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {viewMode === "market" && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleOpenDocs("market")}
+                title="查看插件市场仓库规范目录与 registry.json 标准"
+                className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1"
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>自建市场规范</span>
+              </button>
+              <button
+                type="button"
+                disabled={marketLoading}
+                onClick={() => void loadMarketData()}
+                className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${marketLoading ? "animate-spin" : ""}`} />
+                <span>刷新市场</span>
+              </button>
+            </>
+          )}
+          <div className="relative w-56">
+            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={viewMode === "market" ? "搜索市场插件、作者、标签..." : "搜索插件名称、ID、分类或权限..."}
+              className="w-full h-7 pl-8 pr-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#1E293B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A73F8] focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Area: Marketplace OR Installed Plugin Grid + Side Drawer */}
+      {viewMode === "market" ? (
+        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5">
+          {(marketResult?.errors?.length ?? 0) > 0 && (
+            <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[11.5px] space-y-1">
+              {marketResult?.errors.map((err, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{err}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {marketLoading ? (
+            <div className="py-16 text-center text-[13px] text-[#64748B]">
+              正在从市场源拉取插件索引...
+            </div>
+          ) : marketSources.length === 0 ? (
+            <div className="py-14 px-6 text-center rounded-xl border border-dashed border-[#C5D8F8] bg-[#FAFCFF] max-w-2xl mx-auto mt-4 space-y-3">
+              <Store className="w-9 h-9 text-[#1A73F8] mx-auto" />
+              <div className="text-[15px] font-bold text-[#1E293B]">
+                尚未配置插件市场源
+              </div>
+              <p className="text-[12px] text-[#64748B] leading-relaxed">
+                支持对接独立开源的 GitHub 插件仓库（只需填写仓库的 <code className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[11px]">registry.json</code> Raw 地址或本地路径），同时兼容开源与闭源预编译 <code className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[11px]">.dtplugin</code> 分发包。
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleOpenSourcesModal()}
+                  className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>配置上游市场地址</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleOpenDocs("market")}
+                  className="h-8 px-4 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[12px] font-medium inline-flex items-center gap-1.5"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>查看自建市场目录规范</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="h-8 px-4 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#334155] text-[12px] font-medium inline-flex items-center gap-1.5"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>直接导入 .dtplugin 包</span>
+                </button>
+              </div>
+            </div>
+          ) : filteredMarketPlugins.length === 0 ? (
+            <div className="py-14 text-center rounded-xl border border-dashed border-[#DCE6F5] bg-[#FAFCFF]">
+              <Blocks className="w-7 h-7 text-[#94A3B8] mx-auto mb-1.5" />
+              <div className="text-[13px] font-medium text-[#475569]">
+                当前筛选条件下暂无市场插件
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {filteredMarketPlugins.map((item) => {
+                const CardIcon = resolvePluginIcon(item.icon);
+                const isInstalling = installingMarketId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl border border-[#E5ECF6] bg-white hover:border-[#C5D8F8] transition-all flex flex-col justify-between gap-2.5"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#EBF3FF] text-[#1A73F8] flex items-center justify-center shrink-0">
+                            <CardIcon className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h3 className="text-[13px] font-bold text-[#1E293B] truncate" title={item.name}>
+                                {item.name}
+                              </h3>
+                              <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">
+                                v{item.version}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              {item.openSource ? (
+                                <span className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+                                  开源
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>闭源预编译</span>
+                                </span>
+                              )}
+                              <span className="px-1.5 py-[1px] rounded text-[10px] bg-[#F1F5F9] text-[#64748B]">
+                                {item.sourceName}
+                              </span>
+                              {!item.supportedOnCurrentOs && (
+                                <span className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                                  不支持当前系统
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-[11.5px] text-[#64748B] mt-2 leading-snug line-clamp-2 min-h-[32px]" title={item.description}>
+                        {item.description}
+                      </p>
+
+                      {item.changelog && (
+                        <div className="mt-1.5 px-2 py-1 rounded bg-[#F8FAFC] border border-[#EDF2FA] text-[10.5px] text-[#475569] line-clamp-1" title={item.changelog}>
+                          更新说明：{item.changelog}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {item.platforms.map((os) => (
+                            <span key={os} className="px-1.5 py-[1px] rounded text-[10px] bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+                              {os === "windows" ? "Win" : os === "macos" ? "Mac" : os === "linux" ? "Linux" : os}
+                            </span>
+                          ))}
+                        </div>
+                        <span className="text-[10.5px] text-[#94A3B8] truncate">
+                          by {item.author}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#EDF2FA] flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] text-[#94A3B8] truncate">
+                        {item.category}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {item.hasUpdate ? (
+                          <button
+                            type="button"
+                            disabled={isInstalling || !item.supportedOnCurrentOs || !item.resolvedDownloadUrl}
+                            onClick={() => void handleInstallMarketPlugin(item)}
+                            className="h-7 px-2.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-white text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <ArrowUpCircle className="w-3.5 h-3.5" />
+                            <span>
+                              {isInstalling ? "更新中..." : `更新 (${item.installedVersion} → ${item.version})`}
+                            </span>
+                          </button>
+                        ) : item.installedVersion ? (
+                          <div className="flex items-center gap-1">
+                            <span className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] text-[#059669] text-[11px] font-medium inline-flex items-center gap-1">
+                              <Check className="w-3 h-3" />
+                              <span>已安装 v{item.installedVersion}</span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isInstalling || !item.resolvedDownloadUrl}
+                              onClick={() => void handleInstallMarketPlugin(item)}
+                              title="重新下载覆盖安装"
+                              className="h-7 px-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] text-[11px] disabled:opacity-50"
+                            >
+                              {isInstalling ? "..." : "重装"}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isInstalling || !item.supportedOnCurrentOs || !item.resolvedDownloadUrl}
+                            onClick={() => void handleInstallMarketPlugin(item)}
+                            className="h-7 px-3 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>{isInstalling ? "安装中..." : "一键安装"}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+      <div className="flex-1 min-h-0 flex gap-3 overflow-hidden">
+        {/* Left: Compact High-Density Plugin Grid */}
+        <div className="flex-1 min-w-0 overflow-y-auto pr-1">
+          {filteredPlugins.length === 0 ? (
+            <div className="py-14 text-center rounded-xl border border-dashed border-[#DCE6F5] bg-[#FAFCFF]">
+              <Blocks className="w-7 h-7 text-[#94A3B8] mx-auto mb-1.5" />
+              <div className="text-[13px] font-medium text-[#475569]">
+                没有匹配的插件
+              </div>
+              <div className="text-[11.5px] text-[#94A3B8] mt-0.5">
+                试试切换筛选条件或清空搜索关键词
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`grid gap-2.5 ${
+                selectedPlugin
+                  ? "grid-cols-1 lg:grid-cols-2"
+                  : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
+              }`}
+            >
+              {filteredPlugins.map((plugin) => {
+                const CardIcon = resolvePluginIcon(plugin.icon);
+                const isSelected = selectedPluginId === plugin.id;
+                const isBusy = busyId === plugin.id;
+                const isBuilding = buildingId === plugin.id;
+                const hasUi =
+                  Boolean(plugin.ui?.entry) ||
+                  plugin.id === "devtools.env-manager";
+                const hasEntryCmd =
+                  Boolean(plugin.entryCommand?.length) ||
+                  Boolean(
+                    plugin.entryCommands &&
+                      Object.keys(plugin.entryCommands).length > 0
+                  );
+                const hasRpc = hasEntryCmd && plugin.actions.length > 0;
+                const hasSettings =
+                  (plugin.settingsSchema?.length ?? 0) > 0;
+                const isRustPlugin =
+                  plugin.id.includes("rust") ||
+                  Object.values(plugin.entryCommands ?? {}).some((cmd) =>
+                    cmd.some((part) => part.includes("target/release/"))
+                  ) ||
+                  (plugin.entryCommand ?? []).some((part) =>
+                    part.includes("target/release/")
+                  );
+
+                const kindBadge = plugin.ui?.entry
+                  ? { label: "UI插件", cls: "bg-[#EEF2FF] text-[#4F46E5]" }
+                  : plugin.kind === "rpc_tool"
+                  ? { label: "RPC", cls: "bg-[#ECFDF5] text-[#059669]" }
+                  : { label: "核心", cls: "bg-[#EBF3FF] text-[#1A73F8]" };
+
+                const permSummary = plugin.permissions
+                  .map((p) => PERMISSION_META[p]?.label ?? p)
+                  .join("、");
+
+                return (
+                  <div
+                    key={plugin.id}
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                      isSelected
+                        ? "bg-[#F7FAFF] border-[#1A73F8] shadow-[0_2px_8px_rgba(26,115,248,0.08)]"
+                        : plugin.enabled
+                        ? "bg-white border-[#E5ECF6] hover:border-[#C5D8F8]"
+                        : "bg-[#F8FAFC] border-[#E2E8F0] opacity-75"
+                    }`}
+                  >
+                    {/* Top Row: Icon + Title + Badges + Switch */}
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              plugin.builtin
+                                ? "bg-[#EBF3FF] text-[#1A73F8]"
+                                : "bg-[#ECFDF5] text-[#059669]"
+                            }`}
+                          >
+                            <CardIcon className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <h3
+                                className="text-[13px] font-bold text-[#1E293B] truncate"
+                                title={plugin.name}
+                              >
+                                {plugin.name}
+                              </h3>
+                              <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">
+                                v{plugin.version}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              <span
+                                className={`px-1.5 py-[1px] rounded text-[10px] font-medium ${kindBadge.cls}`}
+                              >
+                                {kindBadge.label}
+                              </span>
+                              {plugin.persistent && (
+                                <span
+                                  title="常驻子进程池复用长连接，零冷启动"
+                                  className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] inline-flex items-center gap-0.5"
+                                >
+                                  <Zap className="w-2.5 h-2.5" />
+                                  <span>常驻</span>
+                                </span>
+                              )}
+                              {plugin.openSource === false || plugin.distribution === "precompiled" ? (
+                                <span
+                                  title="闭源预编译分发包，无需源码与本机编译器"
+                                  className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5"
+                                >
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>闭源预编译</span>
+                                </span>
+                              ) : null}
+                              {plugin.supportedOnCurrentOs === false && (
+                                <span className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                                  不支持当前系统
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Compact Toggle Switch */}
+                        <button
+                          type="button"
+                          disabled={
+                            isBusy || plugin.supportedOnCurrentOs === false
+                          }
+                          onClick={() => void handleToggle(plugin)}
+                          title={
+                            plugin.supportedOnCurrentOs === false
+                              ? `仅支持 ${(plugin.platforms ?? []).join(", ")}`
+                              : plugin.enabled
+                              ? "禁用插件"
+                              : "启用插件"
+                          }
+                          className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 mt-0.5 ${
+                            plugin.enabled ? "bg-[#1A73F8]" : "bg-[#CBD5E1]"
+                          } ${
+                            isBusy || plugin.supportedOnCurrentOs === false
+                              ? "opacity-40 cursor-not-allowed"
+                              : "cursor-pointer"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-transform ${
+                              plugin.enabled
+                                ? "translate-x-[14px]"
+                                : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* 2-line Clamped Description */}
+                      <p
+                        className="text-[11.5px] text-[#64748B] mt-2 leading-snug line-clamp-2 min-h-[32px]"
+                        title={plugin.description}
+                      >
+                        {plugin.description}
+                      </p>
+
+                      {/* Compact Meta Row: OS + Permissions Count */}
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {(plugin.platforms && plugin.platforms.length > 0
+                            ? plugin.platforms
+                            : ["windows", "macos", "linux"]
+                          ).map((os) => {
+                            const isCurrent =
+                              os === "*" ||
+                              (plugin.currentOs &&
+                                os.toLowerCase() ===
+                                  plugin.currentOs.toLowerCase());
+                            const shortOs =
+                              os === "windows"
+                                ? "Win"
+                                : os === "macos"
+                                ? "Mac"
+                                : os === "linux"
+                                ? "Linux"
+                                : PLATFORM_LABELS[os] ?? os;
+                            return (
+                              <span
+                                key={os}
+                                className={`px-1.5 py-[1px] rounded text-[10px] font-medium border ${
+                                  isCurrent
+                                    ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]"
+                                    : "bg-[#F8FAFC] text-[#94A3B8] border-[#E2E8F0]"
+                                }`}
+                              >
+                                {shortOs}
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        {plugin.permissions.length > 0 && (
+                          <span
+                            title={`已声明权限：${permSummary}`}
+                            className="inline-flex items-center gap-1 text-[10.5px] text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] px-1.5 py-[1px] rounded shrink-0 cursor-help"
+                          >
+                            <Shield className="w-2.5 h-2.5 text-[#94A3B8]" />
+                            <span>{plugin.permissions.length} 项权限</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Compact Footer Action Row */}
+                    <div className="pt-2 border-t border-[#EDF2FA] flex items-center justify-between gap-1.5">
+                      <span className="text-[10.5px] text-[#94A3B8] truncate">
+                        {plugin.category}
+                      </span>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {hasUi && plugin.enabled && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenUiPlugin(plugin.id)}
+                            className="h-6 px-2 rounded-md bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11px] font-medium inline-flex items-center gap-0.5 transition-colors"
+                          >
+                            <span>打开</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPluginId(plugin.id);
+                            setSideMode("settings");
+                          }}
+                          title={
+                            hasSettings
+                              ? `打开插件配置页（${plugin.settingsSchema?.length} 项可配置）`
+                              : "查看插件配置信息"
+                          }
+                          className={`h-6 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                            isSelected && sideMode === "settings"
+                              ? "bg-[#1A73F8] text-white"
+                              : hasSettings
+                              ? "bg-[#F4F7FC] hover:bg-[#EBF3FF] text-[#334155] hover:text-[#1A73F8]"
+                              : "bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#94A3B8]"
+                          }`}
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                          <span>配置</span>
+                        </button>
+
+                        {isRustPlugin && (
+                          <button
+                            type="button"
+                            disabled={isBuilding || isBusy}
+                            onClick={() => void handleBuildPlugin(plugin)}
+                            title="执行 cargo build --release 编译原生二进制"
+                            className="h-6 px-2 rounded-md bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] text-[11px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                          >
+                            <Hammer
+                              className={`w-3 h-3 ${
+                                isBuilding ? "animate-bounce" : ""
+                              }`}
+                            />
+                            <span>{isBuilding ? "编译中" : "编译"}</span>
+                          </button>
+                        )}
+
+                        {hasRpc && (
+                          <button
+                            type="button"
+                            disabled={!plugin.enabled}
+                            onClick={() => {
+                              setSelectedPluginId(plugin.id);
+                              setSideMode("rpc");
+                              setSelectedActionId(plugin.actions[0]?.id ?? "");
+                              setInvokeResult(null);
+                            }}
+                            className={`h-6 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-0.5 transition-colors disabled:opacity-40 ${
+                              isSelected && sideMode === "rpc"
+                                ? "bg-[#1A73F8] text-white"
+                                : "bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669]"
+                            }`}
+                          >
+                            <Play className="w-2.5 h-2.5" />
+                            <span>运行</span>
+                          </button>
+                        )}
+
+                        {plugin.pluginDir && (
+                          <button
+                            type="button"
+                            disabled={packagingId === plugin.id || isBusy}
+                            onClick={() => void handlePackagePlugin(plugin)}
+                            title="一键打包为闭源预编译 .dtplugin 分发包（自动剥离源码）"
+                            className="h-6 w-6 rounded-md hover:bg-[#F5F3FF] text-[#94A3B8] hover:text-[#6D28D9] inline-flex items-center justify-center transition-colors disabled:opacity-40"
+                          >
+                            <Package className={`w-3 h-3 ${packagingId === plugin.id ? "animate-pulse" : ""}`} />
+                          </button>
+                        )}
+
+                        {plugin.pluginDir && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setPublishingPlugin(plugin)}
+                            title="发布/更新到已配置的 GitHub / Gitee 插件市场仓库"
+                            className="h-6 w-6 rounded-md hover:bg-[#FFF7ED] text-[#94A3B8] hover:text-[#C2410C] inline-flex items-center justify-center transition-colors disabled:opacity-40"
+                          >
+                            <Rocket className="w-3 h-3" />
+                          </button>
+                        )}
+
+                        {plugin.pluginDir && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenSinglePluginDir(plugin)}
+                            title={`打开插件目录：${plugin.pluginDir}`}
+                            className="h-6 w-6 rounded-md hover:bg-[#F1F5F9] text-[#94A3B8] hover:text-[#334155] inline-flex items-center justify-center transition-colors"
+                          >
+                            <FolderOpen className="w-3 h-3" />
+                          </button>
+                        )}
+
+                        {confirmUninstallId === plugin.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleUninstall(plugin)}
+                              className="h-6 px-1.5 rounded-md bg-[#DC2626] text-white text-[10.5px] font-medium"
+                            >
+                              删
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmUninstallId(null)}
+                              className="h-6 px-1.5 rounded-md bg-[#F1F5F9] text-[#64748B] text-[10.5px]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUninstallId(plugin.id)}
+                            title="卸载此插件"
+                            className="h-6 w-6 rounded-md hover:bg-[#FEF2F2] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Contextual Drawer: Plugin Settings OR RPC Runner */}
+        {selectedPlugin && (
+          <div className="w-[380px] xl:w-[420px] shrink-0 bg-white rounded-xl border border-[#DCE6F5] flex flex-col overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+            {/* Drawer Header */}
+            <div className="px-3.5 py-2.5 border-b border-[#EDF2FA] bg-[#F8FAFF] flex items-center justify-between gap-2 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  {sideMode === "settings" ? (
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A73F8] shrink-0" />
+                  ) : (
+                    <Terminal className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                  )}
+                  <h3 className="text-[13px] font-bold text-[#1E293B] truncate">
+                    {selectedPlugin.name}
+                  </h3>
+                </div>
+                <div className="text-[10.5px] text-[#64748B] font-mono truncate mt-0.5">
+                  {selectedPlugin.id}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPluginId(null);
+                  setInvokeResult(null);
+                }}
+                className="w-6 h-6 rounded-md hover:bg-[#E2E8F0]/60 text-[#64748B] flex items-center justify-center"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {sideMode === "settings" ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+                  {loadingSettings ? (
+                    <div className="py-10 text-center text-[12px] text-[#64748B]">
+                      正在加载插件配置...
+                    </div>
+                  ) : (selectedPlugin.settingsSchema?.length ?? 0) === 0 ? (
+                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-center space-y-2">
+                      <SlidersHorizontal className="w-6 h-6 text-[#94A3B8] mx-auto" />
+                      <div className="text-[12.5px] font-semibold text-[#334155]">
+                        该插件暂未声明自定义配置项
+                      </div>
+                      <p className="text-[11.5px] text-[#64748B] leading-relaxed">
+                        只需在插件的{" "}
+                        <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[10.5px]">
+                          plugin.json
+                        </code>{" "}
+                        中添加{" "}
+                        <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[10.5px]">
+                          settingsSchema
+                        </code>{" "}
+                        字段，宿主即可自动渲染配置表单并实时同步给插件前端与后端。
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenDocs()}
+                        className="h-7 px-3 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>查看配置项编写规范</span>
+                      </button>
+                    </div>
+                  ) : (
+                    (selectedPlugin.settingsSchema ?? []).map((field) => (
+                      <div
+                        key={field.key}
+                        className="p-2.5 rounded-lg bg-[#FAFCFF] border border-[#E5ECF6] space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-[12px] font-semibold text-[#1E293B]">
+                            {field.label}
+                          </label>
+                          {field.type === "boolean" &&
+                            renderSettingInput(field)}
+                        </div>
+                        {field.description && (
+                          <p className="text-[11px] text-[#64748B] leading-snug">
+                            {field.description}
+                          </p>
+                        )}
+                        {field.type !== "boolean" && (
+                          <div className="pt-0.5">
+                            {renderSettingInput(field)}
+                          </div>
+                        )}
+                        <div className="text-[10px] font-mono text-[#94A3B8]">
+                          key: {field.key}
+                        </div>
+                      </div>
+                    ))
+                  )}
+
+                  {/* Plugin Path & Permissions Quick Info */}
+                  <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-[11px]">
+                    <div className="font-semibold text-[#475569]">插件元数据</div>
+                    {selectedPlugin.pluginDir && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="font-mono text-[#64748B] truncate"
+                          title={selectedPlugin.pluginDir}
+                        >
+                          {selectedPlugin.pluginDir}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleOpenSinglePluginDir(selectedPlugin)
+                          }
+                          className="text-[#1A73F8] hover:underline shrink-0"
+                        >
+                          打开目录
+                        </button>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {selectedPlugin.permissions.map((perm) => (
+                        <span
+                          key={perm}
+                          className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-mono text-[#475569]"
+                        >
+                          {PERMISSION_META[perm]?.label ?? perm} ({perm})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {(selectedPlugin.settingsSchema?.length ?? 0) > 0 && (
+                  <div className="p-3 border-t border-[#EDF2FA] bg-[#FAFCFF] flex items-center justify-between gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={savingSettings}
+                      onClick={() => void handleResetSettings()}
+                      className="h-8 px-3 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>恢复默认</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={savingSettings}
+                      onClick={() => void handleSaveSettings()}
+                      className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingSettings ? "保存中..." : "保存配置"}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* RPC Runner Panel */
+              <div className="flex-1 min-h-0 flex flex-col p-3.5 gap-3 overflow-y-auto">
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[#475569] mb-1.5">
+                    选择指令 (Action)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedPlugin.actions.map((act) => {
+                      const active = selectedAction?.id === act.id;
+                      return (
+                        <button
+                          key={act.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedActionId(act.id);
+                            setInvokeResult(null);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11.5px] font-medium border transition-colors ${
+                            active
+                              ? "bg-[#EBF3FF] border-[#1A73F8] text-[#1A73F8]"
+                              : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#CBD5E1]"
+                          }`}
+                        >
+                          {act.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedAction && (
+                    <p className="text-[11px] text-[#64748B] mt-1.5">
+                      {selectedAction.description}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[#475569] mb-1">
+                    输入参数 (params.input)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={actionInput}
+                    onChange={(e) => setActionInput(e.target.value)}
+                    placeholder={
+                      selectedAction?.inputPlaceholder || "输入文本或 JSON..."
+                    }
+                    className="w-full p-2.5 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white resize-y"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={runningAction || !selectedAction}
+                  onClick={() => void handleRunAction()}
+                  className="h-8 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{runningAction ? "执行中..." : "执行指令"}</span>
+                </button>
+
+                {invokeResult && (
+                  <div className="flex-1 min-h-[140px] flex flex-col rounded-lg border border-[#E2E8F0] overflow-hidden bg-[#0F172A]">
+                    <div className="px-2.5 py-1.5 bg-[#1E293B] flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`font-semibold ${
+                            invokeResult.ok
+                              ? "text-[#34D399]"
+                              : "text-[#F87171]"
+                          }`}
+                        >
+                          {invokeResult.ok ? "执行成功" : "执行失败"}
+                        </span>
+                        <span className="text-[#94A3B8] inline-flex items-center gap-0.5 tabular-nums">
+                          <Clock className="w-3 h-3" />
+                          {invokeResult.durationMs} ms
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyOutput()}
+                        className="text-[#94A3B8] hover:text-white inline-flex items-center gap-1"
+                      >
+                        {copiedOutput ? (
+                          <Check className="w-3 h-3 text-[#34D399]" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedOutput ? "已复制" : "复制"}</span>
+                      </button>
+                    </div>
+                    <pre className="p-2.5 text-[11.5px] font-mono text-[#E2E8F0] overflow-auto flex-1 whitespace-pre-wrap break-all">
+                      {formatOutputText(
+                        invokeResult.output || invokeResult.stderr || "(无输出)"
+                      )}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      )}
+
+      {/* Market Sources Manager Modal */}
+      {showSourcesModal && (
+        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
+          <div className="w-full max-w-2xl bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[#6D28D9]" />
+                <h2 className="text-[14px] font-bold text-[#1E293B]">
+                  配置插件市场上游地址（支持 GitHub / 自建服务器 / 本地索引）
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSourcesModal(false)}
+                className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 max-h-[60vh] overflow-y-auto">
+              <div className="p-3 rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11.5px] text-[#5B21B6] leading-relaxed flex-1 min-w-[240px]">
+                  填写上游仓库的 <code className="px-1 py-0.5 rounded bg-white font-mono text-[11px]">registry.json</code> 远程地址或本机绝对路径即可接入。想运营自己的插件市场？点击右侧查看标准目录结构与模板。
+                </p>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSourcesModal(false);
+                      void handleOpenDocs("market");
+                    }}
+                    className="h-7 px-2.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-[11px] font-medium inline-flex items-center gap-1"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    <span>查看目录规范</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyRegistryTemplate()}
+                    className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11px] font-medium inline-flex items-center gap-1"
+                  >
+                    {copiedRegistryTpl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedRegistryTpl ? "已复制模板" : "复制 registry.json 模板"}</span>
+                  </button>
+                </div>
+              </div>
+              {draftSources.map((src, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-[#FAFCFF] border border-[#E5ECF6] space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={src.name}
+                      onChange={(e) =>
+                        setDraftSources((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                        )
+                      }
+                      placeholder="市场源名称（如 官方插件仓库）"
+                      className="flex-1 h-8 px-2.5 rounded-lg bg-white border border-[#DCE6F5] text-[12px] text-[#1E293B] focus:outline-none focus:border-[#1A73F8]"
+                    />
+                    <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[#475569] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={src.enabled}
+                        onChange={(e) =>
+                          setDraftSources((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, enabled: e.target.checked } : item))
+                          )
+                        }
+                      />
+                      <span>启用</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setDraftSources((prev) => prev.filter((_, i) => i !== idx))}
+                      className="h-7 w-7 rounded-lg hover:bg-[#FEF2F2] text-[#94A3B8] hover:text-[#DC2626] flex items-center justify-center"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    value={src.url}
+                    onChange={(e) =>
+                      setDraftSources((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
+                      )
+                    }
+                    placeholder="粘贴 GitHub Raw registry.json 地址或本地 registry.json 文件路径..."
+                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8]"
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setDraftSources((prev) => [
+                    ...prev,
+                    { id: `source-${Date.now()}`, name: "", url: "", enabled: true },
+                  ])
+                }
+                className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-dashed border-[#CBD5E1] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>新增市场源</span>
+              </button>
+            </div>
+            <div className="px-5 py-3 border-t border-[#E5ECF6] bg-[#FAFCFF] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSourcesModal(false)}
+                className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] text-[#475569] text-[12px]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={savingSources}
+                onClick={() => void handleSaveSources()}
+                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium disabled:opacity-50"
+              >
+                {savingSources ? "保存中..." : "保存并刷新市场"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import .dtplugin / .zip Package Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
+          <div className="w-full max-w-lg bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Upload className="w-4 h-4 text-[#1A73F8]" />
+                <h2 className="text-[14px] font-bold text-[#1E293B]">
+                  导入 / 安装插件包（支持开源与闭源预编译）
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-[12px] text-[#64748B] leading-relaxed">
+                支持直接安装远程 <code className="px-1 py-0.5 rounded bg-[#F1F5F9] font-mono text-[11px]">.dtplugin</code> / <code className="px-1 py-0.5 rounded bg-[#F1F5F9] font-mono text-[11px]">.zip</code> 下载链接（如 GitHub Release 资产），或输入本机离线包绝对路径。若已安装同 ID 插件，将自动平滑更新并保留用户配置与数据。
+              </p>
+              <input
+                value={importTarget}
+                onChange={(e) => setImportTarget(e.target.value)}
+                placeholder="输入 .dtplugin / .zip 远程下载地址或本机绝对路径..."
+                className="w-full h-9 px-3 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+              />
+            </div>
+            <div className="px-5 py-3 border-t border-[#E5ECF6] bg-[#FAFCFF] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] text-[#475569] text-[12px]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={importingPkg || !importTarget.trim()}
+                onClick={() => void handleImportPackage()}
+                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium disabled:opacity-50"
+              >
+                {importingPkg ? "下载并安装中..." : "立即安装 / 更新"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Built-in Developer Documentation Modal */}
+      {showDocsModal && (
+        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
+          <div className="w-full max-w-5xl h-[86vh] bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#0F172A] text-white flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1 bg-[#E5ECF6] p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenDocs("dev")}
+                        className={`h-6 px-2.5 rounded-md text-[11.5px] transition-all ${
+                          activeDocTab === "dev"
+                            ? "bg-white text-[#0F172A] font-bold shadow-xs"
+                            : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                        }`}
+                      >
+                        插件开发手册
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenDocs("market")}
+                        className={`h-6 px-2.5 rounded-md text-[11.5px] transition-all ${
+                          activeDocTab === "market"
+                            ? "bg-white text-[#6D28D9] font-bold shadow-xs"
+                            : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                        }`}
+                      >
+                        自建市场与仓库规范
+                      </button>
+                    </div>
+                  </div>
+                  <p
+                    className="text-[11px] text-[#64748B] font-mono truncate max-w-[520px] mt-0.5"
+                    title={docsPath}
+                  >
+                    {docsPath || "%LOCALAPPDATA%/DevTools/docs/"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeDocTab === "market" && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyRegistryTemplate()}
+                    className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                  >
+                    {copiedRegistryTpl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedRegistryTpl ? "已复制模板" : "复制 registry.json 模板"}</span>
+                  </button>
+                )}
+                {docsPath && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDocPath()}
+                    title="复制 Markdown 文档路径，可直接发给 AI Agent 开发插件或搭建市场"
+                    className="h-7 px-2.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                  >
+                    {copiedDocPath ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        <span>已复制路径</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>复制路径喂给 Agent</span>
+                      </>
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleOpenDocsDir()}
+                  className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+                >
+                  <FolderOpen className="w-3 h-3" />
+                  <span>打开文档目录</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDocsModal(false)}
+                  className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body: Left TOC + Right Content */}
+            <div className="flex-1 min-h-0 flex overflow-hidden">
+              <aside className="w-56 shrink-0 border-r border-[#EDF2FA] bg-[#FAFCFF] p-3 overflow-y-auto space-y-1">
+                <div className="text-[10.5px] font-semibold text-[#94A3B8] uppercase px-2 pb-1">
+                  文档目录
+                </div>
+                {docSections.map((sec, idx) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setActiveDocSectionIdx(idx)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] transition-colors truncate ${
+                      activeDocSectionIdx === idx
+                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
+                        : "text-[#475569] hover:bg-[#F1F5F9]"
+                    }`}
+                  >
+                    {sec.title}
+                  </button>
+                ))}
+              </aside>
+
+              <main className="flex-1 min-w-0 overflow-y-auto p-6">
+                {docsLoading ? (
+                  <div className="py-16 text-center text-[13px] text-[#64748B]">
+                    正在加载开发手册...
+                  </div>
+                ) : docSections[activeDocSectionIdx] ? (
+                  <MarkdownBlock
+                    text={docSections[activeDocSectionIdx].content}
+                  />
+                ) : (
+                  <MarkdownBlock text={docsContent} />
+                )}
+              </main>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <PublisherConfigModal
+        open={showPublisherConfigModal}
+        onClose={() => setShowPublisherConfigModal(false)}
+        onSaved={(cfg) => {
+          setPublisherTargets(cfg.targets || []);
+          setBannerSuccess(`已保存发布仓库配置（共 ${cfg.targets?.length || 0} 个目标）`);
+        }}
+        onAddMarketSource={handleAddMarketSourceQuick}
+      />
+
+      <PublishPluginModal
+        plugin={publishingPlugin}
+        targets={publisherTargets}
+        onClose={() => setPublishingPlugin(null)}
+        onOpenConfig={() => setShowPublisherConfigModal(true)}
+        onAddMarketSource={handleAddMarketSourceQuick}
+      />
+    </div>
+  );
+};

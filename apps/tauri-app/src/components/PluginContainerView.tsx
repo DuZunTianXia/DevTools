@@ -1,0 +1,421 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { PluginRecord } from "../types/domain";
+import { apiBridge } from "../services/bridge";
+
+export interface PluginContainerViewProps {
+  plugin: PluginRecord;
+  launchParams?: Record<string, unknown> | null;
+  onOpenPlugin: (pluginId: string, params?: Record<string, unknown>) => void;
+  onOpenServiceDetail?: (serviceId: string) => void;
+}
+
+function buildInjectedHead(
+  plugin: PluginRecord,
+  launchParams?: Record<string, unknown> | null
+): string {
+  const ctxPayload = JSON.stringify({
+    pluginId: plugin.id,
+    name: plugin.name,
+    version: plugin.version,
+    permissions: plugin.permissions,
+    launchParams: launchParams ?? null,
+    hostApiVersion: "2.0",
+  });
+
+  return `
+<style id="devtools-host-tokens">
+  :root {
+    --dt-bg: #F2F6FC;
+    --dt-surface: #FFFFFF;
+    --dt-surface-soft: #F8FAFC;
+    --dt-border: #E5ECF6;
+    --dt-border-strong: #DCE6F5;
+    --dt-primary: #1A73F8;
+    --dt-primary-hover: #1565D8;
+    --dt-primary-soft: #EBF3FF;
+    --dt-text: #1E293B;
+    --dt-muted: #64748B;
+    --dt-subtle: #94A3B8;
+    --dt-green: #059669;
+    --dt-green-soft: #ECFDF5;
+    --dt-red: #DC2626;
+    --dt-red-soft: #FEF2F2;
+    --dt-amber: #D97706;
+    --dt-amber-soft: #FFFBEB;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--dt-surface);
+    color: var(--dt-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", Roboto, sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+<script id="devtools-host-sdk">
+(function() {
+  const CHANNEL = "devtools-plugin-v2";
+  let seq = 0;
+  const pending = new Map();
+  const listeners = new Set();
+  const context = ${ctxPayload};
+
+  window.addEventListener("message", function(ev) {
+    const msg = ev.data;
+    if (!msg || msg.channel !== CHANNEL) return;
+    if (msg.type === "response" && pending.has(msg.requestId)) {
+      const entry = pending.get(msg.requestId);
+      pending.delete(msg.requestId);
+      if (msg.ok) entry.resolve(msg.data);
+      else entry.reject(new Error(msg.error || "Host call failed"));
+    } else if (msg.type === "event") {
+      if (msg.eventName === "launch_params") {
+        context.launchParams = msg.payload || null;
+      }
+      listeners.forEach(function(fn) {
+        try { fn(msg.eventName, msg.payload); } catch (e) {}
+      });
+    }
+  });
+
+  function sendRequest(kind, method, params) {
+    return new Promise(function(resolve, reject) {
+      const requestId = "req_" + (++seq) + "_" + Date.now();
+      pending.set(requestId, { resolve, reject });
+      window.parent.postMessage({
+        channel: CHANNEL,
+        type: "request",
+        requestId: requestId,
+        kind: kind,
+        method: method,
+        params: params || {}
+      }, "*");
+    });
+  }
+
+  window.DevToolsHost = {
+    getContext: function() { return context; },
+    call: function(method, params) {
+      return sendRequest("host_call", method, params || {});
+    },
+    invokeBackend: function(action, input) {
+      return sendRequest("backend_call", action, { input: input == null ? "" : String(input) });
+    },
+    openPlugin: function(targetPluginId, params) {
+      return sendRequest("host_call", "nav.openPlugin", { pluginId: targetPluginId, params: params || {} });
+    },
+    copyText: function(text) {
+      return sendRequest("host_call", "clipboard.write", { text: String(text || "") });
+    },
+    settings: {
+      getAll: function() { return sendRequest("host_call", "settings.getAll", {}); },
+      get: function(key) { return sendRequest("host_call", "settings.get", { key: String(key) }); },
+      set: function(key, value) { return sendRequest("host_call", "settings.set", { key: String(key), value: value }); }
+    },
+    plugins: {
+      list: function() { return sendRequest("host_call", "plugins.list", {}); },
+      invoke: function(targetPluginId, actionId, input) {
+        return sendRequest("host_call", "plugins.invoke", {
+          pluginId: String(targetPluginId),
+          actionId: String(actionId),
+          input: input == null ? "" : input
+        });
+      },
+      open: function(targetPluginId, params) {
+        return sendRequest("host_call", "nav.openPlugin", { pluginId: targetPluginId, params: params || {} });
+      }
+    },
+    events: {
+      emit: function(eventName, payload) {
+        return sendRequest("host_call", "events.emit", { eventName: String(eventName), payload: payload === undefined ? null : payload });
+      }
+    },
+    storage: {
+      get: function(key) { return sendRequest("host_call", "storage.get", { key: String(key) }); },
+      set: function(key, value) { return sendRequest("host_call", "storage.set", { key: String(key), value: value }); },
+      delete: function(key) { return sendRequest("host_call", "storage.delete", { key: String(key) }); },
+      list: function() { return sendRequest("host_call", "storage.list", {}); }
+    },
+    fs: {
+      readText: function(path) { return sendRequest("host_call", "fs.readText", { path: String(path) }); },
+      writeText: function(path, content) { return sendRequest("host_call", "fs.writeText", { path: String(path), content: String(content == null ? "" : content) }); },
+      listDir: function(path) { return sendRequest("host_call", "fs.listDir", { path: String(path) }); },
+      exists: function(path) { return sendRequest("host_call", "fs.exists", { path: String(path) }); }
+    },
+    exec: function(program, args, cwd) {
+      return sendRequest("host_call", "process.exec", { program: String(program), args: args || [], cwd: cwd || undefined });
+    },
+    onEvent: function(fn) {
+      listeners.add(fn);
+      return function() { listeners.delete(fn); };
+    }
+  };
+})();
+</script>`;
+}
+
+function injectSdkIntoHtml(
+  rawHtml: string,
+  plugin: PluginRecord,
+  launchParams?: Record<string, unknown> | null
+): string {
+  const injected = buildInjectedHead(plugin, launchParams);
+  if (rawHtml.includes("</head>")) {
+    return rawHtml.replace("</head>", `${injected}\n</head>`);
+  }
+  if (rawHtml.includes("<head>")) {
+    return rawHtml.replace("<head>", `<head>\n${injected}`);
+  }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8" />${injected}</head><body>${rawHtml}</body></html>`;
+}
+
+export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
+  plugin,
+  launchParams,
+  onOpenPlugin,
+  onOpenServiceDetail,
+}) => {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [rawHtml, setRawHtml] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    apiBridge
+      .readPluginUiHtml(plugin.id)
+      .then((html) => {
+        if (!cancelled) {
+          setRawHtml(html);
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : String(e));
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [plugin.id, reloadNonce]);
+
+  const srcDoc = useMemo(() => {
+    if (!rawHtml) return "";
+    return injectSdkIntoHtml(rawHtml, plugin, launchParams);
+    // Keep launchParams out of srcDoc deps so updates flow via postMessage without reloading iframe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawHtml, plugin.id, plugin.version, reloadNonce]);
+
+  // Push updated launchParams into mounted iframe
+  useEffect(() => {
+    if (!launchParams || !iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage(
+      {
+        channel: "devtools-plugin-v2",
+        type: "event",
+        eventName: "launch_params",
+        payload: launchParams,
+      },
+      "*"
+    );
+  }, [launchParams]);
+
+  // Forward global inter-plugin EventBus & live settings updates into iframe
+  useEffect(() => {
+    const onBusEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sourcePluginId: string; eventName: string; payload: unknown }>).detail;
+      if (!detail || !iframeRef.current?.contentWindow) return;
+      iframeRef.current.contentWindow.postMessage(
+        {
+          channel: "devtools-plugin-v2",
+          type: "event",
+          eventName: detail.eventName,
+          payload: {
+            sourcePluginId: detail.sourcePluginId,
+            data: detail.payload,
+          },
+        },
+        "*"
+      );
+    };
+    const onSettingsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ pluginId: string; settings: Record<string, unknown> }>).detail;
+      if (!detail || detail.pluginId !== plugin.id || !iframeRef.current?.contentWindow) return;
+      iframeRef.current.contentWindow.postMessage(
+        {
+          channel: "devtools-plugin-v2",
+          type: "event",
+          eventName: "settings_changed",
+          payload: detail.settings,
+        },
+        "*"
+      );
+    };
+    window.addEventListener("devtools:plugin-bus", onBusEvent);
+    window.addEventListener("devtools:plugin-settings-changed", onSettingsChanged);
+    return () => {
+      window.removeEventListener("devtools:plugin-bus", onBusEvent);
+      window.removeEventListener("devtools:plugin-settings-changed", onSettingsChanged);
+    };
+  }, [plugin.id]);
+
+  // Host message bridge
+  useEffect(() => {
+    const onMessage = async (ev: MessageEvent) => {
+      if (ev.source !== iframeRef.current?.contentWindow) return;
+      const msg = ev.data;
+      if (!msg || msg.channel !== "devtools-plugin-v2" || msg.type !== "request") {
+        return;
+      }
+
+      const reply = (ok: boolean, data?: unknown, errMsg?: string) => {
+        iframeRef.current?.contentWindow?.postMessage(
+          {
+            channel: "devtools-plugin-v2",
+            type: "response",
+            requestId: msg.requestId,
+            ok,
+            data: ok ? data : null,
+            error: ok ? null : errMsg || "执行失败",
+          },
+          "*"
+        );
+      };
+
+      try {
+        if (msg.kind === "backend_call") {
+          const res = await apiBridge.invokePluginAction(
+            plugin.id,
+            String(msg.method || ""),
+            String(msg.params?.input ?? "")
+          );
+          reply(true, res);
+          return;
+        }
+
+        if (msg.kind === "host_call") {
+          const method = String(msg.method || "");
+          const params = (msg.params || {}) as Record<string, unknown>;
+
+          if (method === "clipboard.write") {
+            await navigator.clipboard.writeText(String(params.text ?? ""));
+            reply(true, { copied: true });
+            return;
+          }
+
+          if (method === "nav.openPlugin") {
+            if (!plugin.permissions.includes("nav:open")) {
+              reply(false, null, "权限拒绝：插件未声明 nav:open 权限");
+              return;
+            }
+            const targetId = String(params.pluginId || "");
+            const targetParams =
+              (params.params as Record<string, unknown> | undefined) ?? undefined;
+            if (targetId === "devtools.env-manager" && targetParams?.serviceId && onOpenServiceDetail) {
+              onOpenServiceDetail(String(targetParams.serviceId));
+            } else if (targetId) {
+              onOpenPlugin(targetId, targetParams);
+            }
+            reply(true, { navigated: true });
+            return;
+          }
+
+          if (method === "events.emit") {
+            if (!plugin.permissions.includes("events:bus") && !plugin.permissions.includes("*")) {
+              reply(false, null, "权限拒绝：插件未声明 events:bus 权限");
+              return;
+            }
+            const eventName = String(params.eventName || "").trim();
+            if (!eventName) {
+              reply(false, null, "缺少 eventName 参数");
+              return;
+            }
+            window.dispatchEvent(
+              new CustomEvent("devtools:plugin-bus", {
+                detail: {
+                  sourcePluginId: plugin.id,
+                  eventName,
+                  payload: params.payload ?? null,
+                },
+              })
+            );
+            reply(true, { emitted: true, eventName });
+            return;
+          }
+
+          const result = await apiBridge.pluginHostCall(
+            plugin.id,
+            method,
+            params
+          );
+          reply(true, result);
+          return;
+        }
+
+        reply(false, null, `不支持的请求类型: ${String(msg.kind)}`);
+      } catch (e) {
+        reply(false, null, e instanceof Error ? e.message : String(e));
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [plugin.id, plugin.permissions, onOpenPlugin, onOpenServiceDetail]);
+
+  if (loading) {
+    return (
+      <div className="h-full flex items-center justify-center text-[13px] text-[#64748B] gap-2">
+        <RefreshCw className="w-4 h-4 animate-spin text-[#1A73F8]" />
+        <span>正在加载插件「{plugin.name}」...</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <div className="w-10 h-10 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center">
+          <AlertCircle className="w-5 h-5" />
+        </div>
+        <div className="text-[14px] font-semibold text-[#1E293B]">
+          无法加载插件界面：{plugin.name}
+        </div>
+        <div className="text-[12px] text-[#B91C1C] max-w-lg font-mono bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2">
+          {error}
+        </div>
+        <button
+          type="button"
+          onClick={() => setReloadNonce((n) => n + 1)}
+          className="h-8 px-3.5 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12.5px] font-medium inline-flex items-center gap-1.5"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>重试加载</span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <iframe
+      ref={iframeRef}
+      key={`${plugin.id}-${reloadNonce}`}
+      title={plugin.name}
+      srcDoc={srcDoc}
+      sandbox="allow-scripts allow-forms allow-modals allow-downloads"
+      className="w-full h-full border-0 bg-white block"
+    />
+  );
+};

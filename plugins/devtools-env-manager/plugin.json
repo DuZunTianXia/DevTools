@@ -1,0 +1,85 @@
+{
+  "manifestVersion": 2,
+  "id": "devtools.env-manager",
+  "name": "软件环境管理",
+  "version": "2.2.0",
+  "description": "100% 独立 Rust 常驻后端驱动的本机语言运行时扫描、数据库/缓存服务状态监测与控制、PATH 诊断及开发环境变量检查。",
+  "author": "DevTools Official",
+  "category": "核心环境",
+  "kind": "hybrid",
+  "builtin": true,
+  "icon": "grid",
+  "navLabel": "软件环境",
+  "order": 10,
+  "platforms": ["windows", "macos", "linux"],
+  "persistent": true,
+  "ui": {
+    "entry": "ui/index.html",
+    "mode": "sandbox_iframe"
+  },
+  "entryCommands": {
+    "windows": ["target/release/devtools-env-manager-plugin.exe"],
+    "macos": ["target/release/devtools-env-manager-plugin"],
+    "linux": ["target/release/devtools-env-manager-plugin"]
+  },
+  "permissions": [
+    "nav:open",
+    "rpc:stdio",
+    "plugins:discover",
+    "plugins:call"
+  ],
+  "settingsSchema": [
+    {
+      "key": "defaultTab",
+      "label": "默认打开页签",
+      "type": "select",
+      "default": "runtimes",
+      "description": "进入软件环境管理插件时默认展示的视图",
+      "options": [
+        { "label": "语言与开发工具", "value": "runtimes" },
+        { "label": "本地服务与端口", "value": "services" },
+        { "label": "PATH 诊断", "value": "path" },
+        { "label": "常用环境变量", "value": "envvars" }
+      ]
+    },
+    {
+      "key": "showOnlyInstalled",
+      "label": "仅显示已安装项",
+      "type": "boolean",
+      "default": false,
+      "description": "隐藏本机未检测到的运行时与服务"
+    }
+  ],
+  "actions": [
+    {
+      "id": "scan_runtimes",
+      "name": "扫描本机运行时",
+      "description": "扫描系统 PATH 中已安装的语言运行时、编译器与开发工具版本",
+      "inputPlaceholder": "{}"
+    },
+    {
+      "id": "list_services",
+      "name": "检测本地服务状态",
+      "description": "检测 MySQL、PostgreSQL、Redis、MongoDB、Nginx 等服务的安装与监听状态",
+      "inputPlaceholder": "{}"
+    },
+    {
+      "id": "control_service",
+      "name": "控制系统服务",
+      "description": "启动、停止或重启本机已注册的系统服务",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\",\"op\":\"start\"}"
+    },
+    {
+      "id": "check_path_entries",
+      "name": "诊断系统 PATH",
+      "description": "检查系统 PATH 中的有效目录、失效目录与重复项",
+      "inputPlaceholder": "{}"
+    },
+    {
+      "id": "get_env_vars",
+      "name": "读取开发环境变量",
+      "description": "检查 JAVA_HOME、GOROOT、CARGO_HOME、代理等关键环境变量",
+      "inputPlaceholder": "{}"
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>端口检测与进程管理</title>
+  <style>
+    .wrap { display: flex; flex-direction: column; height: 100vh; padding: 20px 24px; gap: 14px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .title { font-size: 17px; font-weight: 700; color: var(--dt-text); margin: 0; }
+    .sub { font-size: 12px; color: var(--dt-muted); margin-top: 2px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-text); font-size: 12px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+    }
+    .btn:hover { border-color: var(--dt-primary); color: var(--dt-primary); background: var(--dt-primary-soft); }
+    .btn-primary { background: var(--dt-primary); border-color: var(--dt-primary); color: #fff; }
+    .btn-primary:hover { background: var(--dt-primary-hover); color: #fff; }
+    .btn-danger { background: var(--dt-red-soft); border-color: #FECACA; color: var(--dt-red); }
+    .btn-danger:hover { background: var(--dt-red); border-color: var(--dt-red); color: #fff; }
+    .btn-sm { height: 26px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+    .input {
+      height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dt-border);
+      background: var(--dt-surface-soft); color: var(--dt-text); font-size: 12.5px; outline: none; width: 240px;
+    }
+    .input:focus { border-color: var(--dt-primary); background: #fff; }
+    .stats { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--dt-surface-soft); border: 1px solid var(--dt-border); color: var(--dt-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.blue { background: var(--dt-primary-soft); border-color: #BFDBFE; color: var(--dt-primary); }
+    .pill.green { background: var(--dt-green-soft); border-color: #A7F3D0; color: var(--dt-green); }
+    .banner {
+      padding: 8px 12px; border-radius: 8px; font-size: 12px; display: none;
+      align-items: center; justify-content: space-between;
+    }
+    .banner.err { display: flex; background: var(--dt-red-soft); border: 1px solid #FECACA; color: var(--dt-red); }
+    .banner.ok { display: flex; background: var(--dt-green-soft); border: 1px solid #A7F3D0; color: var(--dt-green); }
+    .table-wrap {
+      flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--dt-border);
+      border-radius: 12px; background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      position: sticky; top: 0; background: #F8FAFC; color: var(--dt-muted); font-size: 11.5px;
+      font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--dt-border); z-index: 1;
+    }
+    td { padding: 10px 14px; border-bottom: 1px solid #F1F5F9; font-size: 12.5px; vertical-align: middle; }
+    tr:hover td { background: #FAFCFF; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .port-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700;
+      background: var(--dt-primary-soft); color: var(--dt-primary);
+    }
+    .svc-tag {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      background: var(--dt-green-soft); color: var(--dt-green);
+    }
+    .empty { padding: 48px 16px; text-align: center; color: var(--dt-subtle); font-size: 13px; }
+    .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1 class="title">端口检测与进程管理</h1>
+        <div class="sub">独立 UI 插件（devtools.ports）· 通过 DevToolsHost 权限网关实时扫描本机监听端口</div>
+      </div>
+      <div class="toolbar">
+        <input id="search" class="input" placeholder="搜索端口号、进程名、PID 或服务..." />
+        <label class="btn" style="user-select:none;">
+          <input id="managedOnly" type="checkbox" style="margin:0;" />
+          <span>仅托管服务</span>
+        </label>
+        <label class="btn" style="user-select:none;">
+          <input id="autoRefresh" type="checkbox" style="margin:0;" />
+          <span>3s 自动刷新</span>
+        </label>
+        <button id="refreshBtn" class="btn btn-primary" type="button">刷新端口</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <span id="statTotal" class="pill blue">监听端口 0</span>
+      <span id="statManaged" class="pill green">托管服务 0</span>
+      <span id="statUpdated" class="pill">等待扫描...</span>
+    </div>
+
+    <div id="banner" class="banner"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:96px;">端口</th>
+            <th style="width:74px;">协议</th>
+            <th style="width:140px;">监听地址</th>
+            <th style="width:90px;">PID</th>
+            <th>进程名称</th>
+            <th style="width:120px;">托管识别</th>
+            <th style="width:240px;text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="7" class="empty">正在通过宿主网关扫描本机监听端口...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const state = { ports: [], timer: null, loading: false };
+    const $ = (id) => document.getElementById(id);
+
+    function showBanner(type, text) {
+      const el = $("banner");
+      el.className = "banner " + type;
+      el.textContent = text;
+      if (type === "ok") {
+        setTimeout(() => { if (el.textContent === text) el.className = "banner"; }, 2600);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const q = $("search").value.trim().toLowerCase();
+      const onlyManaged = $("managedOnly").checked;
+      const list = state.ports.filter((p) => {
+        if (onlyManaged && !p.managedService) return false;
+        if (!q) return true;
+        return (
+          String(p.port).includes(q) ||
+          String(p.pid).includes(q) ||
+          (p.processName || "").toLowerCase().includes(q) ||
+          (p.address || "").toLowerCase().includes(q) ||
+          (p.managedService || "").toLowerCase().includes(q)
+        );
+      });
+
+      const managedCount = state.ports.filter((p) => p.managedService).length;
+      $("statTotal").textContent = "监听端口 " + state.ports.length;
+      $("statManaged").textContent = "托管服务 " + managedCount;
+
+      const tbody = $("tbody");
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">没有匹配的监听端口记录</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((p) => `
+        <tr>
+          <td><span class="port-badge mono">:${p.port}</span></td>
+          <td class="mono" style="color:var(--dt-muted);">${escapeHtml(p.protocol || "TCP")}</td>
+          <td class="mono" style="color:var(--dt-muted);">${escapeHtml(p.address || "0.0.0.0")}</td>
+          <td class="mono">${p.pid}</td>
+          <td style="font-weight:600;">${escapeHtml(p.processName || "unknown")}</td>
+          <td>${p.managedService ? `<span class="svc-tag">${escapeHtml(p.managedService)}</span>` : '<span style="color:var(--dt-subtle);">-</span>'}</td>
+          <td>
+            <div class="actions">
+              <button class="btn btn-sm" data-act="probe" data-port="${p.port}">API 探测</button>
+              <button class="btn btn-sm" data-act="copy" data-pid="${p.pid}">复制 Kill</button>
+              <button class="btn btn-sm btn-danger" data-act="kill" data-pid="${p.pid}" data-name="${escapeHtml(p.processName)}">终止</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    let pluginSettings = { autoRefreshSec: 5, defaultFilter: "", confirmBeforeKill: true };
+
+    async function loadPorts() {
+      if (state.loading) return;
+      state.loading = true;
+      $("refreshBtn").textContent = "扫描中...";
+      try {
+        const rpc = await window.DevToolsHost.invokeBackend("list_ports", "");
+        if (!rpc || !rpc.ok) throw new Error(rpc?.stderr || rpc?.output || "Rust 插件后端返回失败");
+        const parsed = JSON.parse(rpc.output || "[]");
+        state.ports = Array.isArray(parsed) ? parsed : [];
+        const now = new Date();
+        $("statUpdated").textContent = "更新于 " + now.toTimeString().slice(0, 8) + " · Rust常驻 " + (rpc.durationMs ?? 0) + "ms";
+        render();
+      } catch (err) {
+        showBanner("err", "扫描端口失败：" + err.message);
+      } finally {
+        state.loading = false;
+        $("refreshBtn").textContent = "刷新端口";
+      }
+    }
+
+    $("tbody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === "probe") {
+        const port = Number(btn.dataset.port);
+        try {
+          await window.DevToolsHost.openPlugin("devtools.api-debug", { port });
+        } catch (err) {
+          showBanner("err", "跳转 API 调试插件失败：" + err.message);
+        }
+      } else if (act === "copy") {
+        const pid = btn.dataset.pid;
+        await window.DevToolsHost.copyText("taskkill /PID " + pid + " /F");
+        showBanner("ok", "已复制终止命令：taskkill /PID " + pid + " /F");
+      } else if (act === "kill") {
+        const pid = Number(btn.dataset.pid);
+        const name = btn.dataset.name || "";
+        if (pluginSettings.confirmBeforeKill !== false && !confirm("确认终止进程 " + name + " (PID: " + pid + ")？")) return;
+        try {
+          const rpc = await window.DevToolsHost.invokeBackend("kill_port", String(pid));
+          if (!rpc || !rpc.ok) throw new Error(rpc?.stderr || rpc?.output || "终止失败");
+          showBanner("ok", "已终止进程 PID " + pid);
+          await loadPorts();
+        } catch (err) {
+          showBanner("err", "终止进程失败：" + err.message);
+        }
+      }
+    });
+
+    $("search").addEventListener("input", render);
+    $("managedOnly").addEventListener("change", render);
+    $("refreshBtn").addEventListener("click", loadPorts);
+    $("autoRefresh").addEventListener("change", (e) => {
+      if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      if (e.target.checked) {
+        const sec = Math.max(1, Number(pluginSettings.autoRefreshSec) || 5);
+        state.timer = setInterval(loadPorts, sec * 1000);
+      }
+    });
+
+    (async () => {
+      try {
+        const cfg = await window.DevToolsHost.settings.getAll();
+        if (cfg) {
+          Object.assign(pluginSettings, cfg);
+          if (cfg.defaultFilter && !$("search").value) $("search").value = String(cfg.defaultFilter);
+        }
+      } catch {}
+      window.DevToolsHost.onEvent((name, payload) => {
+        if (name === "settings_changed" && payload) Object.assign(pluginSettings, payload);
+      });
+      await loadPorts();
+    })();
+  </script>
+</body>
+</html>

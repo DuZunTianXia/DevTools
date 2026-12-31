@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 2,
+  "id": "devtools.ports",
+  "name": "端口检测与进程管理",
+  "version": "2.0.0",
+  "description": "完整自包含的混合插件（Rust 常驻后端 + 独立沙箱 UI）：跨平台扫描本机 TCP 监听端口、终止冲突进程及联动 API 探测。",
+  "author": "DevTools Official",
+  "category": "网络诊断",
+  "kind": "hybrid",
+  "builtin": true,
+  "icon": "network",
+  "navLabel": "端口检测",
+  "order": 20,
+  "platforms": ["windows", "macos", "linux"],
+  "persistent": true,
+  "ui": {
+    "entry": "ui/index.html",
+    "mode": "sandbox_iframe"
+  },
+  "entryCommands": {
+    "windows": ["target/release/devtools-ports-plugin.exe"],
+    "macos": ["target/release/devtools-ports-plugin"],
+    "linux": ["target/release/devtools-ports-plugin"]
+  },
+  "permissions": [
+    "net:inspect",
+    "process:list",
+    "process:kill",
+    "rpc:stdio",
+    "nav:open",
+    "plugins:discover",
+    "events:bus"
+  ],
+  "actions": [
+    {
+      "id": "list_ports",
+      "name": "扫描监听端口",
+      "description": "由插件独立 Rust 常驻进程扫描本机所有 TCP LISTEN 端口与进程信息",
+      "inputPlaceholder": "无需输入参数"
+    },
+    {
+      "id": "kill_port",
+      "name": "终止指定 PID 进程",
+      "description": "向指定 PID 发送强制终止指令",
+      "inputPlaceholder": "输入数字 PID，例如 12345"
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "autoRefreshSec",
+      "label": "自动刷新间隔（秒）",
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 60,
+      "description": "开启自动轮询时的端口扫描刷新周期"
+    },
+    {
+      "key": "defaultFilter",
+      "label": "默认筛选关键字",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如 3000、node、nginx",
+      "description": "打开端口检测页时自动填入的搜索过滤词"
+    },
+    {
+      "key": "confirmBeforeKill",
+      "label": "终止进程前二次确认",
+      "type": "boolean",
+      "default": true,
+      "description": "避免误杀关键系统服务或开发进程"
+    }
+  ]
+}
