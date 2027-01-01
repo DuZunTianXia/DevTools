@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "devtools.env-manager",
   "name": "软件环境管理",
-  "version": "2.2.0",
-  "description": "100% 独立 Rust 常驻后端驱动的本机语言运行时扫描、数据库/缓存服务状态监测与控制、PATH 诊断及开发环境变量检查。",
+  "version": "2.3.0",
+  "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理（语言&运行时、数据库服务器、缓存&消息队列、对象存储）、本地服务控制、PATH 诊断及环境变量检查。",
   "author": "DevTools Official",
   "category": "核心环境",
   "kind": "hybrid",
@@ -36,8 +36,8 @@
       "default": "runtimes",
       "description": "进入软件环境管理插件时默认展示的视图",
       "options": [
-        { "label": "语言与开发工具", "value": "runtimes" },
-        { "label": "本地服务与端口", "value": "services" },
+        { "label": "环境管理", "value": "runtimes" },
+        { "label": "本地服务", "value": "services" },
         { "label": "PATH 诊断", "value": "path" },
         { "label": "常用环境变量", "value": "envvars" }
       ]

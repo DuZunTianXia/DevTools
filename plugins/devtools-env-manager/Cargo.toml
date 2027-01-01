@@ -1,6 +1,8 @@
 [package]
 name = "devtools-env-manager-plugin"
-version = "2.1.0"
+version = "2.3.0"
 edition = "2021"
+
+[workspace]
 
 [dependencies]

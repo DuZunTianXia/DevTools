@@ -31,115 +31,137 @@ struct ServiceProbe {
 }
 
 const RUNTIME_PROBES: &[RuntimeProbe] = &[
-    RuntimeProbe { id: "node", name: "Node.js", category: "语言运行时", binaries: &["node"], version_args: &["-v"] },
-    RuntimeProbe { id: "npm", name: "npm", category: "包管理器", binaries: &["npm"], version_args: &["-v"] },
-    RuntimeProbe { id: "python", name: "Python", category: "语言运行时", binaries: &["python", "python3"], version_args: &["--version"] },
-    RuntimeProbe { id: "rust", name: "Rust (rustc)", category: "语言运行时", binaries: &["rustc"], version_args: &["--version"] },
-    RuntimeProbe { id: "cargo", name: "Cargo", category: "构建工具", binaries: &["cargo"], version_args: &["--version"] },
-    RuntimeProbe { id: "go", name: "Go", category: "语言运行时", binaries: &["go"], version_args: &["version"] },
-    RuntimeProbe { id: "java", name: "Java", category: "语言运行时", binaries: &["java"], version_args: &["-version"] },
-    RuntimeProbe { id: "php", name: "PHP", category: "语言运行时", binaries: &["php"], version_args: &["-v"] },
-    RuntimeProbe { id: "ruby", name: "Ruby", category: "语言运行时", binaries: &["ruby"], version_args: &["-v"] },
-    RuntimeProbe { id: "dotnet", name: ".NET SDK", category: "语言运行时", binaries: &["dotnet"], version_args: &["--version"] },
-    RuntimeProbe { id: "deno", name: "Deno", category: "语言运行时", binaries: &["deno"], version_args: &["--version"] },
-    RuntimeProbe { id: "bun", name: "Bun", category: "语言运行时", binaries: &["bun"], version_args: &["--version"] },
-    RuntimeProbe { id: "git", name: "Git", category: "开发工具", binaries: &["git"], version_args: &["--version"] },
-    RuntimeProbe { id: "docker", name: "Docker", category: "容器工具", binaries: &["docker"], version_args: &["--version"] },
-    RuntimeProbe { id: "cmake", name: "CMake", category: "构建工具", binaries: &["cmake"], version_args: &["--version"] },
-    RuntimeProbe { id: "gcc", name: "GCC", category: "编译器", binaries: &["gcc"], version_args: &["--version"] },
+    // 语言&运行时
+    RuntimeProbe { id: "java", name: "Java", category: "语言&运行时", binaries: &["java"], version_args: &["-version"] },
+    RuntimeProbe { id: "nodejs", name: "Node.js", category: "语言&运行时", binaries: &["node"], version_args: &["-v"] },
+    RuntimeProbe { id: "python", name: "Python", category: "语言&运行时", binaries: &["python", "python3"], version_args: &["--version"] },
+    RuntimeProbe { id: "dotnet", name: ".NET", category: "语言&运行时", binaries: &["dotnet"], version_args: &["--version"] },
+    RuntimeProbe { id: "go", name: "Go", category: "语言&运行时", binaries: &["go"], version_args: &["version"] },
+    RuntimeProbe { id: "rust", name: "Rust", category: "语言&运行时", binaries: &["rustc"], version_args: &["--version"] },
+    RuntimeProbe { id: "flutter", name: "Flutter", category: "语言&运行时", binaries: &["flutter"], version_args: &["--version"] },
+    RuntimeProbe { id: "git", name: "Git", category: "语言&运行时", binaries: &["git"], version_args: &["--version"] },
+    RuntimeProbe { id: "docker", name: "Docker", category: "语言&运行时", binaries: &["docker"], version_args: &["--version"] },
+    RuntimeProbe { id: "php", name: "PHP", category: "语言&运行时", binaries: &["php"], version_args: &["-v"] },
+    RuntimeProbe { id: "spark", name: "Spark", category: "语言&运行时", binaries: &["spark-submit", "spark-shell"], version_args: &["--version"] },
+    RuntimeProbe { id: "hadoop", name: "Hadoop", category: "语言&运行时", binaries: &["hadoop"], version_args: &["version"] },
+    // 数据库服务器
+    RuntimeProbe { id: "mysql", name: "MySQL", category: "数据库服务器", binaries: &["mysqld", "mysql"], version_args: &["--version"] },
+    RuntimeProbe { id: "pgsql", name: "PostgreSQL", category: "数据库服务器", binaries: &["postgres", "psql"], version_args: &["--version"] },
+    RuntimeProbe { id: "mongodb", name: "MongoDB", category: "数据库服务器", binaries: &["mongod", "mongosh", "mongo"], version_args: &["--version"] },
+    RuntimeProbe { id: "hbase", name: "HBase", category: "数据库服务器", binaries: &["hbase"], version_args: &["version"] },
+    // 缓存&消息队列
+    RuntimeProbe { id: "redis", name: "Redis", category: "缓存&消息队列", binaries: &["redis-server", "redis-cli"], version_args: &["--version"] },
+    RuntimeProbe { id: "rabbitmq", name: "RabbitMQ", category: "缓存&消息队列", binaries: &["rabbitmq-server", "rabbitmqctl"], version_args: &["version"] },
+    // 对象存储
+    RuntimeProbe { id: "minio", name: "MinIO", category: "对象存储", binaries: &["minio"], version_args: &["--version"] },
 ];
 
 const SERVICE_PROBES: &[ServiceProbe] = &[
     ServiceProbe {
         id: "mysql",
         name: "MySQL",
-        category: "数据库",
+        category: "数据库服务器",
         default_port: 3306,
         binaries: &["mysqld", "mysql"],
         version_args: &["--version"],
         service_names: &["MySQL80", "MySQL", "mysql"],
     },
     ServiceProbe {
-        id: "mariadb",
-        name: "MariaDB",
-        category: "数据库",
-        default_port: 3306,
-        binaries: &["mariadbd", "mariadb"],
-        version_args: &["--version"],
-        service_names: &["MariaDB", "mariadb"],
-    },
-    ServiceProbe {
-        id: "postgresql",
+        id: "pgsql",
         name: "PostgreSQL",
-        category: "数据库",
+        category: "数据库服务器",
         default_port: 5432,
         binaries: &["postgres", "psql"],
         version_args: &["--version"],
-        service_names: &["postgresql-x64-16", "postgresql-x64-15", "postgresql"],
+        service_names: &["postgresql-x64-17", "postgresql-x64-16", "postgresql-x64-15", "postgresql"],
+    },
+    ServiceProbe {
+        id: "mongodb",
+        name: "MongoDB",
+        category: "数据库服务器",
+        default_port: 27017,
+        binaries: &["mongod", "mongosh", "mongo"],
+        version_args: &["--version"],
+        service_names: &["MongoDB", "mongod"],
+    },
+    ServiceProbe {
+        id: "hbase",
+        name: "HBase",
+        category: "数据库服务器",
+        default_port: 16010,
+        binaries: &["hbase"],
+        version_args: &["version"],
+        service_names: &["hbase", "hbase-master"],
     },
     ServiceProbe {
         id: "redis",
         name: "Redis",
-        category: "缓存与消息队列",
+        category: "缓存&消息队列",
         default_port: 6379,
         binaries: &["redis-server", "redis-cli"],
         version_args: &["--version"],
         service_names: &["Redis", "redis", "redis-server"],
     },
     ServiceProbe {
-        id: "mongodb",
-        name: "MongoDB",
-        category: "数据库",
-        default_port: 27017,
-        binaries: &["mongod", "mongosh"],
-        version_args: &["--version"],
-        service_names: &["MongoDB", "mongod"],
-    },
-    ServiceProbe {
         id: "rabbitmq",
         name: "RabbitMQ",
-        category: "缓存与消息队列",
+        category: "缓存&消息队列",
         default_port: 5672,
         binaries: &["rabbitmq-server", "rabbitmqctl"],
         version_args: &["version"],
         service_names: &["RabbitMQ", "rabbitmq-server"],
     },
     ServiceProbe {
-        id: "nginx",
-        name: "Nginx",
-        category: "Web 服务器",
-        default_port: 80,
-        binaries: &["nginx"],
-        version_args: &["-v"],
-        service_names: &["nginx"],
+        id: "spark",
+        name: "Spark",
+        category: "语言&运行时",
+        default_port: 8080,
+        binaries: &["spark-submit", "spark-shell"],
+        version_args: &["--version"],
+        service_names: &["spark-master", "spark"],
     },
     ServiceProbe {
-        id: "elasticsearch",
-        name: "Elasticsearch",
-        category: "搜索引擎",
-        default_port: 9200,
-        binaries: &["elasticsearch"],
+        id: "hadoop",
+        name: "Hadoop",
+        category: "语言&运行时",
+        default_port: 9870,
+        binaries: &["hadoop"],
+        version_args: &["version"],
+        service_names: &["hadoop-hdfs-namenode", "hadoop"],
+    },
+    ServiceProbe {
+        id: "minio",
+        name: "MinIO",
+        category: "对象存储",
+        default_port: 9000,
+        binaries: &["minio"],
         version_args: &["--version"],
-        service_names: &["elasticsearch-service-x64", "elasticsearch"],
+        service_names: &["MinIO", "minio"],
     },
 ];
 
 const DEV_ENV_KEYS: &[&str] = &[
     "JAVA_HOME",
-    "GOROOT",
-    "GOPATH",
-    "CARGO_HOME",
-    "RUSTUP_HOME",
     "NODE_HOME",
     "NVM_HOME",
     "PYTHONPATH",
     "VIRTUAL_ENV",
+    "DOTNET_ROOT",
+    "GOROOT",
+    "GOPATH",
+    "CARGO_HOME",
+    "RUSTUP_HOME",
+    "FLUTTER_HOME",
     "DOCKER_HOST",
+    "MYSQL_HOME",
+    "PGDATA",
+    "HADOOP_HOME",
+    "SPARK_HOME",
+    "HBASE_HOME",
+    "MINIO_ROOT_USER",
     "HTTP_PROXY",
     "HTTPS_PROXY",
     "NO_PROXY",
-    "MYSQL_HOME",
-    "PGDATA",
 ];
 
 fn main() {
@@ -195,7 +217,7 @@ fn handle_scan_runtimes(id: &str) -> String {
             }
         }
         let (installed, version, bin_path) = if let Some(path) = found_path {
-            let ver = run_version_cmd(&path, probe.version_args);
+            let ver = run_version_cmd(&path, probe.version_args, probe.id);
             (true, ver, path.to_string_lossy().to_string())
         } else {
             (false, String::new(), String::new())
@@ -234,7 +256,7 @@ fn handle_list_services(id: &str) -> String {
         }
         let running = is_local_port_open(probe.default_port);
         let (installed, version, bin_path) = if let Some(path) = found_path {
-            let ver = run_version_cmd(&path, probe.version_args);
+            let ver = run_version_cmd(&path, probe.version_args, probe.id);
             (true, ver, path.to_string_lossy().to_string())
         } else {
             (running, String::new(), String::new())
@@ -311,7 +333,7 @@ fn handle_control_service(id: &str, raw_json: &str) -> String {
 
 fn run_os_service_op(service_name: &str, op: &str) -> Result<String, String> {
     if cfg!(target_os = "windows") {
-        let mut run_net = |verb: &str| -> Result<String, String> {
+        let run_net = |verb: &str| -> Result<String, String> {
             let mut cmd = Command::new("net");
             cmd.args([verb, service_name]);
             #[cfg(target_os = "windows")]
@@ -446,7 +468,7 @@ fn find_in_path(bin: &str) -> Option<PathBuf> {
     None
 }
 
-fn run_version_cmd(bin: &Path, args: &[&str]) -> String {
+fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str) -> String {
     let mut cmd = Command::new(bin);
     cmd.args(args);
     #[cfg(target_os = "windows")]
@@ -457,22 +479,82 @@ fn run_version_cmd(bin: &Path, args: &[&str]) -> String {
         Ok(out) => {
             let stdout = String::from_utf8_lossy(&out.stdout);
             let stderr = String::from_utf8_lossy(&out.stderr);
-            let combined = if !stdout.trim().is_empty() {
-                stdout.as_ref()
-            } else {
-                stderr.as_ref()
-            };
-            combined
-                .lines()
-                .find(|l| !l.trim().is_empty())
-                .unwrap_or("")
-                .trim()
-                .chars()
-                .take(120)
-                .collect()
+            let combined = format!("{}\n{}", stdout, stderr);
+            extract_clean_version(&combined, probe_id)
         }
         Err(_) => String::new(),
     }
+}
+
+fn extract_clean_version(raw: &str, probe_id: &str) -> String {
+    // Special handling for multi-line banners like Spark ("version 3.5.4") or MinIO ("RELEASE.2025-...")
+    if probe_id == "spark" {
+        for line in raw.lines() {
+            let lower = line.to_lowercase();
+            if let Some(pos) = lower.find("version") {
+                let tail = line[pos + "version".len()..].trim();
+                if let Some(tok) = find_semver_token(tail) {
+                    return tok;
+                }
+            }
+        }
+    }
+    if probe_id == "minio" {
+        for line in raw.lines() {
+            if let Some(pos) = line.find("RELEASE.") {
+                let token: String = line[pos..]
+                    .chars()
+                    .take_while(|c| !c.is_whitespace() && *c != '(')
+                    .collect();
+                if !token.is_empty() {
+                    return token;
+                }
+            }
+        }
+    }
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(tok) = find_semver_token(trimmed) {
+            return tok;
+        }
+    }
+
+    raw.lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(64)
+        .collect()
+}
+
+fn find_semver_token(line: &str) -> Option<String> {
+    for raw_tok in line.split(|c: char| c.is_whitespace() || c == '"' || c == ',' || c == ';' || c == '(' || c == ')') {
+        let t = raw_tok.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let cleaned = t
+            .strip_prefix("go")
+            .or_else(|| t.strip_prefix('v'))
+            .or_else(|| t.strip_prefix('V'))
+            .unwrap_or(t);
+        let bytes = cleaned.as_bytes();
+        if bytes.len() >= 3 && bytes[0].is_ascii_digit() && cleaned.contains('.') {
+            let valid: String = cleaned
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
+                .collect();
+            if valid.contains('.') && valid.chars().any(|c| c.is_ascii_digit()) {
+                return Some(valid);
+            }
+        }
+    }
+    None
 }
 
 fn extract_json_str(json: &str, key: &str) -> Option<String> {

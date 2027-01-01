@@ -16,7 +16,7 @@
     }
     .wrap {
       display: flex; flex-direction: column; height: 100vh;
-      padding: 18px 22px 14px; gap: 14px; max-width: 1280px; margin: 0 auto;
+      padding: 18px 22px 14px; gap: 14px; max-width: 1320px; margin: 0 auto;
     }
     .header {
       display: flex; align-items: center; justify-content: space-between;
@@ -27,7 +27,6 @@
       width: 40px; height: 40px; border-radius: 12px;
       background: var(--dt-primary, #2563EB); color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-size: 18px; font-weight: 700;
       box-shadow: 0 4px 12px color-mix(in srgb, var(--dt-primary, #2563EB) 28%, transparent);
     }
     .title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
@@ -36,10 +35,11 @@
 
     .search-box { position: relative; display: flex; align-items: center; }
     .search-icon {
-      position: absolute; left: 10px; font-size: 12px; color: var(--dt-subtle, #94A3B8); pointer-events: none;
+      position: absolute; left: 10px; display: inline-flex;
+      color: var(--dt-subtle, #94A3B8); pointer-events: none;
     }
     .input {
-      height: 34px; padding: 0 12px 0 28px; border-radius: 10px;
+      height: 34px; padding: 0 12px 0 30px; border-radius: 10px;
       border: 1px solid var(--dt-border, #E2E8F0);
       background: var(--dt-surface, #FFFFFF); color: var(--dt-text, #0F172A);
       font-size: 12.5px; outline: none; width: 220px; transition: all .15s;
@@ -98,14 +98,18 @@
     }
     .cat-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .chip {
-      height: 26px; padding: 0 10px; border-radius: 999px;
+      height: 28px; padding: 0 11px; border-radius: 999px;
       border: 1px solid var(--dt-border, #E2E8F0);
       background: var(--dt-surface, #FFFFFF); color: var(--dt-muted, #64748B);
       font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .15s;
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .chip:hover { color: var(--dt-text, #0F172A); border-color: var(--dt-border-strong, #CBD5E1); }
     .chip.active {
       background: var(--dt-primary, #2563EB); border-color: var(--dt-primary, #2563EB); color: #fff;
+    }
+    .chip-count {
+      font-size: 10.5px; opacity: .82; font-variant-numeric: tabular-nums;
     }
 
     .banner {
@@ -115,9 +119,29 @@
     .banner.err { display: flex; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; }
     .banner.ok { display: flex; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; }
 
-    .panel { flex: 1; min-height: 0; overflow: auto; padding-bottom: 14px; }
+    .panel { flex: 1; min-height: 0; overflow: auto; padding-bottom: 16px; }
+
+    .section-group { margin-bottom: 20px; }
+    .section-group:last-child { margin-bottom: 0; }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 10px; padding: 0 2px;
+    }
+    .section-title-wrap { display: flex; align-items: center; gap: 8px; }
+    .section-icon {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: var(--dt-primary-soft, #EFF6FF); color: var(--dt-primary, #2563EB);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .section-title { font-size: 13.5px; font-weight: 700; color: var(--dt-text, #0F172A); }
+    .section-count {
+      font-size: 11px; font-weight: 600; color: var(--dt-muted, #64748B);
+      background: var(--dt-surface, #FFFFFF); border: 1px solid var(--dt-border, #E2E8F0);
+      padding: 1px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
+    }
+
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
       gap: 12px;
     }
     .card {
@@ -137,7 +161,7 @@
     .logo-badge {
       width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      font-size: 13.5px; font-weight: 800; color: #fff; letter-spacing: -0.02em;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
     .card-name { font-size: 15px; font-weight: 700; color: var(--dt-text, #0F172A); }
     .card-sub { font-size: 11.5px; color: var(--dt-muted, #64748B); margin-top: 2px; }
@@ -150,7 +174,7 @@
     }
     .cur-ver-label { font-size: 11.5px; color: var(--dt-muted, #64748B); font-weight: 500; }
     .cur-ver-value {
-      font-size: 14px; font-weight: 700; color: var(--dt-text, #0F172A);
+      font-size: 13.5px; font-weight: 700; color: var(--dt-text, #0F172A);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-variant-numeric: tabular-nums;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -177,6 +201,7 @@
       border: 1px solid var(--dt-border, #E2E8F0);
       background: var(--dt-surface-soft, #F8FAFC); color: var(--dt-text, #0F172A);
       font-size: 12.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .back-btn:hover { border-color: var(--dt-primary, #2563EB); color: var(--dt-primary, #2563EB); }
 
@@ -230,7 +255,7 @@
     }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      width: 400px; max-width: 92vw; height: 100%;
+      width: 410px; max-width: 92vw; height: 100%;
       background: var(--dt-surface, #FFFFFF);
       border-left: 1px solid var(--dt-border, #E2E8F0);
       box-shadow: -12px 0 36px rgba(15, 23, 42, 0.16);
@@ -247,7 +272,7 @@
     .drawer-close {
       width: 30px; height: 30px; border-radius: 8px; border: none;
       background: var(--dt-surface-soft, #F8FAFC); color: var(--dt-muted, #64748B);
-      font-size: 16px; cursor: pointer;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
     .drawer-close:hover { background: var(--dt-border, #E2E8F0); color: var(--dt-text, #0F172A); }
     .drawer-body {
@@ -328,7 +353,7 @@
         </div>
         <div>
           <h1 class="title">软件环境管理</h1>
-          <div class="sub">聚焦当前版本与版本管理 · 本地服务 · PATH 与环境变量</div>
+          <div class="sub">语言&amp;运行时 · 数据库服务器 · 缓存&amp;消息队列 · 对象存储</div>
         </div>
       </div>
       <div class="toolbar">
@@ -338,7 +363,7 @@
               <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
             </svg>
           </span>
-          <input id="searchInput" class="input" placeholder="搜索语言、工具或服务..." />
+          <input id="searchInput" class="input" placeholder="搜索环境名称或版本..." />
         </div>
         <button id="refreshBtn" class="btn btn-primary" type="button"></button>
       </div>
@@ -346,7 +371,7 @@
 
     <div class="nav-row" id="navRow">
       <div class="tabs">
-        <button class="tab active" data-tab="runtimes" type="button">语言与工具</button>
+        <button class="tab active" data-tab="runtimes" type="button">环境管理</button>
         <button class="tab" data-tab="services" type="button">本地服务</button>
         <button class="tab" data-tab="path" type="button">PATH 诊断</button>
         <button class="tab" data-tab="envvars" type="button">环境变量</button>
@@ -366,7 +391,7 @@
           <div id="drawerTitle" class="drawer-title">下载新版本</div>
           <div id="drawerSub" class="drawer-sub">选择需要下载安装的官方版本</div>
         </div>
-        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭" style="display:inline-flex;align-items:center;justify-content:center;">
+        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
           </svg>
@@ -380,6 +405,44 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const CATEGORY_ORDER = [
+      "语言&运行时",
+      "数据库服务器",
+      "缓存&消息队列",
+      "对象存储",
+    ];
+
+    // Canonical 19 software environments strictly grouped into the 4 categories
+    const ENV_CATALOG = [
+      // 语言&运行时 (12)
+      { id: "java", name: "Java", category: "语言&运行时", aliases: ["java", "jdk"] },
+      { id: "nodejs", name: "Node.js", category: "语言&运行时", aliases: ["nodejs", "node"] },
+      { id: "python", name: "Python", category: "语言&运行时", aliases: ["python", "python3"] },
+      { id: "dotnet", name: ".NET", category: "语言&运行时", aliases: ["dotnet", ".net"] },
+      { id: "go", name: "Go", category: "语言&运行时", aliases: ["go", "golang"] },
+      { id: "rust", name: "Rust", category: "语言&运行时", aliases: ["rust", "rustc"] },
+      { id: "flutter", name: "Flutter", category: "语言&运行时", aliases: ["flutter"] },
+      { id: "git", name: "Git", category: "语言&运行时", aliases: ["git"] },
+      { id: "docker", name: "Docker", category: "语言&运行时", aliases: ["docker"] },
+      { id: "php", name: "PHP", category: "语言&运行时", aliases: ["php"] },
+      { id: "spark", name: "Spark", category: "语言&运行时", aliases: ["spark"] },
+      { id: "hadoop", name: "Hadoop", category: "语言&运行时", aliases: ["hadoop"] },
+      // 数据库服务器 (4)
+      { id: "mysql", name: "MySQL", category: "数据库服务器", aliases: ["mysql"] },
+      { id: "pgsql", name: "PostgreSQL", category: "数据库服务器", aliases: ["pgsql", "postgresql", "postgres"] },
+      { id: "mongodb", name: "MongoDB", category: "数据库服务器", aliases: ["mongodb", "mongo"] },
+      { id: "hbase", name: "HBase", category: "数据库服务器", aliases: ["hbase"] },
+      // 缓存&消息队列 (2)
+      { id: "redis", name: "Redis", category: "缓存&消息队列", aliases: ["redis"] },
+      { id: "rabbitmq", name: "RabbitMQ", category: "缓存&消息队列", aliases: ["rabbitmq"] },
+      // 对象存储 (1)
+      { id: "minio", name: "MinIO", category: "对象存储", aliases: ["minio"] },
+    ];
+
+    const SERVICE_IDS = new Set([
+      "mysql", "pgsql", "mongodb", "hbase", "redis", "rabbitmq", "spark", "hadoop", "minio",
+    ]);
+
     const state = {
       tab: "runtimes",
       query: "",
@@ -402,33 +465,44 @@
       download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
     };
 
+    const CATEGORY_SVG = {
+      "语言&运行时": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+      "数据库服务器": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>',
+      "缓存&消息队列": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      "对象存储": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+    };
+
     const BRAND_SVG = {
-      node: { color: "#16A34A", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 9.5v5l6-5v5"/></svg>' },
+      java: { color: "#C2410C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a3 3 0 0 1 0 6h-1"/><path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3M5 21h12"/></svg>' },
+      nodejs: { color: "#16A34A", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 9.5v5l6-5v5"/></svg>' },
       python: { color: "#2563EB", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-2.8 0-3.5 1.2-3.5 3v2h7v1H7.5C5.6 9 4 10.6 4 12.5S5.6 16 7.5 16H9v-2c0-1.7 1.3-3 3-3h4c1.7 0 3-1.3 3-3V6c0-1.8-1.2-3-7-3Z"/><path d="M12 21c2.8 0 3.5-1.2 3.5-3v-2h-7v-1h8c1.9 0 3.5-1.6 3.5-3.5S18.4 8 16.5 8H15v2c0 1.7-1.3 3-3 3H8c-1.7 0-3 1.3-3 3v2c0 1.8 1.2 3 7 3Z"/></svg>' },
+      dotnet: { color: "#6D28D9", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="15" r="1.4" fill="#fff"/><path d="M10 16V8l5 8V8"/><path d="M18 8h3M18 12h2.5M18 16h3"/></svg>' },
       go: { color: "#0891B2", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h4M2 13h3M10 10h4a2 2 0 1 1 0 4h-2a2 2 0 1 1 0-4"/><circle cx="19" cy="12" r="3"/></svg>' },
       rust: { color: "#EA580C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>' },
-      java: { color: "#B45309", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a3 3 0 0 1 0 6h-1"/><path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3M5 21h12"/></svg>' },
+      flutter: { color: "#0284C7", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3 5 12l3 3 12-12h-6Z"/><path d="m11 18 3 3h6l-6-6 6-6h-6l-6 6 3 3Z"/></svg>' },
       git: { color: "#F97316", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2M12 13.5v2"/></svg>' },
-      docker: { color: "#0284C7", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="9" width="3.5" height="3.5" rx=".4"/><rect x="13" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="4.5" width="3.5" height="3.5" rx=".4"/><path d="M2 13.5h17c1.5 0 2.5-.8 3-2 0 4.8-3.4 8-8.8 8C7.6 19.5 3.4 17.2 2 13.5Z"/></svg>' },
-      pnpm: { color: "#D97706", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="5" height="5"/><rect x="9.5" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/><rect x="9.5" y="9.5" width="5" height="5"/><rect x="16" y="9.5" width="5" height="5"/><rect x="3" y="16" width="5" height="5"/><rect x="9.5" y="16" width="5" height="5"/><rect x="16" y="16" width="5" height="5"/></svg>' },
-      php: { color: "#6366F1", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="6"/><path d="M8 14v-4h1.5a1 1 0 1 1 0 2H8M12 14v-4M12 12h2M14 14v-4M16.5 14v-4H18a1 1 0 1 1 0 2h-1.5"/></svg>' },
+      docker: { color: "#0369A1", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="9" width="3.5" height="3.5" rx=".4"/><rect x="13" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="4.5" width="3.5" height="3.5" rx=".4"/><path d="M2 13.5h17c1.5 0 2.5-.8 3-2 0 4.8-3.4 8-8.8 8C7.6 19.5 3.4 17.2 2 13.5Z"/></svg>' },
+      php: { color: "#4F46E5", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="6"/><path d="M7.5 14v-4H9a1 1 0 1 1 0 2H7.5M11.5 14v-4M11.5 12h2M13.5 14v-4M16 14v-4h1.5a1 1 0 1 1 0 2H16"/></svg>' },
+      spark: { color: "#D97706", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 14.6 9l6.9.6-5.2 4.5 1.6 6.8L12 17.3 6.1 20.9l1.6-6.8-5.2-4.5L9.4 9 12 2.5Z"/></svg>' },
+      hadoop: { color: "#CA8A04", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.2"/><rect x="15" y="4" width="6" height="6" rx="1.2"/><rect x="9" y="14" width="6" height="6" rx="1.2"/><path d="M6 10v2.5a1.5 1.5 0 0 0 1.5 1.5H12M18 10v2.5a1.5 1.5 0 0 1-1.5 1.5H12"/></svg>' },
       mysql: { color: "#0284C7", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>' },
-      postgres: { color: "#1D4ED8", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>' },
-      redis: { color: "#DC2626", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 7.5 12 12 3 7.5 12 3"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>' },
+      pgsql: { color: "#1D4ED8", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/><path d="M12 9v9"/></svg>' },
       mongodb: { color: "#15803D", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8 6 7 10 7 13a5 5 0 0 0 10 0c0-3-1-7-5-11Z"/><path d="M12 11v11"/></svg>' },
-      nginx: { color: "#16A34A", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 16V8l6 8V8"/></svg>' },
+      hbase: { color: "#0F766E", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/><path d="M8 4v16M16 4v16"/></svg>' },
+      redis: { color: "#DC2626", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 7.5 12 12 3 7.5 12 3"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>' },
       rabbitmq: { color: "#EA580C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-7V4a1 1 0 0 0-2 0v5H7V4a1 1 0 0 0-2 0Z"/><rect x="14" y="13" width="3" height="3" rx=".5"/></svg>' },
+      minio: { color: "#BE123C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>' },
       default: { color: "#475569", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>' },
     };
 
-    function setRefreshLabel(busy) {
-      $("refreshBtn").innerHTML = busy ? "刷新中..." : SVG_UI.refresh + "<span>刷新</span>";
-      $("refreshBtn").disabled = Boolean(busy);
-    }
-
-    // Curated downloadable versions catalog for the slide-over drawer
     const VERSION_CATALOG = {
-      node: [
+      java: [
+        { version: "21.0.6", tag: "LTS", note: "推荐长期支持版 (Temurin)", url: "https://adoptium.net/temurin/releases/?version=21" },
+        { version: "17.0.14", tag: "LTS", note: "企业主流生产分支", url: "https://adoptium.net/temurin/releases/?version=17" },
+        { version: "23.0.2", tag: "Latest", note: "最新特性版", url: "https://adoptium.net/temurin/releases/?version=23" },
+        { version: "8u442", tag: "LTS", note: "经典项目兼容版", url: "https://adoptium.net/temurin/releases/?version=8" },
+      ],
+      nodejs: [
         { version: "22.14.0", tag: "LTS", note: "推荐长期支持版", url: "https://nodejs.org/dist/v22.14.0/" },
         { version: "20.18.3", tag: "LTS", note: "稳定兼容分支", url: "https://nodejs.org/dist/v20.18.3/" },
         { version: "23.7.0", tag: "Current", note: "最新特性预览版", url: "https://nodejs.org/dist/v23.7.0/" },
@@ -440,6 +514,11 @@
         { version: "3.11.11", tag: "LTS", note: "常用生产版本", url: "https://www.python.org/downloads/release/python-31111/" },
         { version: "3.10.16", tag: "旧项目", note: "AI 框架常用分支", url: "https://www.python.org/downloads/release/python-31016/" },
       ],
+      dotnet: [
+        { version: "9.0.200", tag: "STS", note: "最新 .NET 9 SDK", url: "https://dotnet.microsoft.com/download/dotnet/9.0" },
+        { version: "8.0.406", tag: "LTS", note: "推荐长期支持版", url: "https://dotnet.microsoft.com/download/dotnet/8.0" },
+        { version: "6.0.428", tag: "旧项目", note: "传统项目维护版", url: "https://dotnet.microsoft.com/download/dotnet/6.0" },
+      ],
       go: [
         { version: "1.24.0", tag: "Latest", note: "最新稳定版", url: "https://go.dev/dl/" },
         { version: "1.23.6", tag: "推荐", note: "稳定生产分支", url: "https://go.dev/dl/" },
@@ -450,57 +529,74 @@
         { version: "1.84.1", tag: "Stable", note: "稳定版", url: "https://releases.rs/" },
         { version: "1.83.0", tag: "Stable", note: "历史常用版", url: "https://releases.rs/" },
       ],
-      java: [
-        { version: "21.0.6", tag: "LTS", note: "推荐长期支持版", url: "https://adoptium.net/temurin/releases/?version=21" },
-        { version: "17.0.14", tag: "LTS", note: "企业主流分支", url: "https://adoptium.net/temurin/releases/?version=17" },
-        { version: "23.0.2", tag: "Latest", note: "最新特性版", url: "https://adoptium.net/temurin/releases/?version=23" },
-        { version: "8u442", tag: "LTS", note: "经典兼容版", url: "https://adoptium.net/temurin/releases/?version=8" },
+      flutter: [
+        { version: "3.29.0", tag: "Stable", note: "最新稳定通道", url: "https://docs.flutter.dev/release/archive" },
+        { version: "3.27.4", tag: "推荐", note: "广泛验证的稳定版", url: "https://docs.flutter.dev/release/archive" },
+        { version: "3.24.5", tag: "维护版", note: "旧插件兼容分支", url: "https://docs.flutter.dev/release/archive" },
       ],
       git: [
         { version: "2.48.1", tag: "Latest", note: "官方最新稳定版", url: "https://git-scm.com/downloads" },
         { version: "2.47.2", tag: "推荐", note: "稳定分支", url: "https://git-scm.com/downloads" },
       ],
-      pnpm: [
-        { version: "10.2.0", tag: "Latest", note: "最新稳定版", url: "https://pnpm.io/installation" },
-        { version: "9.15.4", tag: "推荐", note: "稳定兼容版", url: "https://pnpm.io/installation" },
-      ],
       docker: [
         { version: "27.5.1", tag: "Latest", note: "Docker Desktop 稳定版", url: "https://www.docker.com/products/docker-desktop/" },
+        { version: "26.1.4", tag: "维护版", note: "稳定兼容版", url: "https://docs.docker.com/engine/release-notes/26.1/" },
       ],
       php: [
-        { version: "8.4.3", tag: "Latest", note: "最新稳定版", url: "https://www.php.net/downloads.php" },
-        { version: "8.3.16", tag: "推荐", note: "主流稳定分支", url: "https://www.php.net/downloads.php" },
+        { version: "8.4.4", tag: "Latest", note: "最新稳定版", url: "https://www.php.net/downloads.php" },
+        { version: "8.3.17", tag: "推荐", note: "主流生产分支", url: "https://www.php.net/downloads.php" },
+        { version: "8.2.27", tag: "维护版", note: "兼容分支", url: "https://www.php.net/downloads.php" },
+      ],
+      spark: [
+        { version: "3.5.4", tag: "推荐", note: "Apache Spark 3.5 稳定版", url: "https://spark.apache.org/downloads.html" },
+        { version: "3.4.4", tag: "维护版", note: "3.4 维护分支", url: "https://spark.apache.org/downloads.html" },
+      ],
+      hadoop: [
+        { version: "3.4.1", tag: "Latest", note: "Apache Hadoop 最新稳定版", url: "https://hadoop.apache.org/releases.html" },
+        { version: "3.3.6", tag: "推荐", note: "生态兼容性最佳", url: "https://hadoop.apache.org/releases.html" },
+      ],
+      mysql: [
+        { version: "8.4.4", tag: "LTS", note: "MySQL 8.4 长期支持版", url: "https://dev.mysql.com/downloads/mysql/" },
+        { version: "8.0.41", tag: "推荐", note: "企业主流稳定版", url: "https://dev.mysql.com/downloads/mysql/8.0.html" },
+        { version: "5.7.44", tag: "旧项目", note: "历史项目兼容版", url: "https://downloads.mysql.com/archives/community/" },
+      ],
+      pgsql: [
+        { version: "17.3", tag: "Latest", note: "PostgreSQL 最新稳定版", url: "https://www.postgresql.org/download/" },
+        { version: "16.7", tag: "推荐", note: "主流生产稳定版", url: "https://www.postgresql.org/download/" },
+        { version: "15.11", tag: "维护版", note: "长期维护分支", url: "https://www.postgresql.org/download/" },
+      ],
+      mongodb: [
+        { version: "8.0.4", tag: "Latest", note: "MongoDB Community 最新版", url: "https://www.mongodb.com/try/download/community" },
+        { version: "7.0.16", tag: "推荐", note: "主流稳定生产版", url: "https://www.mongodb.com/try/download/community" },
+        { version: "6.0.20", tag: "维护版", note: "兼容分支", url: "https://www.mongodb.com/try/download/community" },
+      ],
+      hbase: [
+        { version: "2.6.1", tag: "Latest", note: "Apache HBase 最新稳定版", url: "https://hbase.apache.org/downloads.html" },
+        { version: "2.5.10", tag: "推荐", note: "2.5 稳定生产分支", url: "https://hbase.apache.org/downloads.html" },
+      ],
+      redis: [
+        { version: "7.4.2", tag: "Latest", note: "Redis 最新功能版", url: "https://redis.io/downloads/" },
+        { version: "7.2.7", tag: "推荐", note: "稳定主流生产版", url: "https://redis.io/downloads/" },
+        { version: "6.2.17", tag: "维护版", note: "经典稳定分支", url: "https://redis.io/downloads/" },
+      ],
+      rabbitmq: [
+        { version: "4.0.6", tag: "Latest", note: "RabbitMQ 4.x 最新版", url: "https://www.rabbitmq.com/docs/download" },
+        { version: "3.13.7", tag: "推荐", note: "3.13 主流稳定版", url: "https://www.rabbitmq.com/docs/download" },
+      ],
+      minio: [
+        { version: "RELEASE.2025-02-07", tag: "Latest", note: "MinIO Server 最新发行版", url: "https://min.io/download" },
+        { version: "RELEASE.2024-12-18", tag: "推荐", note: "稳定兼容版本", url: "https://dl.min.io/server/minio/release/" },
       ],
     };
 
-    function getCatalogForRuntime(rt) {
-      const key = String(rt.id || rt.name || "").toLowerCase();
-      for (const [k, list] of Object.entries(VERSION_CATALOG)) {
-        if (key.includes(k)) return list;
-      }
-      return [
-        { version: "Latest Stable", tag: "官方", note: "前往官方下载最新稳定版", url: "https://www.bing.com/search?q=" + encodeURIComponent(rt.name + " official download") },
-      ];
+    function setRefreshLabel(busy) {
+      $("refreshBtn").innerHTML = busy ? "刷新中..." : SVG_UI.refresh + "<span>刷新</span>";
+      $("refreshBtn").disabled = Boolean(busy);
     }
 
-    function badgeInfo(name, id) {
-      const key = String(id || name || "").toLowerCase();
-      if (key.includes("node")) return BRAND_SVG.node;
-      if (key.includes("python") || key.includes("pip")) return BRAND_SVG.python;
-      if (key.includes("go")) return BRAND_SVG.go;
-      if (key.includes("rust") || key.includes("cargo")) return BRAND_SVG.rust;
-      if (key.includes("java") || key.includes("jdk")) return BRAND_SVG.java;
-      if (key.includes("git")) return BRAND_SVG.git;
-      if (key.includes("docker")) return BRAND_SVG.docker;
-      if (key.includes("pnpm") || key.includes("npm")) return BRAND_SVG.pnpm;
-      if (key.includes("php")) return BRAND_SVG.php;
-      if (key.includes("mysql") || key.includes("mariadb")) return BRAND_SVG.mysql;
-      if (key.includes("postgres")) return BRAND_SVG.postgres;
-      if (key.includes("redis")) return BRAND_SVG.redis;
-      if (key.includes("mongo")) return BRAND_SVG.mongodb;
-      if (key.includes("nginx")) return BRAND_SVG.nginx;
-      if (key.includes("rabbit")) return BRAND_SVG.rabbitmq;
-      return BRAND_SVG.default;
+    function badgeInfo(id) {
+      const key = String(id || "").toLowerCase();
+      return BRAND_SVG[key] || BRAND_SVG.default;
     }
 
     let toastTimer = null;
@@ -537,14 +633,52 @@
       return parsed?.result ?? parsed;
     }
 
+    // Build canonical 19-item list by merging backend scan_runtimes & list_services results
+    function getMergedEnvs() {
+      const detectedMap = new Map();
+      const rawRuntimes = state.runtimesData?.runtimes || [];
+      const rawServices = state.servicesData?.services || [];
+      for (const item of [...rawRuntimes, ...rawServices]) {
+        const key = String(item.id || "").toLowerCase();
+        if (item.version && !detectedMap.has(key)) {
+          detectedMap.set(key, item.version);
+        }
+      }
+      return ENV_CATALOG.map((def) => {
+        let version = "";
+        for (const alias of def.aliases) {
+          if (detectedMap.has(alias)) {
+            version = detectedMap.get(alias);
+            break;
+          }
+        }
+        return {
+          id: def.id,
+          name: def.name,
+          category: def.category,
+          version,
+        };
+      });
+    }
+
     async function loadTab(tab) {
       showBanner("");
       setRefreshLabel(true);
       try {
-        if (tab === "runtimes") state.runtimesData = await callRust("scan_runtimes");
-        else if (tab === "services") state.servicesData = await callRust("list_services");
-        else if (tab === "path") state.pathData = await callRust("check_path_entries");
-        else if (tab === "envvars") state.envVarsData = await callRust("get_env_vars");
+        if (tab === "runtimes") {
+          const [rt, sv] = await Promise.all([
+            callRust("scan_runtimes"),
+            callRust("list_services").catch(() => null),
+          ]);
+          state.runtimesData = rt;
+          if (sv) state.servicesData = sv;
+        } else if (tab === "services") {
+          state.servicesData = await callRust("list_services");
+        } else if (tab === "path") {
+          state.pathData = await callRust("check_path_entries");
+        } else if (tab === "envvars") {
+          state.envVarsData = await callRust("get_env_vars");
+        }
       } catch (e) {
         showBanner("插件后端调用失败: " + (e?.message || e), "err");
       } finally {
@@ -572,8 +706,10 @@
     function openDownloadDrawer(rt) {
       state.drawerOpen = true;
       $("drawerTitle").textContent = "下载 " + rt.name + " 新版本";
-      $("drawerSub").textContent = "当前版本：" + (rt.version || "未检测");
-      const items = getCatalogForRuntime(rt);
+      $("drawerSub").textContent = "当前版本：" + (rt.version || "暂无");
+      const items = VERSION_CATALOG[rt.id] || [
+        { version: "Latest Stable", tag: "官方", note: "前往官方下载最新稳定版", url: "https://www.bing.com/search?q=" + encodeURIComponent(rt.name + " official download") },
+      ];
       $("drawerBody").innerHTML = items
         .map(
           (item) =>
@@ -581,7 +717,7 @@
               '<div>' +
                 '<div class="dl-ver">' +
                   '<span>' + esc(item.version) + '</span>' +
-                  '<span class="badge ' + (item.tag === "LTS" || item.tag === "推荐" ? "ok" : "run") + '">' + esc(item.tag) + '</span>' +
+                  '<span class="badge ' + (item.tag === "LTS" || item.tag === "推荐" || item.tag === "Stable" ? "ok" : "run") + '">' + esc(item.tag) + '</span>' +
                 '</div>' +
                 '<div class="dl-meta">' + esc(item.note) + '</div>' +
               '</div>' +
@@ -613,6 +749,30 @@
       }
     }
 
+    function renderEnvCard(r) {
+      const bi = badgeInfo(r.id);
+      return (
+        '<div class="card">' +
+          '<div class="card-top">' +
+            '<div class="card-head-left">' +
+              '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
+              '<div style="min-width:0;">' +
+                '<div class="card-name">' + esc(r.name) + '</div>' +
+                '<div class="card-sub">' + esc(r.category) + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cur-ver-box">' +
+            '<span class="cur-ver-label">当前版本</span>' +
+            '<span class="cur-ver-value ' + (r.version ? "" : "empty-ver") + '">' + esc(r.version || "暂无") + '</span>' +
+          '</div>' +
+          '<div class="card-footer">' +
+            '<button class="btn btn-sm btn-primary" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.arrowRight + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     function render() {
       const q = state.query.trim().toLowerCase();
       const catBar = $("catBar");
@@ -620,9 +780,9 @@
       const navRow = $("navRow");
       const searchBox = $("searchBox");
 
-      // Version List Detail Sub-View for a Runtime
+      // Version List Detail Sub-View
       if (state.tab === "runtimes" && state.managingRuntimeId) {
-        const all = state.runtimesData?.runtimes || [];
+        const all = getMergedEnvs();
         const rt = all.find((r) => r.id === state.managingRuntimeId);
         if (!rt) {
           state.managingRuntimeId = null;
@@ -631,19 +791,17 @@
         navRow.style.display = "none";
         searchBox.style.display = "none";
 
-        const bi = badgeInfo(rt.name, rt.id);
-        const localVersions = rt.version
-          ? [{ version: rt.version, current: true }]
-          : [];
+        const bi = badgeInfo(rt.id);
+        const localVersions = rt.version ? [{ version: rt.version, current: true }] : [];
 
         panel.innerHTML =
           '<div class="detail-head">' +
             '<div class="detail-left">' +
-              '<button id="backToListBtn" class="back-btn" type="button" style="display:inline-flex;align-items:center;gap:5px;">' + SVG_UI.arrowLeft + '<span>返回</span></button>' +
+              '<button id="backToListBtn" class="back-btn" type="button">' + SVG_UI.arrowLeft + '<span>返回</span></button>' +
               '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
               '<div>' +
                 '<div class="card-name" style="font-size:17px;">' + esc(rt.name) + ' 版本管理</div>' +
-                '<div class="card-sub">当前版本：<span class="mono" style="color:var(--dt-text);font-weight:700;">' + esc(rt.version || "暂无") + '</span></div>' +
+                '<div class="card-sub">' + esc(rt.category) + ' · 当前版本：<span class="mono" style="color:var(--dt-text);font-weight:700;">' + esc(rt.version || "暂无") + '</span></div>' +
               '</div>' +
             '</div>' +
             '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
@@ -682,16 +840,25 @@
       searchBox.style.display = "flex";
 
       if (state.tab === "runtimes") {
-        const d = state.runtimesData;
-        if (!d) {
+        if (!state.runtimesData) {
           catBar.innerHTML = "";
           panel.innerHTML = '<div class="empty">正在读取当前环境版本...</div>';
           return;
         }
-        const all = d.runtimes || [];
-        const cats = ["全部", ...Array.from(new Set(all.map((r) => r.category).filter(Boolean)))];
-        catBar.innerHTML = cats
-          .map((c) => '<button class="chip ' + (state.selectedCat === c ? "active" : "") + '" data-cat="' + esc(c) + '" type="button">' + esc(c) + '</button>')
+        const all = getMergedEnvs();
+        const catCounts = { "全部": all.length };
+        for (const c of CATEGORY_ORDER) {
+          catCounts[c] = all.filter((r) => r.category === c).length;
+        }
+        const chips = ["全部", ...CATEGORY_ORDER];
+        catBar.innerHTML = chips
+          .map(
+            (c) =>
+              '<button class="chip ' + (state.selectedCat === c ? "active" : "") + '" data-cat="' + esc(c) + '" type="button">' +
+                '<span>' + esc(c) + '</span>' +
+                '<span class="chip-count">' + catCounts[c] + '</span>' +
+              '</button>'
+          )
           .join("");
         catBar.querySelectorAll("[data-cat]").forEach((b) => {
           b.onclick = () => { state.selectedCat = b.dataset.cat; render(); };
@@ -702,42 +869,37 @@
           if (!q) return true;
           return (
             r.name.toLowerCase().includes(q) ||
-            (r.category || "").toLowerCase().includes(q) ||
+            r.id.toLowerCase().includes(q) ||
+            r.category.toLowerCase().includes(q) ||
             (r.version || "").toLowerCase().includes(q)
           );
         });
         if (!list.length) {
-          panel.innerHTML = '<div class="empty">暂无匹配的语言或工具</div>';
+          panel.innerHTML = '<div class="empty">暂无匹配的软件环境</div>';
           return;
         }
-        panel.innerHTML =
-          '<div class="grid">' +
-          list
-            .map((r) => {
-              const bi = badgeInfo(r.name, r.id);
-              return (
-                '<div class="card">' +
-                  '<div class="card-top">' +
-                    '<div class="card-head-left">' +
-                      '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
-                      '<div style="min-width:0;">' +
-                        '<div class="card-name">' + esc(r.name) + '</div>' +
-                        '<div class="card-sub">' + esc(r.category || "-") + '</div>' +
-                      '</div>' +
-                    '</div>' +
+
+        if (state.selectedCat === "全部") {
+          const sectionsHtml = CATEGORY_ORDER.map((cat) => {
+            const group = list.filter((r) => r.category === cat);
+            if (!group.length) return "";
+            return (
+              '<section class="section-group">' +
+                '<div class="section-head">' +
+                  '<div class="section-title-wrap">' +
+                    '<span class="section-icon">' + (CATEGORY_SVG[cat] || "") + '</span>' +
+                    '<span class="section-title">' + esc(cat) + '</span>' +
+                    '<span class="section-count">' + group.length + '</span>' +
                   '</div>' +
-                  '<div class="cur-ver-box">' +
-                    '<span class="cur-ver-label">当前版本</span>' +
-                    '<span class="cur-ver-value ' + (r.version ? "" : "empty-ver") + '">' + esc(r.version || "暂无") + '</span>' +
-                  '</div>' +
-                  '<div class="card-footer">' +
-                    '<button class="btn btn-sm btn-primary" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.arrowRight + '</button>' +
-                  '</div>' +
-                '</div>'
-              );
-            })
-            .join("") +
-          "</div>";
+                '</div>' +
+                '<div class="grid">' + group.map(renderEnvCard).join("") + '</div>' +
+              '</section>'
+            );
+          }).join("");
+          panel.innerHTML = sectionsHtml;
+        } else {
+          panel.innerHTML = '<div class="grid">' + list.map(renderEnvCard).join("") + '</div>';
+        }
 
         panel.querySelectorAll("[data-manage]").forEach((b) => {
           b.onclick = () => {
@@ -752,7 +914,12 @@
           panel.innerHTML = '<div class="empty">正在探测本地服务...</div>';
           return;
         }
-        const all = d.services || [];
+        const raw = (d.services || []).map((s) => {
+          const normId = s.id === "postgresql" ? "pgsql" : s.id;
+          const def = ENV_CATALOG.find((e) => e.id === normId);
+          return def ? { ...s, id: def.id, name: def.name, category: def.category } : s;
+        });
+        const all = raw.filter((s) => SERVICE_IDS.has(s.id));
         const list = all.filter((s) => {
           if (!q) return true;
           return (
@@ -761,11 +928,15 @@
             String(s.port).includes(q)
           );
         });
+        if (!list.length) {
+          panel.innerHTML = '<div class="empty">暂无匹配的本地服务</div>';
+          return;
+        }
         panel.innerHTML =
           '<div class="grid">' +
           list
             .map((s) => {
-              const bi = badgeInfo(s.name, s.id);
+              const bi = badgeInfo(s.id);
               return (
                 '<div class="card">' +
                   '<div class="card-top">' +
