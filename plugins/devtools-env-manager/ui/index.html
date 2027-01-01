@@ -1404,7 +1404,8 @@
           for (const rel of releases) {
             const pkg = rel.binaries?.[0]?.package;
             if (!pkg?.link) continue;
-            const ver = rel.version_data?.semver || rel.release_name || String(maj);
+            const rawVer = rel.version_data?.openjdk_version || rel.release_name || String(maj);
+            const ver = String(rawVer).replace(/^jdk-?/i, "").replace(/-LTS$/i, "");
             items.push({
               version: ver,
               tag: ltsSet.has(maj) ? ("JDK " + maj + " LTS") : ("JDK " + maj),
