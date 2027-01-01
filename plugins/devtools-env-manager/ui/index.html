@@ -318,7 +318,14 @@
   <div class="wrap">
     <div class="header">
       <div class="brand">
-        <div class="brand-icon">⚙</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+        </div>
         <div>
           <h1 class="title">软件环境管理</h1>
           <div class="sub">聚焦当前版本与版本管理 · 本地服务 · PATH 与环境变量</div>
@@ -326,10 +333,14 @@
       </div>
       <div class="toolbar">
         <div class="search-box" id="searchBox">
-          <span class="search-icon">⌕</span>
+          <span class="search-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+            </svg>
+          </span>
           <input id="searchInput" class="input" placeholder="搜索语言、工具或服务..." />
         </div>
-        <button id="refreshBtn" class="btn btn-primary" type="button">↻ 刷新</button>
+        <button id="refreshBtn" class="btn btn-primary" type="button"></button>
       </div>
     </div>
 
@@ -355,7 +366,11 @@
           <div id="drawerTitle" class="drawer-title">下载新版本</div>
           <div id="drawerSub" class="drawer-sub">选择需要下载安装的官方版本</div>
         </div>
-        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭">×</button>
+        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭" style="display:inline-flex;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
       <div id="drawerBody" class="drawer-body"></div>
       <div class="drawer-foot">提示：点击「下载」后会打开对应官方下载页面或触发安装源下载。</div>
@@ -380,15 +395,36 @@
 
     const $ = (id) => document.getElementById(id);
 
-    const BRAND_COLORS = {
-      node: "#16A34A", nodejs: "#16A34A", npm: "#DC2626", pnpm: "#D97706",
-      python: "#2563EB", pip: "#2563EB", go: "#0891B2", golang: "#0891B2",
-      rust: "#EA580C", cargo: "#EA580C", java: "#B45309", jdk: "#B45309",
-      maven: "#BE123C", gradle: "#0D9488", git: "#F97316", docker: "#0284C7",
-      php: "#6366F1", dotnet: "#7C3AED", ".net": "#7C3AED", ruby: "#DC2626",
-      mysql: "#0284C7", mariadb: "#0F766E", postgresql: "#1D4ED8", postgres: "#1D4ED8",
-      redis: "#DC2626", mongodb: "#15803D", nginx: "#16A34A", rabbitmq: "#EA580C",
+    const SVG_UI = {
+      refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+      arrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
+      arrowRight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+      download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
     };
+
+    const BRAND_SVG = {
+      node: { color: "#16A34A", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 9.5v5l6-5v5"/></svg>' },
+      python: { color: "#2563EB", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-2.8 0-3.5 1.2-3.5 3v2h7v1H7.5C5.6 9 4 10.6 4 12.5S5.6 16 7.5 16H9v-2c0-1.7 1.3-3 3-3h4c1.7 0 3-1.3 3-3V6c0-1.8-1.2-3-7-3Z"/><path d="M12 21c2.8 0 3.5-1.2 3.5-3v-2h-7v-1h8c1.9 0 3.5-1.6 3.5-3.5S18.4 8 16.5 8H15v2c0 1.7-1.3 3-3 3H8c-1.7 0-3 1.3-3 3v2c0 1.8 1.2 3 7 3Z"/></svg>' },
+      go: { color: "#0891B2", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h4M2 13h3M10 10h4a2 2 0 1 1 0 4h-2a2 2 0 1 1 0-4"/><circle cx="19" cy="12" r="3"/></svg>' },
+      rust: { color: "#EA580C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>' },
+      java: { color: "#B45309", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a3 3 0 0 1 0 6h-1"/><path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3M5 21h12"/></svg>' },
+      git: { color: "#F97316", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2M12 13.5v2"/></svg>' },
+      docker: { color: "#0284C7", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="9" width="3.5" height="3.5" rx=".4"/><rect x="13" y="9" width="3.5" height="3.5" rx=".4"/><rect x="8.5" y="4.5" width="3.5" height="3.5" rx=".4"/><path d="M2 13.5h17c1.5 0 2.5-.8 3-2 0 4.8-3.4 8-8.8 8C7.6 19.5 3.4 17.2 2 13.5Z"/></svg>' },
+      pnpm: { color: "#D97706", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="5" height="5"/><rect x="9.5" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/><rect x="9.5" y="9.5" width="5" height="5"/><rect x="16" y="9.5" width="5" height="5"/><rect x="3" y="16" width="5" height="5"/><rect x="9.5" y="16" width="5" height="5"/><rect x="16" y="16" width="5" height="5"/></svg>' },
+      php: { color: "#6366F1", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="6"/><path d="M8 14v-4h1.5a1 1 0 1 1 0 2H8M12 14v-4M12 12h2M14 14v-4M16.5 14v-4H18a1 1 0 1 1 0 2h-1.5"/></svg>' },
+      mysql: { color: "#0284C7", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>' },
+      postgres: { color: "#1D4ED8", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>' },
+      redis: { color: "#DC2626", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 7.5 12 12 3 7.5 12 3"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>' },
+      mongodb: { color: "#15803D", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8 6 7 10 7 13a5 5 0 0 0 10 0c0-3-1-7-5-11Z"/><path d="M12 11v11"/></svg>' },
+      nginx: { color: "#16A34A", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M9 16V8l6 8V8"/></svg>' },
+      rabbitmq: { color: "#EA580C", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-7V4a1 1 0 0 0-2 0v5H7V4a1 1 0 0 0-2 0Z"/><rect x="14" y="13" width="3" height="3" rx=".5"/></svg>' },
+      default: { color: "#475569", svg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>' },
+    };
+
+    function setRefreshLabel(busy) {
+      $("refreshBtn").innerHTML = busy ? "刷新中..." : SVG_UI.refresh + "<span>刷新</span>";
+      $("refreshBtn").disabled = Boolean(busy);
+    }
 
     // Curated downloadable versions catalog for the slide-over drawer
     const VERSION_CATALOG = {
@@ -449,13 +485,22 @@
 
     function badgeInfo(name, id) {
       const key = String(id || name || "").toLowerCase();
-      let color = "#475569";
-      for (const [k, c] of Object.entries(BRAND_COLORS)) {
-        if (key.includes(k)) { color = c; break; }
-      }
-      const clean = String(name || "?").trim();
-      const abbr = clean.replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, "").slice(0, 2).toUpperCase() || "?";
-      return { color, abbr };
+      if (key.includes("node")) return BRAND_SVG.node;
+      if (key.includes("python") || key.includes("pip")) return BRAND_SVG.python;
+      if (key.includes("go")) return BRAND_SVG.go;
+      if (key.includes("rust") || key.includes("cargo")) return BRAND_SVG.rust;
+      if (key.includes("java") || key.includes("jdk")) return BRAND_SVG.java;
+      if (key.includes("git")) return BRAND_SVG.git;
+      if (key.includes("docker")) return BRAND_SVG.docker;
+      if (key.includes("pnpm") || key.includes("npm")) return BRAND_SVG.pnpm;
+      if (key.includes("php")) return BRAND_SVG.php;
+      if (key.includes("mysql") || key.includes("mariadb")) return BRAND_SVG.mysql;
+      if (key.includes("postgres")) return BRAND_SVG.postgres;
+      if (key.includes("redis")) return BRAND_SVG.redis;
+      if (key.includes("mongo")) return BRAND_SVG.mongodb;
+      if (key.includes("nginx")) return BRAND_SVG.nginx;
+      if (key.includes("rabbit")) return BRAND_SVG.rabbitmq;
+      return BRAND_SVG.default;
     }
 
     let toastTimer = null;
@@ -494,8 +539,7 @@
 
     async function loadTab(tab) {
       showBanner("");
-      $("refreshBtn").textContent = "刷新中...";
-      $("refreshBtn").disabled = true;
+      setRefreshLabel(true);
       try {
         if (tab === "runtimes") state.runtimesData = await callRust("scan_runtimes");
         else if (tab === "services") state.servicesData = await callRust("list_services");
@@ -504,8 +548,7 @@
       } catch (e) {
         showBanner("插件后端调用失败: " + (e?.message || e), "err");
       } finally {
-        $("refreshBtn").textContent = "↻ 刷新";
-        $("refreshBtn").disabled = false;
+        setRefreshLabel(false);
       }
       render();
     }
@@ -596,14 +639,14 @@
         panel.innerHTML =
           '<div class="detail-head">' +
             '<div class="detail-left">' +
-              '<button id="backToListBtn" class="back-btn" type="button">← 返回</button>' +
-              '<div class="logo-badge" style="background:' + bi.color + ';">' + esc(bi.abbr) + '</div>' +
+              '<button id="backToListBtn" class="back-btn" type="button" style="display:inline-flex;align-items:center;gap:5px;">' + SVG_UI.arrowLeft + '<span>返回</span></button>' +
+              '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
               '<div>' +
                 '<div class="card-name" style="font-size:17px;">' + esc(rt.name) + ' 版本管理</div>' +
                 '<div class="card-sub">当前版本：<span class="mono" style="color:var(--dt-text);font-weight:700;">' + esc(rt.version || "暂无") + '</span></div>' +
               '</div>' +
             '</div>' +
-            '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">↓ 下载新版本</button>' +
+            '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
           '</div>' +
           '<div class="ver-list">' +
             '<div class="ver-list-head">' +
@@ -676,7 +719,7 @@
                 '<div class="card">' +
                   '<div class="card-top">' +
                     '<div class="card-head-left">' +
-                      '<div class="logo-badge" style="background:' + bi.color + ';">' + esc(bi.abbr) + '</div>' +
+                      '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
                       '<div style="min-width:0;">' +
                         '<div class="card-name">' + esc(r.name) + '</div>' +
                         '<div class="card-sub">' + esc(r.category || "-") + '</div>' +
@@ -688,7 +731,7 @@
                     '<span class="cur-ver-value ' + (r.version ? "" : "empty-ver") + '">' + esc(r.version || "暂无") + '</span>' +
                   '</div>' +
                   '<div class="card-footer">' +
-                    '<button class="btn btn-sm btn-primary" data-manage="' + esc(r.id) + '" type="button">管理版本 →</button>' +
+                    '<button class="btn btn-sm btn-primary" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.arrowRight + '</button>' +
                   '</div>' +
                 '</div>'
               );
@@ -727,7 +770,7 @@
                 '<div class="card">' +
                   '<div class="card-top">' +
                     '<div class="card-head-left">' +
-                      '<div class="logo-badge" style="background:' + bi.color + ';">' + esc(bi.abbr) + '</div>' +
+                      '<div class="logo-badge" style="background:' + bi.color + ';">' + bi.svg + '</div>' +
                       '<div style="min-width:0;"><div class="card-name">' + esc(s.name) + '</div><div class="card-sub">' + esc(s.category || "-") + ' · 端口 ' + esc(s.port) + '</div></div>' +
                     '</div>' +
                     '<span class="badge ' + (s.running ? "run" : "off") + '">' +
@@ -816,6 +859,7 @@
     $("drawerCloseBtn").onclick = closeDrawer;
     $("drawerBackdrop").onclick = (e) => { if (e.target === $("drawerBackdrop")) closeDrawer(); };
 
+    setRefreshLabel(false);
     (async function boot() {
       try {
         const settings = await window.DevToolsHost.settings.getAll();
