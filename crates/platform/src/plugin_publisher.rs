@@ -1041,6 +1041,7 @@ mod tests {
             entry_command: None,
             entry_commands: None,
             persistent: false,
+            auto_start: false,
             actions: vec![],
             settings_schema: vec![],
             plugin_dir: None,
