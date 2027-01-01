@@ -210,17 +210,27 @@ fn handle_scan_runtimes(id: &str) -> String {
     let mut items = Vec::with_capacity(RUNTIME_PROBES.len());
     for probe in RUNTIME_PROBES {
         let mut found_path: Option<PathBuf> = None;
+        let mut version = String::new();
         for bin in probe.binaries {
-            if let Some(p) = find_in_path(bin) {
-                found_path = Some(p);
+            for p in find_all_in_path(bin) {
+                if is_windows_store_stub(&p) {
+                    continue;
+                }
+                let ver = run_version_cmd(&p, probe.version_args, probe.id);
+                if !ver.is_empty() {
+                    found_path = Some(p);
+                    version = ver;
+                    break;
+                }
+            }
+            if found_path.is_some() {
                 break;
             }
         }
-        let (installed, version, bin_path) = if let Some(path) = found_path {
-            let ver = run_version_cmd(&path, probe.version_args, probe.id);
-            (true, ver, path.to_string_lossy().to_string())
+        let (installed, bin_path) = if let Some(path) = found_path {
+            (true, path.to_string_lossy().to_string())
         } else {
-            (false, String::new(), String::new())
+            (false, String::new())
         };
 
         items.push(format!(
@@ -248,18 +258,28 @@ fn handle_list_services(id: &str) -> String {
     let mut items = Vec::with_capacity(SERVICE_PROBES.len());
     for probe in SERVICE_PROBES {
         let mut found_path: Option<PathBuf> = None;
+        let mut version = String::new();
         for bin in probe.binaries {
-            if let Some(p) = find_in_path(bin) {
-                found_path = Some(p);
+            for p in find_all_in_path(bin) {
+                if is_windows_store_stub(&p) {
+                    continue;
+                }
+                let ver = run_version_cmd(&p, probe.version_args, probe.id);
+                if !ver.is_empty() {
+                    found_path = Some(p);
+                    version = ver;
+                    break;
+                }
+            }
+            if found_path.is_some() {
                 break;
             }
         }
         let running = is_local_port_open(probe.default_port);
-        let (installed, version, bin_path) = if let Some(path) = found_path {
-            let ver = run_version_cmd(&path, probe.version_args, probe.id);
-            (true, ver, path.to_string_lossy().to_string())
+        let (installed, bin_path) = if let Some(path) = found_path {
+            (true, path.to_string_lossy().to_string())
         } else {
-            (running, String::new(), String::new())
+            (running, String::new())
         };
         let service_name = probe.service_names.first().copied().unwrap_or(probe.id);
 
@@ -450,8 +470,19 @@ fn is_local_port_open(port: u16) -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok()
 }
 
-fn find_in_path(bin: &str) -> Option<PathBuf> {
-    let path_var = env::var_os("PATH")?;
+fn is_windows_store_stub(path: &Path) -> bool {
+    if !cfg!(target_os = "windows") {
+        return false;
+    }
+    let lower = path.to_string_lossy().to_lowercase();
+    lower.contains("\\microsoft\\windowsapps\\")
+}
+
+fn find_all_in_path(bin: &str) -> Vec<PathBuf> {
+    let mut results = Vec::new();
+    let Some(path_var) = env::var_os("PATH") else {
+        return results;
+    };
     let exts: Vec<&str> = if cfg!(target_os = "windows") {
         vec![".exe", ".cmd", ".bat", ""]
     } else {
@@ -461,11 +492,11 @@ fn find_in_path(bin: &str) -> Option<PathBuf> {
         for ext in &exts {
             let candidate = dir.join(format!("{}{}", bin, ext));
             if candidate.is_file() {
-                return Some(candidate);
+                results.push(candidate);
             }
         }
     }
-    None
+    results
 }
 
 fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str) -> String {
@@ -480,6 +511,17 @@ fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str) -> String {
             let stdout = String::from_utf8_lossy(&out.stdout);
             let stderr = String::from_utf8_lossy(&out.stderr);
             let combined = format!("{}\n{}", stdout, stderr);
+            let lower = combined.to_lowercase();
+            if lower.contains("was not found")
+                || lower.contains("microsoft store")
+                || lower.contains("is not recognized")
+                || lower.contains("no such file")
+            {
+                return String::new();
+            }
+            if !out.status.success() && find_semver_token(&combined).is_none() {
+                return String::new();
+            }
             extract_clean_version(&combined, probe_id)
         }
         Err(_) => String::new(),
