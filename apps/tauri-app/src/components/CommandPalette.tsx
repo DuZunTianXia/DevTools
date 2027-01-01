@@ -177,31 +177,47 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-[#0F172A]/40 backdrop-blur-[3px] flex items-start justify-center pt-[12vh] px-4 animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_20px_50px_rgba(15,23,42,0.18)] overflow-hidden animate-scale-in"
+        className="w-full max-w-xl rounded-2xl border shadow-[0_24px_60px_rgba(15,23,42,0.22)] overflow-hidden animate-scale-in"
+        style={{
+          backgroundColor: "var(--dt-modal-bg, var(--dt-surface))",
+          borderColor: "var(--dt-border)",
+          color: "var(--dt-text)",
+        }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#EDF2FA]">
-          <Search className="w-4 h-4 text-[#1A73F8] shrink-0" />
+        <div
+          className="flex items-center gap-3 px-4 py-3.5 border-b"
+          style={{ borderColor: "var(--dt-border)" }}
+        >
+          <Search className="w-4 h-4 shrink-0" style={{ color: "var(--dt-primary)" }} />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索插件、插件动作或系统页面..."
-            className="flex-1 text-[14px] text-[#1E293B] placeholder:text-[#94A3B8] focus:outline-none bg-transparent"
+            className="flex-1 text-[14px] focus:outline-none bg-transparent"
+            style={{ color: "var(--dt-text)" }}
           />
-          <kbd className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] font-mono text-[11px] text-[#64748B]">
+          <kbd
+            className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+              color: "var(--dt-muted)",
+            }}
+          >
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[52vh] overflow-y-auto p-2 space-y-0.5">
+        <div className="max-h-[50vh] overflow-y-auto p-2 space-y-0.5">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[#94A3B8]">
+            <div className="py-12 text-center text-[13px]" style={{ color: "var(--dt-muted)" }}>
               未找到匹配项，试试输入插件名称或动作关键词
             </div>
           ) : (
@@ -217,26 +233,42 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     item.run();
                     onClose();
                   }}
-                  className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left transition-colors ${
-                    active ? "bg-[#EBF3FF]" : "hover:bg-[#F8FAFC]"
-                  }`}
+                  className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left transition-colors"
+                  style={
+                    active
+                      ? { backgroundColor: "var(--dt-primary-soft)" }
+                      : undefined
+                  }
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                      style={
                         active
-                          ? "bg-[#1A73F8] text-white"
-                          : "bg-[#F4F7FC] text-[#475569]"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--dt-primary)",
+                              color: "#FFFFFF",
+                            }
+                          : {
+                              backgroundColor: "var(--dt-surface-soft)",
+                              color: "var(--dt-muted)",
+                            }
+                      }
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#1E293B] truncate">
+                      <div
+                        className="text-[13.5px] font-semibold truncate"
+                        style={{ color: "var(--dt-text)" }}
+                      >
                         {item.title}
                       </div>
                       {item.subtitle && (
-                        <div className="text-[11.5px] text-[#64748B] truncate">
+                        <div
+                          className="text-[11.5px] truncate"
+                          style={{ color: "var(--dt-muted)" }}
+                        >
                           {item.subtitle}
                         </div>
                       )}
@@ -250,24 +282,39 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           item.badgeTone === "green"
                             ? "bg-[#ECFDF5] text-[#059669]"
                             : item.badgeTone === "blue"
-                            ? "bg-[#EBF3FF] text-[#1A73F8]"
+                            ? "bg-[#EFF6FF] text-[#2563EB]"
                             : "bg-[#F1F5F9] text-[#64748B]"
                         }`}
                       >
                         {item.badge}
                       </span>
                     )}
-                    <span className="text-[11px] text-[#94A3B8]">
+                    <span className="text-[11px]" style={{ color: "var(--dt-subtle)" }}>
                       {item.group}
                     </span>
                     {active && (
-                      <CornerDownLeft className="w-3.5 h-3.5 text-[#1A73F8]" />
+                      <CornerDownLeft
+                        className="w-3.5 h-3.5"
+                        style={{ color: "var(--dt-primary)" }}
+                      />
                     )}
                   </div>
                 </button>
               );
             })
           )}
+        </div>
+
+        <div
+          className="px-4 py-2 border-t flex items-center justify-between text-[11px]"
+          style={{
+            backgroundColor: "var(--dt-surface-soft)",
+            borderColor: "var(--dt-border)",
+            color: "var(--dt-muted)",
+          }}
+        >
+          <span>↑↓ 选择 · Enter 打开</span>
+          <span>共 {filtered.length} 项匹配</span>
         </div>
       </div>
     </div>

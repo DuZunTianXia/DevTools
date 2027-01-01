@@ -458,16 +458,20 @@ export default function App() {
       <div className="flex-1 min-h-0 flex px-2.5 gap-2.5">
         {menuLayout === "side" && (
           <aside
-            className={`shrink-0 flex flex-col justify-between bg-white rounded-[14px] border border-[#E5ECF6] shadow-[0_2px_10px_rgba(15,23,42,0.03)] py-3 transition-[width] duration-200 ${
-              sidebarCollapsed ? "w-[60px] items-center px-1.5" : "w-[196px] px-2.5"
+            className={`shrink-0 flex flex-col justify-between rounded-2xl border shadow-[0_2px_12px_rgba(15,23,42,0.04)] py-3 transition-[width] duration-200 ${
+              sidebarCollapsed ? "w-[62px] items-center px-1.5" : "w-[200px] px-2.5"
             }`}
+            style={{
+              backgroundColor: "var(--dt-surface)",
+              borderColor: "var(--dt-border)",
+            }}
           >
-            <div className="w-full flex flex-col gap-1">
+            <div className="w-full flex flex-col gap-1 overflow-y-auto no-scrollbar">
               <button
                 type="button"
                 onClick={openFirstPluginOrCenter}
                 title="工具箱"
-                className={`mb-2.5 flex items-center rounded-xl transition-colors hover:bg-[#F4F7FC] ${
+                className={`mb-2.5 flex items-center rounded-xl transition-opacity hover:opacity-85 ${
                   sidebarCollapsed
                     ? "justify-center w-11 h-11 mx-auto"
                     : "gap-2.5 px-2.5 py-2"
@@ -475,7 +479,10 @@ export default function App() {
               >
                 <AppCubeLogo size={sidebarCollapsed ? 28 : 26} />
                 {!sidebarCollapsed && (
-                  <span className="text-[14px] font-bold text-[#1E293B] truncate">
+                  <span
+                    className="text-[14px] font-bold truncate"
+                    style={{ color: "var(--dt-text)" }}
+                  >
                     工具箱
                   </span>
                 )}
@@ -484,24 +491,65 @@ export default function App() {
               {primaryNav.map((item) => {
                 const active = isNavItemActive(item);
                 const Icon = item.Icon;
+                const pluginId =
+                  item.target.kind === "plugin_ui" ? item.target.pluginId : null;
+                const isDragOver = pluginId !== null && dragOverPluginId === pluginId;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    draggable={pluginId !== null}
+                    onDragStart={() => {
+                      if (pluginId) setDragPluginId(pluginId);
+                    }}
+                    onDragOver={(e) => {
+                      if (pluginId && dragPluginId && dragPluginId !== pluginId) {
+                        e.preventDefault();
+                        setDragOverPluginId(pluginId);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverPluginId === pluginId) setDragOverPluginId(null);
+                    }}
+                    onDrop={(e) => {
+                      if (pluginId && dragPluginId) {
+                        e.preventDefault();
+                        void handleReorderDrop(dragPluginId, pluginId);
+                      }
+                    }}
+                    onDragEnd={() => {
+                      setDragPluginId(null);
+                      setDragOverPluginId(null);
+                    }}
                     onClick={() => navigateItem(item)}
-                    title={sidebarCollapsed ? item.label : undefined}
+                    title={
+                      sidebarCollapsed
+                        ? item.label
+                        : pluginId
+                        ? `${item.label}（可拖拽调整顺序）`
+                        : undefined
+                    }
                     className={`group relative flex items-center rounded-xl transition-all ${
                       sidebarCollapsed
                         ? "justify-center w-11 h-10 mx-auto"
                         : "gap-2.5 px-3 h-10 w-full"
-                    } ${
+                    } ${active ? "font-semibold" : "font-medium hover:opacity-90"} ${
+                      isDragOver ? "ring-2 ring-[#2563EB]" : ""
+                    } ${dragPluginId === pluginId ? "opacity-50" : ""}`}
+                    style={
                       active
-                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
-                        : "text-[#64748B] hover:bg-[#F4F7FC] hover:text-[#1E293B] font-medium"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--dt-primary-soft)",
+                            color: "var(--dt-primary)",
+                          }
+                        : { color: "var(--dt-muted)" }
+                    }
                   >
                     {active && (
-                      <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#1A73F8]" />
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full"
+                        style={{ backgroundColor: "var(--dt-primary)" }}
+                      />
                     )}
                     <Icon className="w-[18px] h-[18px] shrink-0" />
                     {!sidebarCollapsed && (
@@ -515,7 +563,7 @@ export default function App() {
                       </span>
                     )}
                     {sidebarCollapsed && (
-                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[54px] z-50 px-2.5 py-1 rounded-lg bg-[#1E293B] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
+                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[56px] z-50 px-2.5 py-1 rounded-lg bg-[#0F172A] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
                         {item.label}
                       </span>
                     )}
@@ -524,7 +572,10 @@ export default function App() {
               })}
             </div>
 
-            <div className="w-full flex flex-col gap-1 pt-2 border-t border-[#EDF2FA]">
+            <div
+              className="w-full flex flex-col gap-1 pt-2 border-t"
+              style={{ borderColor: "var(--dt-border)" }}
+            >
               {SECONDARY_NAV.map((item) => {
                 const active = isNavItemActive(item);
                 const Icon = item.Icon;
@@ -538,18 +589,22 @@ export default function App() {
                       sidebarCollapsed
                         ? "justify-center w-11 h-9 mx-auto"
                         : "gap-2.5 px-3 h-9 w-full"
-                    } ${
+                    } ${active ? "font-semibold" : "font-medium hover:opacity-90"}`}
+                    style={
                       active
-                        ? "bg-[#EBF3FF] text-[#1A73F8] font-semibold"
-                        : "text-[#64748B] hover:bg-[#F4F7FC] hover:text-[#1E293B] font-medium"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--dt-primary-soft)",
+                            color: "var(--dt-primary)",
+                          }
+                        : { color: "var(--dt-muted)" }
+                    }
                   >
                     <Icon className="w-[17px] h-[17px] shrink-0" />
                     {!sidebarCollapsed && (
                       <span className="text-[13px] truncate">{item.label}</span>
                     )}
                     {sidebarCollapsed && (
-                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[54px] z-50 px-2.5 py-1 rounded-lg bg-[#1E293B] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
+                      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-[56px] z-50 px-2.5 py-1 rounded-lg bg-[#0F172A] text-white text-[12px] font-medium whitespace-nowrap shadow-lg">
                         {item.label}
                       </span>
                     )}
@@ -561,9 +616,13 @@ export default function App() {
         )}
 
         <main
-          className={`flex-1 min-w-0 bg-white rounded-[14px] border border-[#E5ECF6] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col ${
+          className={`flex-1 min-w-0 rounded-2xl border shadow-[0_2px_14px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col ${
             isEdgeToEdge ? "" : "px-6 py-5"
           }`}
+          style={{
+            backgroundColor: "var(--dt-surface)",
+            borderColor: "var(--dt-border)",
+          }}
         >
           <div className="flex-1 min-h-0 overflow-hidden">
             {route.page === "plugin_ui" && activePlugin && (
@@ -596,14 +655,17 @@ export default function App() {
         </main>
       </div>
 
-      <footer className="h-7 px-3 flex items-center justify-between gap-3 text-[11.5px] text-[#64748B] shrink-0">
+      <footer
+        className="h-7 px-3.5 flex items-center justify-between gap-3 text-[11.5px] shrink-0"
+        style={{ color: "var(--dt-muted)" }}
+      >
         <div className="flex items-center gap-1.5">
           {menuLayout === "side" && (
             <button
               type="button"
               onClick={toggleSidebarCollapsed}
               title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
-              className="h-5 px-1.5 rounded hover:bg-white/80 hover:text-[#1A73F8] inline-flex items-center gap-1 transition-colors"
+              className="h-5 px-2 rounded-md hover:bg-black/5 inline-flex items-center gap-1 transition-colors"
             >
               {sidebarCollapsed ? (
                 <PanelLeft className="w-3.5 h-3.5" />
@@ -618,7 +680,7 @@ export default function App() {
             type="button"
             onClick={toggleMenuLayout}
             title="切换侧边导航 / 顶部导航"
-            className="h-5 px-1.5 rounded hover:bg-white/80 hover:text-[#1A73F8] inline-flex items-center gap-1 transition-colors"
+            className="h-5 px-2 rounded-md hover:bg-black/5 inline-flex items-center gap-1 transition-colors"
           >
             {menuLayout === "side" ? (
               <PanelTop className="w-3.5 h-3.5" />
@@ -628,12 +690,12 @@ export default function App() {
             <span>{menuLayout === "side" ? "顶部导航" : "侧边导航"}</span>
           </button>
 
-          <span className="text-[#CBD5E1]">|</span>
+          <span className="opacity-35">|</span>
 
           <button
             type="button"
             onClick={() => setRoute({ page: "plugins" })}
-            className="inline-flex items-center gap-1 hover:text-[#1A73F8] transition-colors tabular-nums"
+            className="h-5 px-2 rounded-md hover:bg-black/5 inline-flex items-center gap-1 transition-colors tabular-nums"
           >
             <Puzzle className="w-3 h-3" />
             <span>
@@ -642,7 +704,7 @@ export default function App() {
           </button>
         </div>
 
-        <div className="truncate text-[#94A3B8]">
+        <div className="truncate opacity-75">
           {getStatusHintForRoute(route.page, activePlugin)}
         </div>
       </footer>

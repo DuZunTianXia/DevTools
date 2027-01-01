@@ -1185,19 +1185,28 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col gap-3 overflow-hidden">
-      {/* Compact Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#EBF3FF] text-[#1A73F8] flex items-center justify-center shrink-0">
-            <Puzzle className="w-4 h-4" />
+    <div className="h-full flex flex-col gap-3.5 overflow-hidden">
+      {/* Refined Header */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b shrink-0"
+        style={{ borderColor: "var(--dt-border)" }}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.22)]"
+            style={{ backgroundColor: "var(--dt-primary)" }}
+          >
+            <Puzzle className="w-[18px] h-[18px]" />
           </div>
           <div>
-            <h1 className="text-[16px] font-bold text-[#1E293B] leading-tight">
-              插件中心与扩展生态
+            <h1
+              className="text-[17px] font-bold leading-tight tracking-tight"
+              style={{ color: "var(--dt-text)" }}
+            >
+              插件中心
             </h1>
-            <p className="text-[11.5px] text-[#64748B]">
-              Manifest v2 · 支持 Rust 原生常驻进程池、插件配置页与跨插件联动总线
+            <p className="text-[12px] mt-0.5" style={{ color: "var(--dt-muted)" }}>
+              管理已安装插件、浏览双端市场、发布与审核扩展
             </p>
           </div>
         </div>
@@ -1207,29 +1216,44 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             type="button"
             onClick={() => setShowImportModal(true)}
             title="从远程下载链接或本地 .dtplugin / .zip 包导入插件"
-            className="h-7 px-2.5 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+            className="h-8 px-3 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+              color: "var(--dt-text)",
+            }}
           >
-            <Upload className="w-3 h-3" />
-            <span>导入插件包</span>
+            <Upload className="w-3.5 h-3.5" style={{ color: "var(--dt-primary)" }} />
+            <span>导入包</span>
           </button>
 
           <button
             type="button"
             onClick={() => void handleOpenSourcesModal()}
-            title="配置 GitHub 独立插件仓库 registry.json 或本地市场索引"
-            className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+            title="配置 GitHub / Gitee 或自建插件市场 registry.json"
+            className="h-8 px-3 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+              color: "var(--dt-text)",
+            }}
           >
-            <Globe className="w-3 h-3" />
+            <Globe className="w-3.5 h-3.5 text-[#7C3AED]" />
             <span>市场源 ({marketSources.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowPublisherConfigModal(true)}
-            title="配置 GitHub / Gitee 发布仓库与 Token，支持开发完插件后一键发布/更新"
-            className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-[#C2410C] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+            title="配置 GitHub / Gitee 发布仓库与 Token，支持一键发布/更新"
+            className="h-8 px-3 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 hover:opacity-85 transition-opacity"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+              color: "var(--dt-text)",
+            }}
           >
-            <Rocket className="w-3 h-3" />
+            <Rocket className="w-3.5 h-3.5 text-[#EA580C]" />
             <span>发布配置 ({publisherTargets.length})</span>
           </button>
 
@@ -1237,10 +1261,10 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowReviewQueueModal(true)}
-              title="拉取你有管理权限的 GitHub / Gitee 仓库的待审核插件申请，支持下载校验与多源合并发布"
-              className="h-7 px-2.5 rounded-lg bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-[#4338CA] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+              title="拉取你有管理权限的 GitHub / Gitee 仓库的待审核插件申请"
+              className="h-8 px-3 rounded-xl bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-[#4338CA] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              <ClipboardCheck className="w-3 h-3" />
+              <ClipboardCheck className="w-3.5 h-3.5" />
               <span>审核队列</span>
             </button>
           )}
@@ -1248,7 +1272,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
           <button
             type="button"
             onClick={() => void handleOpenDocs()}
-            className="h-7 px-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors"
+            className="h-8 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>开发文档</span>
@@ -1257,21 +1281,26 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
           <button
             type="button"
             onClick={() => void onOpenPluginsDir()}
-            title="打开统一插件目录（应用数据文件夹内，含所有内置与用户插件）"
-            className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
+            title="打开统一插件目录"
+            className="h-8 w-8 rounded-xl border inline-flex items-center justify-center hover:opacity-85 transition-opacity"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+              color: "var(--dt-muted)",
+            }}
           >
-            <FolderOpen className="w-3 h-3" />
-            <span>插件目录</span>
+            <FolderOpen className="w-3.5 h-3.5" />
           </button>
 
           <button
             type="button"
             disabled={loading}
             onClick={() => void onReload()}
-            className="h-7 px-2.5 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+            className="h-8 px-3.5 rounded-xl hover:opacity-95 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(37,99,235,0.22)] transition-all disabled:opacity-50"
+            style={{ backgroundColor: "var(--dt-primary)" }}
           >
             <RefreshCw
-              className={`w-3 h-3 ${loading ? "animate-spin" : ""}`}
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
             />
             <span>热重载</span>
           </button>
@@ -1326,17 +1355,31 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
       )}
 
       {/* Primary Mode Switch (Installed vs Marketplace) + Filters + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-[#EBF3FF] p-1 rounded-lg border border-[#C5D8F8]">
+          <div
+            className="flex items-center gap-1 p-1 rounded-xl border"
+            style={{
+              backgroundColor: "var(--dt-surface-soft)",
+              borderColor: "var(--dt-border)",
+            }}
+          >
             <button
               type="button"
               onClick={() => setViewMode("installed")}
-              className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+              className={`h-7 px-3 rounded-lg text-[12px] inline-flex items-center gap-1.5 transition-all ${
                 viewMode === "installed"
-                  ? "bg-white text-[#1A73F8] font-bold shadow-sm"
-                  : "text-[#475569] hover:text-[#1E293B] font-medium"
+                  ? "font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
+                  : "font-medium hover:opacity-85"
               }`}
+              style={
+                viewMode === "installed"
+                  ? {
+                      backgroundColor: "var(--dt-surface)",
+                      color: "var(--dt-primary)",
+                    }
+                  : { color: "var(--dt-muted)" }
+              }
             >
               <Puzzle className="w-3.5 h-3.5" />
               <span>已安装 ({counts.all})</span>
@@ -1344,11 +1387,19 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             <button
               type="button"
               onClick={() => setViewMode("market")}
-              className={`h-6 px-3 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+              className={`h-7 px-3 rounded-lg text-[12px] inline-flex items-center gap-1.5 transition-all ${
                 viewMode === "market"
-                  ? "bg-white text-[#1A73F8] font-bold shadow-sm"
-                  : "text-[#475569] hover:text-[#1E293B] font-medium"
+                  ? "font-semibold shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
+                  : "font-medium hover:opacity-85"
               }`}
+              style={
+                viewMode === "market"
+                  ? {
+                      backgroundColor: "var(--dt-surface)",
+                      color: "var(--dt-primary)",
+                    }
+                  : { color: "var(--dt-muted)" }
+              }
             >
               <Store className="w-3.5 h-3.5" />
               <span>插件市场</span>
@@ -1361,7 +1412,13 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
           </div>
 
           {viewMode === "installed" ? (
-            <div className="flex items-center gap-1 bg-[#F4F7FC] p-1 rounded-lg border border-[#E5ECF6]">
+            <div
+              className="flex items-center gap-1 p-1 rounded-xl border"
+              style={{
+                backgroundColor: "var(--dt-surface-soft)",
+                borderColor: "var(--dt-border)",
+              }}
+            >
               {(
                 [
                   { id: "all", label: "全部", count: counts.all },
@@ -1376,19 +1433,34 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setFilter(tab.id)}
-                    className={`h-6 px-2.5 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                    className={`h-7 px-2.5 rounded-lg text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
                       active
-                        ? "bg-white text-[#1A73F8] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                        : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                        ? "font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "font-medium hover:opacity-85"
                     }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: "var(--dt-surface)",
+                            color: "var(--dt-primary)",
+                          }
+                        : { color: "var(--dt-muted)" }
+                    }
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`text-[10.5px] tabular-nums px-1.5 rounded-full ${
+                      className="text-[10.5px] tabular-nums px-1.5 rounded-full"
+                      style={
                         active
-                          ? "bg-[#EBF3FF] text-[#1A73F8]"
-                          : "bg-[#E2E8F0]/70 text-[#64748B]"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--dt-primary-soft)",
+                              color: "var(--dt-primary)",
+                            }
+                          : {
+                              backgroundColor: "var(--dt-border)",
+                              color: "var(--dt-muted)",
+                            }
+                      }
                     >
                       {tab.count}
                     </span>
@@ -1397,7 +1469,13 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
               })}
             </div>
           ) : (
-            <div className="flex items-center gap-1 bg-[#F4F7FC] p-1 rounded-lg border border-[#E5ECF6]">
+            <div
+              className="flex items-center gap-1 p-1 rounded-xl border"
+              style={{
+                backgroundColor: "var(--dt-surface-soft)",
+                borderColor: "var(--dt-border)",
+              }}
+            >
               {(
                 [
                   { id: "all", label: "全部", count: marketCounts.all },
@@ -1413,19 +1491,34 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setMarketFilter(tab.id)}
-                    className={`h-6 px-2.5 rounded-md text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
+                    className={`h-7 px-2.5 rounded-lg text-[11.5px] inline-flex items-center gap-1.5 transition-all ${
                       active
-                        ? "bg-white text-[#1A73F8] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                        : "text-[#64748B] hover:text-[#1E293B] font-medium"
+                        ? "font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "font-medium hover:opacity-85"
                     }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: "var(--dt-surface)",
+                            color: "var(--dt-primary)",
+                          }
+                        : { color: "var(--dt-muted)" }
+                    }
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`text-[10.5px] tabular-nums px-1.5 rounded-full ${
+                      className="text-[10.5px] tabular-nums px-1.5 rounded-full"
+                      style={
                         active
-                          ? "bg-[#EBF3FF] text-[#1A73F8]"
-                          : "bg-[#E2E8F0]/70 text-[#64748B]"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--dt-primary-soft)",
+                              color: "var(--dt-primary)",
+                            }
+                          : {
+                              backgroundColor: "var(--dt-border)",
+                              color: "var(--dt-muted)",
+                            }
+                      }
                     >
                       {tab.count}
                     </span>
@@ -1443,7 +1536,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 type="button"
                 onClick={() => void handleOpenDocs("market")}
                 title="查看插件市场仓库规范目录与 registry.json 标准"
-                className="h-7 px-2.5 rounded-lg bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1"
+                className="h-8 px-2.5 rounded-xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors"
               >
                 <BookOpen className="w-3 h-3" />
                 <span>自建市场规范</span>
@@ -1452,20 +1545,33 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 type="button"
                 disabled={marketLoading}
                 onClick={() => void loadMarketData()}
-                className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[11.5px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                className="h-8 px-2.5 rounded-xl border text-[11.5px] font-medium inline-flex items-center gap-1 hover:opacity-85 transition-opacity disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--dt-surface-soft)",
+                  borderColor: "var(--dt-border)",
+                  color: "var(--dt-text)",
+                }}
               >
                 <RefreshCw className={`w-3 h-3 ${marketLoading ? "animate-spin" : ""}`} />
                 <span>刷新市场</span>
               </button>
             </>
           )}
-          <div className="relative w-56">
-            <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <div className="relative w-60">
+            <Search
+              className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--dt-subtle)" }}
+            />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={viewMode === "market" ? "搜索市场插件、作者、标签..." : "搜索插件名称、ID、分类或权限..."}
-              className="w-full h-7 pl-8 pr-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#1E293B] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A73F8] focus:bg-white transition-colors"
+              className="w-full h-8 pl-8 pr-3 rounded-xl border text-[12px] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 transition-all"
+              style={{
+                backgroundColor: "var(--dt-surface-soft)",
+                borderColor: "var(--dt-border)",
+                color: "var(--dt-text)",
+              }}
             />
           </div>
         </div>
@@ -1533,46 +1639,69 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 pb-2">
               {filteredMarketPlugins.map((item) => {
                 const CardIcon = resolvePluginIcon(item.icon);
                 const isInstalling = installingMarketId === item.id;
                 return (
                   <div
                     key={item.id}
-                    className="p-3.5 rounded-xl border border-[#E5ECF6] bg-white hover:border-[#C5D8F8] transition-all flex flex-col justify-between gap-2.5"
+                    className="p-4 rounded-2xl border transition-all duration-150 hover:shadow-[0_8px_22px_rgba(15,23,42,0.06)] hover:-translate-y-[1px] flex flex-col justify-between gap-3"
+                    style={{
+                      backgroundColor: "var(--dt-surface)",
+                      borderColor: "var(--dt-border)",
+                    }}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#EBF3FF] text-[#1A73F8] flex items-center justify-center shrink-0">
-                            <CardIcon className="w-4 h-4" />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: "var(--dt-primary-soft)",
+                              color: "var(--dt-primary)",
+                            }}
+                          >
+                            <CardIcon className="w-[18px] h-[18px]" />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <h3 className="text-[13px] font-bold text-[#1E293B] truncate" title={item.name}>
+                              <h3
+                                className="text-[13.5px] font-bold truncate"
+                                style={{ color: "var(--dt-text)" }}
+                                title={item.name}
+                              >
                                 {item.name}
                               </h3>
-                              <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">
+                              <span
+                                className="text-[10.5px] font-mono shrink-0"
+                                style={{ color: "var(--dt-subtle)" }}
+                              >
                                 v{item.version}
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
                               {item.openSource ? (
-                                <span className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+                                <span className="px-1.5 py-[1px] rounded-md text-[10px] font-medium bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
                                   开源
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5">
+                                <span className="px-1.5 py-[1px] rounded-md text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5">
                                   <Lock className="w-2.5 h-2.5" />
                                   <span>闭源预编译</span>
                                 </span>
                               )}
-                              <span className="px-1.5 py-[1px] rounded text-[10px] bg-[#F1F5F9] text-[#64748B]">
+                              <span
+                                className="px-1.5 py-[1px] rounded-md text-[10px]"
+                                style={{
+                                  backgroundColor: "var(--dt-surface-soft)",
+                                  color: "var(--dt-muted)",
+                                }}
+                              >
                                 {item.sourceName}
                               </span>
                               {!item.supportedOnCurrentOs && (
-                                <span className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                                <span className="px-1.5 py-[1px] rounded-md text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
                                   不支持当前系统
                                 </span>
                               )}
@@ -1581,20 +1710,40 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-[11.5px] text-[#64748B] mt-2 leading-snug line-clamp-2 min-h-[32px]" title={item.description}>
+                      <p
+                        className="text-[12px] mt-2.5 leading-relaxed line-clamp-2 min-h-[36px]"
+                        style={{ color: "var(--dt-muted)" }}
+                        title={item.description}
+                      >
                         {item.description}
                       </p>
 
                       {item.changelog && (
-                        <div className="mt-1.5 px-2 py-1 rounded bg-[#F8FAFC] border border-[#EDF2FA] text-[10.5px] text-[#475569] line-clamp-1" title={item.changelog}>
+                        <div
+                          className="mt-2 px-2.5 py-1.5 rounded-lg border text-[11px] line-clamp-1"
+                          style={{
+                            backgroundColor: "var(--dt-surface-soft)",
+                            borderColor: "var(--dt-border)",
+                            color: "var(--dt-muted)",
+                          }}
+                          title={item.changelog}
+                        >
                           更新说明：{item.changelog}
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between gap-2 mt-2">
+                      <div className="flex items-center justify-between gap-2 mt-2.5">
                         <div className="flex items-center gap-1 flex-wrap">
                           {item.platforms.map((os) => (
-                            <span key={os} className="px-1.5 py-[1px] rounded text-[10px] bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+                            <span
+                              key={os}
+                              className="px-1.5 py-[1px] rounded-md text-[10px] border"
+                              style={{
+                                backgroundColor: "var(--dt-surface-soft)",
+                                color: "var(--dt-muted)",
+                                borderColor: "var(--dt-border)",
+                              }}
+                            >
                               {os === "windows" ? "Win" : os === "macos" ? "Mac" : os === "linux" ? "Linux" : os}
                             </span>
                           ))}
@@ -1604,21 +1753,34 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               target="_blank"
                               rel="noreferrer"
                               title={`访问${item.repoUrl ? "开源仓库" : "插件主页"}：${item.repoUrl || item.homepage}`}
-                              className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] border border-[#BFDBFE]/60 inline-flex items-center gap-0.5 transition-colors"
+                              className="px-1.5 py-[1px] rounded-md text-[10px] font-medium inline-flex items-center gap-0.5 hover:opacity-85 transition-opacity"
+                              style={{
+                                backgroundColor: "var(--dt-primary-soft)",
+                                color: "var(--dt-primary)",
+                              }}
                             >
                               <ArrowUpRight className="w-2.5 h-2.5" />
                               <span>{item.repoUrl ? "源码" : "主页"}</span>
                             </a>
                           )}
                         </div>
-                        <span className="text-[10.5px] text-[#94A3B8] truncate">
+                        <span
+                          className="text-[10.5px] truncate"
+                          style={{ color: "var(--dt-subtle)" }}
+                        >
                           by {item.author}
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-[#EDF2FA] flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] text-[#94A3B8] truncate">
+                    <div
+                      className="pt-2.5 border-t flex items-center justify-between gap-2"
+                      style={{ borderColor: "var(--dt-border)" }}
+                    >
+                      <span
+                        className="text-[11px] truncate"
+                        style={{ color: "var(--dt-subtle)" }}
+                      >
                         {item.category}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -1627,7 +1789,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                             type="button"
                             disabled={isInstalling || !item.supportedOnCurrentOs || !item.resolvedDownloadUrl}
                             onClick={() => void handleInstallMarketPlugin(item)}
-                            className="h-7 px-2.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-white text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                            className="h-7 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm disabled:opacity-50"
                           >
                             <ArrowUpCircle className="w-3.5 h-3.5" />
                             <span>
@@ -1635,8 +1797,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                             </span>
                           </button>
                         ) : item.installedVersion ? (
-                          <div className="flex items-center gap-1">
-                            <span className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] text-[#059669] text-[11px] font-medium inline-flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] text-[#059669] text-[11px] font-semibold inline-flex items-center gap-1">
                               <Check className="w-3 h-3" />
                               <span>已安装 v{item.installedVersion}</span>
                             </span>
@@ -1645,7 +1807,12 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               disabled={isInstalling || !item.resolvedDownloadUrl}
                               onClick={() => void handleInstallMarketPlugin(item)}
                               title="重新下载覆盖安装"
-                              className="h-7 px-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] text-[11px] disabled:opacity-50"
+                              className="h-7 px-2.5 rounded-lg border text-[11px] hover:opacity-85 transition-opacity disabled:opacity-50"
+                              style={{
+                                backgroundColor: "var(--dt-surface-soft)",
+                                borderColor: "var(--dt-border)",
+                                color: "var(--dt-muted)",
+                              }}
                             >
                               {isInstalling ? "..." : "重装"}
                             </button>
@@ -1655,7 +1822,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                             type="button"
                             disabled={isInstalling || !item.supportedOnCurrentOs || !item.resolvedDownloadUrl}
                             onClick={() => void handleInstallMarketPlugin(item)}
-                            className="h-7 px-3 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[11px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                            className="h-7 px-3 rounded-lg hover:opacity-95 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-[0_2px_6px_rgba(37,99,235,0.22)] transition-opacity disabled:opacity-50"
+                            style={{ backgroundColor: "var(--dt-primary)" }}
                           >
                             <Download className="w-3 h-3" />
                             <span>{isInstalling ? "安装中..." : "一键安装"}</span>
@@ -1685,7 +1853,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             </div>
           ) : (
             <div
-              className={`grid gap-2.5 ${
+              className={`grid gap-3 pb-2 ${
                 selectedPlugin
                   ? "grid-cols-1 lg:grid-cols-2"
                   : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
@@ -1721,7 +1889,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                   ? { label: "UI插件", cls: "bg-[#EEF2FF] text-[#4F46E5]" }
                   : plugin.kind === "rpc_tool"
                   ? { label: "RPC", cls: "bg-[#ECFDF5] text-[#059669]" }
-                  : { label: "核心", cls: "bg-[#EBF3FF] text-[#1A73F8]" };
+                  : { label: "核心", cls: "bg-[#EFF6FF] text-[#2563EB]" };
 
                 const permSummary = plugin.permissions
                   .map((p) => PERMISSION_META[p]?.label ?? p)
@@ -1730,49 +1898,71 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 return (
                   <div
                     key={plugin.id}
-                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                    className={`p-4 rounded-2xl border transition-all duration-150 flex flex-col justify-between gap-3 ${
                       isSelected
-                        ? "bg-[#F7FAFF] border-[#1A73F8] shadow-[0_2px_8px_rgba(26,115,248,0.08)]"
+                        ? "shadow-[0_6px_20px_rgba(37,99,235,0.12)]"
                         : plugin.enabled
-                        ? "bg-white border-[#E5ECF6] hover:border-[#C5D8F8]"
-                        : "bg-[#F8FAFC] border-[#E2E8F0] opacity-75"
+                        ? "hover:shadow-[0_8px_22px_rgba(15,23,42,0.06)] hover:-translate-y-[1px]"
+                        : "opacity-70"
                     }`}
+                    style={{
+                      backgroundColor: isSelected
+                        ? "var(--dt-primary-soft)"
+                        : plugin.enabled
+                        ? "var(--dt-surface)"
+                        : "var(--dt-surface-soft)",
+                      borderColor: isSelected
+                        ? "var(--dt-primary)"
+                        : "var(--dt-border)",
+                    }}
                   >
                     {/* Top Row: Icon + Title + Badges + Switch */}
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                               plugin.builtin
-                                ? "bg-[#EBF3FF] text-[#1A73F8]"
+                                ? ""
                                 : "bg-[#ECFDF5] text-[#059669]"
                             }`}
+                            style={
+                              plugin.builtin
+                                ? {
+                                    backgroundColor: "var(--dt-primary-soft)",
+                                    color: "var(--dt-primary)",
+                                  }
+                                : undefined
+                            }
                           >
-                            <CardIcon className="w-4 h-4" />
+                            <CardIcon className="w-[18px] h-[18px]" />
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <h3
-                                className="text-[13px] font-bold text-[#1E293B] truncate"
+                                className="text-[13.5px] font-bold truncate"
+                                style={{ color: "var(--dt-text)" }}
                                 title={plugin.name}
                               >
                                 {plugin.name}
                               </h3>
-                              <span className="text-[10px] font-mono text-[#94A3B8] shrink-0">
+                              <span
+                                className="text-[10.5px] font-mono shrink-0"
+                                style={{ color: "var(--dt-subtle)" }}
+                              >
                                 v{plugin.version}
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
                               <span
-                                className={`px-1.5 py-[1px] rounded text-[10px] font-medium ${kindBadge.cls}`}
+                                className={`px-1.5 py-[1px] rounded-md text-[10px] font-medium ${kindBadge.cls}`}
                               >
                                 {kindBadge.label}
                               </span>
                               {plugin.persistent && (
                                 <span
                                   title="常驻子进程池复用长连接，零冷启动"
-                                  className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] inline-flex items-center gap-0.5"
+                                  className="px-1.5 py-[1px] rounded-md text-[10px] font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] inline-flex items-center gap-0.5"
                                 >
                                   <Zap className="w-2.5 h-2.5" />
                                   <span>常驻</span>
@@ -1781,14 +1971,14 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               {plugin.openSource === false || plugin.distribution === "precompiled" ? (
                                 <span
                                   title="闭源预编译分发包，无需源码与本机编译器"
-                                  className="px-1.5 py-[1px] rounded text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5"
+                                  className="px-1.5 py-[1px] rounded-md text-[10px] font-medium bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] inline-flex items-center gap-0.5"
                                 >
                                   <Lock className="w-2.5 h-2.5" />
                                   <span>闭源预编译</span>
                                 </span>
                               ) : null}
                               {plugin.supportedOnCurrentOs === false && (
-                                <span className="px-1.5 py-[1px] rounded text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                                <span className="px-1.5 py-[1px] rounded-md text-[10px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
                                   不支持当前系统
                                 </span>
                               )}
@@ -1810,18 +2000,21 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               ? "禁用插件"
                               : "启用插件"
                           }
-                          className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 mt-0.5 ${
-                            plugin.enabled ? "bg-[#1A73F8]" : "bg-[#CBD5E1]"
-                          } ${
+                          className={`relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5 ${
                             isBusy || plugin.supportedOnCurrentOs === false
                               ? "opacity-40 cursor-not-allowed"
                               : "cursor-pointer"
                           }`}
+                          style={{
+                            backgroundColor: plugin.enabled
+                              ? "var(--dt-primary)"
+                              : "var(--dt-border-strong)",
+                          }}
                         >
                           <span
-                            className={`absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-transform ${
+                            className={`absolute top-[2px] left-[2px] w-4 h-4 rounded-full bg-white shadow transition-transform ${
                               plugin.enabled
-                                ? "translate-x-[14px]"
+                                ? "translate-x-4"
                                 : "translate-x-0"
                             }`}
                           />
@@ -1830,14 +2023,15 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
                       {/* 2-line Clamped Description */}
                       <p
-                        className="text-[11.5px] text-[#64748B] mt-2 leading-snug line-clamp-2 min-h-[32px]"
+                        className="text-[12px] mt-2.5 leading-relaxed line-clamp-2 min-h-[36px]"
+                        style={{ color: "var(--dt-muted)" }}
                         title={plugin.description}
                       >
                         {plugin.description}
                       </p>
 
                       {/* Compact Meta Row: OS + Permissions Count */}
-                      <div className="flex items-center justify-between gap-2 mt-2">
+                      <div className="flex items-center justify-between gap-2 mt-2.5">
                         <div className="flex items-center gap-1 flex-wrap">
                           {(plugin.platforms && plugin.platforms.length > 0
                             ? plugin.platforms
@@ -1859,11 +2053,20 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                             return (
                               <span
                                 key={os}
-                                className={`px-1.5 py-[1px] rounded text-[10px] font-medium border ${
+                                className={`px-1.5 py-[1px] rounded-md text-[10px] font-medium border ${
                                   isCurrent
                                     ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]"
-                                    : "bg-[#F8FAFC] text-[#94A3B8] border-[#E2E8F0]"
+                                    : ""
                                 }`}
+                                style={
+                                  isCurrent
+                                    ? undefined
+                                    : {
+                                        backgroundColor: "var(--dt-surface-soft)",
+                                        color: "var(--dt-subtle)",
+                                        borderColor: "var(--dt-border)",
+                                      }
+                                }
                               >
                                 {shortOs}
                               </span>
@@ -1874,9 +2077,14 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                         {plugin.permissions.length > 0 && (
                           <span
                             title={`已声明权限：${permSummary}`}
-                            className="inline-flex items-center gap-1 text-[10.5px] text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] px-1.5 py-[1px] rounded shrink-0 cursor-help"
+                            className="inline-flex items-center gap-1 text-[10.5px] border px-1.5 py-[1px] rounded-md shrink-0 cursor-help"
+                            style={{
+                              backgroundColor: "var(--dt-surface-soft)",
+                              borderColor: "var(--dt-border)",
+                              color: "var(--dt-muted)",
+                            }}
                           >
-                            <Shield className="w-2.5 h-2.5 text-[#94A3B8]" />
+                            <Shield className="w-2.5 h-2.5" style={{ color: "var(--dt-subtle)" }} />
                             <span>{plugin.permissions.length} 项权限</span>
                           </span>
                         )}
@@ -1884,8 +2092,14 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     </div>
 
                     {/* Compact Footer Action Row */}
-                    <div className="pt-2 border-t border-[#EDF2FA] flex items-center justify-between gap-1.5">
-                      <span className="text-[10.5px] text-[#94A3B8] truncate">
+                    <div
+                      className="pt-2.5 border-t flex items-center justify-between gap-1.5"
+                      style={{ borderColor: "var(--dt-border)" }}
+                    >
+                      <span
+                        className="text-[11px] truncate"
+                        style={{ color: "var(--dt-subtle)" }}
+                      >
                         {plugin.category}
                       </span>
 
@@ -1894,7 +2108,11 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenUiPlugin(plugin.id)}
-                            className="h-6 px-2 rounded-md bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11px] font-medium inline-flex items-center gap-0.5 transition-colors"
+                            className="h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-0.5 hover:opacity-85 transition-opacity"
+                            style={{
+                              backgroundColor: "var(--dt-primary-soft)",
+                              color: "var(--dt-primary)",
+                            }}
                           >
                             <span>打开</span>
                             <ArrowUpRight className="w-3 h-3" />
@@ -1912,13 +2130,20 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                               ? `打开插件配置页（${plugin.settingsSchema?.length} 项可配置）`
                               : "查看插件配置信息"
                           }
-                          className={`h-6 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                          className="h-7 px-2.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 transition-opacity hover:opacity-85"
+                          style={
                             isSelected && sideMode === "settings"
-                              ? "bg-[#1A73F8] text-white"
-                              : hasSettings
-                              ? "bg-[#F4F7FC] hover:bg-[#EBF3FF] text-[#334155] hover:text-[#1A73F8]"
-                              : "bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#94A3B8]"
-                          }`}
+                              ? {
+                                  backgroundColor: "var(--dt-primary)",
+                                  color: "#FFFFFF",
+                                }
+                              : {
+                                  backgroundColor: "var(--dt-surface-soft)",
+                                  color: hasSettings
+                                    ? "var(--dt-text)"
+                                    : "var(--dt-subtle)",
+                                }
+                          }
                         >
                           <SlidersHorizontal className="w-3 h-3" />
                           <span>配置</span>
@@ -2060,21 +2285,42 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
         {/* Right Contextual Drawer: Plugin Settings OR RPC Runner */}
         {selectedPlugin && (
-          <div className="w-[380px] xl:w-[420px] shrink-0 bg-white rounded-xl border border-[#DCE6F5] flex flex-col overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+          <div
+            className="w-[380px] xl:w-[420px] shrink-0 rounded-2xl border flex flex-col overflow-hidden shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
+            style={{
+              backgroundColor: "var(--dt-surface)",
+              borderColor: "var(--dt-border)",
+            }}
+          >
             {/* Drawer Header */}
-            <div className="px-3.5 py-2.5 border-b border-[#EDF2FA] bg-[#F8FAFF] flex items-center justify-between gap-2 shrink-0">
+            <div
+              className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0"
+              style={{
+                backgroundColor: "var(--dt-surface-soft)",
+                borderColor: "var(--dt-border)",
+              }}
+            >
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   {sideMode === "settings" ? (
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A73F8] shrink-0" />
+                    <SlidersHorizontal
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: "var(--dt-primary)" }}
+                    />
                   ) : (
                     <Terminal className="w-3.5 h-3.5 text-[#059669] shrink-0" />
                   )}
-                  <h3 className="text-[13px] font-bold text-[#1E293B] truncate">
+                  <h3
+                    className="text-[13.5px] font-bold truncate"
+                    style={{ color: "var(--dt-text)" }}
+                  >
                     {selectedPlugin.name}
                   </h3>
                 </div>
-                <div className="text-[10.5px] text-[#64748B] font-mono truncate mt-0.5">
+                <div
+                  className="text-[10.5px] font-mono truncate mt-0.5"
+                  style={{ color: "var(--dt-muted)" }}
+                >
                   {selectedPlugin.id}
                 </div>
               </div>
@@ -2084,7 +2330,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                   setSelectedPluginId(null);
                   setInvokeResult(null);
                 }}
-                className="w-6 h-6 rounded-md hover:bg-[#E2E8F0]/60 text-[#64748B] flex items-center justify-center"
+                className="w-7 h-7 rounded-lg hover:bg-black/5 flex items-center justify-center transition-colors"
+                style={{ color: "var(--dt-muted)" }}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -2320,27 +2567,39 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
       {/* Market Sources Manager Modal */}
       {showSourcesModal && (
-        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
-          <div className="w-full max-w-2xl bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#6D28D9]" />
-                <h2 className="text-[14px] font-bold text-[#1E293B]">
-                  配置插件市场上游地址（支持 GitHub / 自建服务器 / 本地索引）
-                </h2>
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[3px] flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSourcesModal(false);
+          }}
+        >
+          <div className="w-full max-w-2xl bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.22)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#F5F3FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Globe className="w-[18px] h-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-bold text-[#0F172A] truncate">
+                    插件市场源管理
+                  </h2>
+                  <p className="text-[11.5px] text-[#64748B] mt-0.5 truncate">
+                    支持 GitHub / Gitee / 自建静态服务器或本机 registry.json
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSourcesModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] flex items-center justify-center transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 max-h-[60vh] overflow-y-auto">
-              <div className="p-3 rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11.5px] text-[#5B21B6] leading-relaxed flex-1 min-w-[240px]">
-                  填写上游仓库的 <code className="px-1 py-0.5 rounded bg-white font-mono text-[11px]">registry.json</code> 远程地址或本机绝对路径即可接入。想运营自己的插件市场？点击右侧查看标准目录结构与模板。
+            <div className="p-6 space-y-3.5 max-h-[60vh] overflow-y-auto bg-[#F8FAFD]">
+              <div className="p-3.5 rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] text-[#5B21B6] leading-relaxed flex-1 min-w-[240px]">
+                  填写上游仓库的 <code className="px-1 py-0.5 rounded bg-white font-mono text-[11px]">registry.json</code> 地址即可接入，支持自由启用、停用或删除。
                 </p>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -2349,23 +2608,23 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                       setShowSourcesModal(false);
                       void handleOpenDocs("market");
                     }}
-                    className="h-7 px-2.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-[11px] font-medium inline-flex items-center gap-1"
+                    className="h-7 px-2.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-[11.5px] font-medium inline-flex items-center gap-1"
                   >
                     <BookOpen className="w-3 h-3" />
-                    <span>查看目录规范</span>
+                    <span>市场规范</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleCopyRegistryTemplate()}
-                    className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11px] font-medium inline-flex items-center gap-1"
+                    className="h-7 px-2.5 rounded-lg bg-white hover:bg-[#EDE9FE] border border-[#DDD6FE] text-[#6D28D9] text-[11.5px] font-medium inline-flex items-center gap-1"
                   >
                     {copiedRegistryTpl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedRegistryTpl ? "已复制模板" : "复制 registry.json 模板"}</span>
+                    <span>{copiedRegistryTpl ? "已复制" : "复制模板"}</span>
                   </button>
                 </div>
               </div>
               {draftSources.map((src, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-[#FAFCFF] border border-[#E5ECF6] space-y-2">
+                <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#DCE6F5] shadow-[0_1px_4px_rgba(15,23,42,0.025)] space-y-2">
                   <div className="flex items-center gap-2">
                     <input
                       value={src.name}
@@ -2374,25 +2633,29 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                           prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
                         )
                       }
-                      placeholder="市场源名称（如 官方插件仓库）"
-                      className="flex-1 h-8 px-2.5 rounded-lg bg-white border border-[#DCE6F5] text-[12px] text-[#1E293B] focus:outline-none focus:border-[#1A73F8]"
+                      placeholder="市场源名称（如 官方市场 / 团队内部市场）"
+                      className="flex-1 h-8 px-3 rounded-lg bg-[#FAFCFF] border border-[#DCE6F5] text-[12.5px] font-medium text-[#0F172A] focus:outline-none focus:border-[#2563EB] focus:bg-white"
                     />
-                    <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[#475569] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={src.enabled}
-                        onChange={(e) =>
-                          setDraftSources((prev) =>
-                            prev.map((item, i) => (i === idx ? { ...item, enabled: e.target.checked } : item))
-                          )
-                        }
-                      />
-                      <span>启用</span>
-                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftSources((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, enabled: !item.enabled } : item))
+                        )
+                      }
+                      className={`h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors ${
+                        src.enabled
+                          ? "bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]"
+                          : "bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]"
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${src.enabled ? "bg-[#059669]" : "bg-[#94A3B8]"}`} />
+                      {src.enabled ? "已启用" : "已停用"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setDraftSources((prev) => prev.filter((_, i) => i !== idx))}
-                      className="h-7 w-7 rounded-lg hover:bg-[#FEF2F2] text-[#94A3B8] hover:text-[#DC2626] flex items-center justify-center"
+                      className="h-7 w-7 rounded-lg hover:bg-[#FEE2E2] text-[#94A3B8] hover:text-[#DC2626] flex items-center justify-center transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -2404,8 +2667,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                         prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item))
                       )
                     }
-                    placeholder="粘贴 GitHub Raw registry.json 地址或本地 registry.json 文件路径..."
-                    className="w-full h-8 px-2.5 rounded-lg bg-white border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8]"
+                    placeholder="https://.../registry.json 或本机绝对路径"
+                    className="w-full h-8 px-3 rounded-lg bg-[#FAFCFF] border border-[#DCE6F5] text-[12px] font-mono text-[#475569] focus:outline-none focus:border-[#2563EB] focus:bg-white"
                   />
                 </div>
               ))}
@@ -2417,17 +2680,17 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     { id: `source-${Date.now()}`, name: "", url: "", enabled: true },
                   ])
                 }
-                className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-dashed border-[#CBD5E1] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1"
+                className="h-8 px-3.5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-dashed border-[#CBD5E1] text-[#334155] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>新增市场源</span>
               </button>
             </div>
-            <div className="px-5 py-3 border-t border-[#E5ECF6] bg-[#FAFCFF] flex justify-end gap-2">
+            <div className="px-6 py-3.5 border-t border-[#E5ECF6] bg-white flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowSourcesModal(false)}
-                className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] text-[#475569] text-[12px]"
+                className="h-8 px-4 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#475569] text-[12.5px] font-medium"
               >
                 取消
               </button>
@@ -2435,7 +2698,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 type="button"
                 disabled={savingSources}
                 onClick={() => void handleSaveSources()}
-                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium disabled:opacity-50"
+                className="h-8 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold shadow-[0_2px_8px_rgba(37,99,235,0.25)] disabled:opacity-50"
               >
                 {savingSources ? "保存中..." : "保存并刷新市场"}
               </button>
@@ -2446,39 +2709,51 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
 
       {/* Import .dtplugin / .zip Package Modal */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[2px] flex items-center justify-center p-5">
-          <div className="w-full max-w-lg bg-white rounded-2xl border border-[#DCE6F5] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-[#E5ECF6] bg-[#F8FAFF] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Upload className="w-4 h-4 text-[#1A73F8]" />
-                <h2 className="text-[14px] font-bold text-[#1E293B]">
-                  导入 / 安装插件包（支持开源与闭源预编译）
-                </h2>
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[3px] flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowImportModal(false);
+          }}
+        >
+          <div className="w-full max-w-lg bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.22)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Upload className="w-[18px] h-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-bold text-[#0F172A]">
+                    导入插件包
+                  </h2>
+                  <p className="text-[11.5px] text-[#64748B] mt-0.5">
+                    支持开源与闭源预编译 .dtplugin / .zip 安装包
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-[#E2E8F0]/70 text-[#475569] flex items-center justify-center"
+                className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] flex items-center justify-center transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-6 space-y-3 bg-[#F8FAFD]">
               <p className="text-[12px] text-[#64748B] leading-relaxed">
-                支持直接安装远程 <code className="px-1 py-0.5 rounded bg-[#F1F5F9] font-mono text-[11px]">.dtplugin</code> / <code className="px-1 py-0.5 rounded bg-[#F1F5F9] font-mono text-[11px]">.zip</code> 下载链接（如 GitHub Release 资产），或输入本机离线包绝对路径。若已安装同 ID 插件，将自动平滑更新并保留用户配置与数据。
+                输入远程 <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[11px]">.dtplugin</code> / <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[11px]">.zip</code> 下载直链，或本机离线包绝对路径。同 ID 插件会自动执行回滚式原子更新并保留全部配置与存储。
               </p>
               <input
                 value={importTarget}
                 onChange={(e) => setImportTarget(e.target.value)}
-                placeholder="输入 .dtplugin / .zip 远程下载地址或本机绝对路径..."
-                className="w-full h-9 px-3 rounded-lg bg-[#F8FAFC] border border-[#DCE6F5] text-[12px] font-mono text-[#1E293B] focus:outline-none focus:border-[#1A73F8] focus:bg-white"
+                placeholder="输入远程直链或本机绝对路径..."
+                className="w-full h-9 px-3.5 rounded-xl bg-white border border-[#DCE6F5] text-[12.5px] font-mono text-[#0F172A] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
               />
             </div>
-            <div className="px-5 py-3 border-t border-[#E5ECF6] bg-[#FAFCFF] flex justify-end gap-2">
+            <div className="px-6 py-3.5 border-t border-[#E5ECF6] bg-white flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
-                className="h-8 px-3 rounded-lg bg-white border border-[#E2E8F0] text-[#475569] text-[12px]"
+                className="h-8 px-4 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#475569] text-[12.5px] font-medium"
               >
                 取消
               </button>
@@ -2486,7 +2761,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                 type="button"
                 disabled={importingPkg || !importTarget.trim()}
                 onClick={() => void handleImportPackage()}
-                className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium disabled:opacity-50"
+                className="h-8 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold shadow-[0_2px_8px_rgba(37,99,235,0.25)] disabled:opacity-50"
               >
                 {importingPkg ? "下载并安装中..." : "立即安装 / 更新"}
               </button>
