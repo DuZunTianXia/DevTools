@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "devtools.env-manager",
   "name": "软件环境管理",
-  "version": "2.4.0",
-  "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理（语言&运行时、数据库服务器、缓存&消息队列、对象存储）与本地服务控制。",
+  "version": "2.5.0",
+  "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理：支持官方源与第三方国内镜像源切换、动态拉取在线版本清单、真实下载解压安装与多版本切换。",
   "author": "DevTools Official",
   "category": "核心环境",
   "kind": "hybrid",
@@ -25,6 +25,7 @@
   "permissions": [
     "nav:open",
     "rpc:stdio",
+    "storage:local",
     "plugins:discover",
     "plugins:call"
   ],
@@ -41,24 +42,37 @@
       ]
     },
     {
-      "key": "showOnlyInstalled",
-      "label": "仅显示已安装项",
-      "type": "boolean",
-      "default": false,
-      "description": "隐藏本机未检测到的运行时与服务"
+      "key": "downloadSource",
+      "label": "默认下载源",
+      "type": "select",
+      "default": "mirror",
+      "description": "拉取版本列表与下载安装包时优先使用的源",
+      "options": [
+        { "label": "第三方国内镜像源（加速）", "value": "mirror" },
+        { "label": "官方源（直连）", "value": "official" },
+        { "label": "自定义第三方源", "value": "custom" }
+      ]
+    },
+    {
+      "key": "customMirrorBase",
+      "label": "自定义镜像/加速前缀",
+      "type": "string",
+      "default": "https://gh-proxy.com/",
+      "placeholder": "例如 https://gh-proxy.com/ 或自建镜像根地址",
+      "description": "当选择「自定义第三方源」或加速 GitHub Release 下载时使用的前缀"
     }
   ],
   "actions": [
     {
       "id": "scan_runtimes",
       "name": "扫描本机运行时",
-      "description": "扫描系统 PATH 中已安装的语言运行时、编译器与开发工具版本",
+      "description": "扫描系统 PATH 与托管目录中的 19 项环境当前版本",
       "inputPlaceholder": "{}"
     },
     {
       "id": "list_services",
       "name": "检测本地服务状态",
-      "description": "检测 MySQL、PostgreSQL、Redis、MongoDB、Nginx 等服务的安装与监听状态",
+      "description": "检测 MySQL、PostgreSQL、Redis、MongoDB、RabbitMQ、HBase、Spark、Hadoop、MinIO 服务状态",
       "inputPlaceholder": "{}"
     },
     {
@@ -68,16 +82,40 @@
       "inputPlaceholder": "{\"serviceId\":\"mysql\",\"op\":\"start\"}"
     },
     {
-      "id": "check_path_entries",
-      "name": "诊断系统 PATH",
-      "description": "检查系统 PATH 中的有效目录、失效目录与重复项",
-      "inputPlaceholder": "{}"
+      "id": "fetch_url",
+      "name": "拉取远程版本清单",
+      "description": "通过 Rust 后端无跨域拉取官方或第三方镜像的版本清单",
+      "inputPlaceholder": "{\"url\":\"https://registry.npmmirror.com/-/binary/node/index.json\"}"
     },
     {
-      "id": "get_env_vars",
-      "name": "读取开发环境变量",
-      "description": "检查 JAVA_HOME、GOROOT、CARGO_HOME、代理等关键环境变量",
-      "inputPlaceholder": "{}"
+      "id": "list_managed_versions",
+      "name": "列出本地托管版本",
+      "description": "列出指定环境已通过工具箱下载到本地的所有版本",
+      "inputPlaceholder": "{\"envId\":\"nodejs\"}"
+    },
+    {
+      "id": "download_version",
+      "name": "下载并安装版本",
+      "description": "从官方源或第三方镜像源下载指定版本并自动解压到托管目录",
+      "inputPlaceholder": "{\"envId\":\"nodejs\",\"version\":\"22.14.0\",\"url\":\"https://...\"}"
+    },
+    {
+      "id": "activate_version",
+      "name": "切换当前生效版本",
+      "description": "将指定本地托管版本加入用户 PATH 与对应 HOME 环境变量",
+      "inputPlaceholder": "{\"envId\":\"nodejs\",\"version\":\"22.14.0\"}"
+    },
+    {
+      "id": "remove_version",
+      "name": "删除本地托管版本",
+      "description": "移除已下载的指定本地版本目录",
+      "inputPlaceholder": "{\"envId\":\"nodejs\",\"version\":\"22.14.0\"}"
+    },
+    {
+      "id": "open_version_dir",
+      "name": "打开版本安装目录",
+      "description": "在系统文件管理器中打开本地版本目录",
+      "inputPlaceholder": "{\"envId\":\"nodejs\"}"
     }
   ]
 }

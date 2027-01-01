@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 use std::env;
+use std::fs;
 use std::io::{self, BufRead, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -189,6 +190,12 @@ fn main() {
             "control_service" => handle_control_service(&id, trimmed),
             "check_path_entries" => handle_check_path_entries(&id),
             "get_env_vars" => handle_get_env_vars(&id),
+            "fetch_url" => handle_fetch_url(&id, trimmed),
+            "list_managed_versions" => handle_list_managed_versions(&id, trimmed),
+            "download_version" => handle_download_version(&id, trimmed),
+            "activate_version" => handle_activate_version(&id, trimmed),
+            "remove_version" => handle_remove_version(&id, trimmed),
+            "open_version_dir" => handle_open_version_dir(&id, trimmed),
             _ => format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32601,\"message\":\"未知动作: {}\"}}}}",
                 escape_json(&id),
@@ -199,6 +206,570 @@ fn main() {
         let _ = writeln!(out, "{}", response);
         let _ = out.flush();
     }
+}
+
+fn managed_runtimes_root() -> PathBuf {
+    if cfg!(target_os = "windows") {
+        if let Ok(local) = env::var("LOCALAPPDATA") {
+            return PathBuf::from(local).join("DevTools").join("env_runtimes");
+        }
+    } else if cfg!(target_os = "macos") {
+        if let Ok(home) = env::var("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("DevTools")
+                .join("env_runtimes");
+        }
+    } else if let Ok(home) = env::var("HOME") {
+        return PathBuf::from(home)
+            .join(".local")
+            .join("share")
+            .join("DevTools")
+            .join("env_runtimes");
+    }
+    env::temp_dir().join("DevTools").join("env_runtimes")
+}
+
+fn sanitize_segment(raw: &str) -> Option<String> {
+    let clean: String = raw
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_' || *c == '+')
+        .collect();
+    if clean.is_empty() || clean == "." || clean == ".." {
+        return None;
+    }
+    let p = Path::new(&clean);
+    if p.components().any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_))) {
+        return None;
+    }
+    Some(clean)
+}
+
+fn env_home_var(env_id: &str) -> Option<&'static str> {
+    match env_id {
+        "java" => Some("JAVA_HOME"),
+        "nodejs" => Some("NODE_HOME"),
+        "dotnet" => Some("DOTNET_ROOT"),
+        "go" => Some("GOROOT"),
+        "flutter" => Some("FLUTTER_HOME"),
+        "spark" => Some("SPARK_HOME"),
+        "hadoop" => Some("HADOOP_HOME"),
+        "hbase" => Some("HBASE_HOME"),
+        "mysql" => Some("MYSQL_HOME"),
+        _ => None,
+    }
+}
+
+fn read_active_version_marker(env_id: &str) -> String {
+    let p = managed_runtimes_root().join(env_id).join(".active_version");
+    fs::read_to_string(p).unwrap_or_default().trim().to_string()
+}
+
+fn write_active_version_marker(env_id: &str, version: &str) {
+    let dir = managed_runtimes_root().join(env_id);
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::write(dir.join(".active_version"), version);
+}
+
+/// Fetch a remote URL (JSON or HTML directory index) using OS-native curl without CORS restrictions.
+fn handle_fetch_url(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let url = extract_json_str(&inner_input, "url")
+        .or_else(|| extract_json_str(raw_json, "url"))
+        .unwrap_or_default();
+
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的远程地址: {}\"}}}}",
+            escape_json(id),
+            escape_json(&url)
+        );
+    }
+
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-fsSL",
+        "--connect-timeout",
+        "10",
+        "--max-time",
+        "25",
+        "-A",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.5",
+        &url,
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    match cmd.output() {
+        Ok(out) if out.status.success() => {
+            let body = String::from_utf8_lossy(&out.stdout).to_string();
+            format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"url\":\"{}\",\"body\":\"{}\"}}}}",
+                escape_json(id),
+                escape_json(&url),
+                escape_json(&body)
+            )
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32001,\"message\":\"请求远程版本列表失败 ({}): {}\"}}}}",
+                escape_json(id),
+                escape_json(&url),
+                escape_json(if err.is_empty() { "HTTP 请求失败或超时" } else { &err })
+            )
+        }
+        Err(e) => format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32001,\"message\":\"调用 curl 失败: {}\"}}}}",
+            escape_json(id),
+            escape_json(&e.to_string())
+        ),
+    }
+}
+
+fn find_inner_root_and_bin(version_dir: &Path) -> (PathBuf, PathBuf) {
+    // If extraction produced a single top-level directory (e.g. node-v22.14.0-win-x64/), use it as root.
+    let mut subdirs = Vec::new();
+    let mut files = Vec::new();
+    if let Ok(entries) = fs::read_dir(version_dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue;
+            }
+            let p = e.path();
+            if p.is_dir() {
+                subdirs.push(p);
+            } else if p.is_file() {
+                files.push(p);
+            }
+        }
+    }
+
+    let root = if subdirs.len() == 1 && files.is_empty() {
+        subdirs.remove(0)
+    } else {
+        version_dir.to_path_buf()
+    };
+
+    let bin_candidate = root.join("bin");
+    let bin_dir = if bin_candidate.is_dir() {
+        bin_candidate
+    } else {
+        let cmd_candidate = root.join("cmd");
+        if cmd_candidate.is_dir() {
+            cmd_candidate
+        } else {
+            root.clone()
+        }
+    };
+    (root, bin_dir)
+}
+
+fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let Some(env_id) = sanitize_segment(&env_id_raw) else {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"缺少有效的 envId\"}}}}",
+            escape_json(id)
+        );
+    };
+
+    let env_root = managed_runtimes_root().join(&env_id);
+    let active_marker = read_active_version_marker(&env_id);
+    let mut items = Vec::new();
+
+    if let Ok(entries) = fs::read_dir(&env_root) {
+        let mut dirs: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_dir()
+                    && !p
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("")
+                        .starts_with('.')
+            })
+            .collect();
+        dirs.sort();
+        dirs.reverse();
+
+        for dir in dirs {
+            let ver = dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string();
+            let meta_raw = fs::read_to_string(dir.join(".devtools-meta.json")).unwrap_or_default();
+            let source = extract_json_str(&meta_raw, "source").unwrap_or_else(|| "managed".to_string());
+            let file_name = extract_json_str(&meta_raw, "fileName").unwrap_or_default();
+            let (_, bin_dir) = find_inner_root_and_bin(&dir);
+            let is_active = !active_marker.is_empty() && active_marker == ver;
+            items.push(format!(
+                "{{\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"source\":\"{}\",\"fileName\":\"{}\",\"active\":{}}}",
+                escape_json(&ver),
+                escape_json(&dir.to_string_lossy()),
+                escape_json(&bin_dir.to_string_lossy()),
+                escape_json(&source),
+                escape_json(&file_name),
+                if is_active { "true" } else { "false" }
+            ));
+        }
+    }
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"envId\":\"{}\",\"rootDir\":\"{}\",\"activeVersion\":\"{}\",\"versions\":[{}]}}}}",
+        escape_json(id),
+        escape_json(&env_id),
+        escape_json(&env_root.to_string_lossy()),
+        escape_json(&active_marker),
+        items.join(",")
+    )
+}
+
+fn handle_download_version(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let version_raw = extract_json_str(&inner_input, "version")
+        .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+    let url = extract_json_str(&inner_input, "url")
+        .or_else(|| extract_json_str(raw_json, "url"))
+        .unwrap_or_default();
+    let source = extract_json_str(&inner_input, "source")
+        .or_else(|| extract_json_str(raw_json, "source"))
+        .unwrap_or_else(|| "official".to_string());
+    let req_filename = extract_json_str(&inner_input, "fileName")
+        .or_else(|| extract_json_str(raw_json, "fileName"))
+        .unwrap_or_default();
+
+    let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的 envId 或 version 参数\"}}}}",
+            escape_json(id)
+        );
+    };
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的下载地址: {}\"}}}}",
+            escape_json(id),
+            escape_json(&url)
+        );
+    }
+
+    let version_dir = managed_runtimes_root().join(&env_id).join(&version);
+    if let Err(e) = fs::create_dir_all(&version_dir) {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32002,\"message\":\"创建目标目录失败: {}\"}}}}",
+            escape_json(id),
+            escape_json(&e.to_string())
+        );
+    }
+
+    let file_name = if !req_filename.trim().is_empty() {
+        req_filename.trim().to_string()
+    } else {
+        url.split('?')
+            .next()
+            .unwrap_or(&url)
+            .rsplit('/')
+            .next()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("package.bin")
+            .to_string()
+    };
+
+    let dest_file = version_dir.join(&file_name);
+    let part_file = version_dir.join(format!("{}.part", &file_name));
+
+    let mut dl_cmd = Command::new("curl");
+    dl_cmd.args([
+        "-fSL",
+        "--connect-timeout",
+        "15",
+        "--max-time",
+        "900",
+        "-A",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.5",
+        "-o",
+        &part_file.to_string_lossy(),
+        &url,
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        dl_cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let dl_out = match dl_cmd.output() {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = fs::remove_file(&part_file);
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32002,\"message\":\"启动下载进程失败: {}\"}}}}",
+                escape_json(id),
+                escape_json(&e.to_string())
+            );
+        }
+    };
+
+    if !dl_out.status.success() {
+        let _ = fs::remove_file(&part_file);
+        let stderr = String::from_utf8_lossy(&dl_out.stderr).trim().to_string();
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32002,\"message\":\"下载失败 ({}): {}\"}}}}",
+            escape_json(id),
+            escape_json(&url),
+            escape_json(if stderr.is_empty() { "远程文件不存在或网络超时" } else { &stderr })
+        );
+    }
+
+    let _ = fs::remove_file(&dest_file);
+    if let Err(e) = fs::rename(&part_file, &dest_file) {
+        let _ = fs::remove_file(&part_file);
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32002,\"message\":\"保存下载文件失败: {}\"}}}}",
+            escape_json(id),
+            escape_json(&e.to_string())
+        );
+    }
+
+    let lower_name = file_name.to_ascii_lowercase();
+    let mut extracted = false;
+    if lower_name.ends_with(".zip")
+        || lower_name.ends_with(".tar.gz")
+        || lower_name.ends_with(".tgz")
+        || lower_name.ends_with(".tar.xz")
+    {
+        let mut tar_cmd = Command::new("tar");
+        tar_cmd.args([
+            "-xf",
+            &dest_file.to_string_lossy(),
+            "-C",
+            &version_dir.to_string_lossy(),
+        ]);
+        #[cfg(target_os = "windows")]
+        {
+            tar_cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        if let Ok(o) = tar_cmd.output() {
+            if o.status.success() {
+                extracted = true;
+                let _ = fs::remove_file(&dest_file);
+            }
+        }
+    } else if env_id == "minio" && cfg!(target_os = "windows") && !lower_name.ends_with(".exe") {
+        let minio_exe = version_dir.join("minio.exe");
+        let _ = fs::rename(&dest_file, &minio_exe);
+    }
+
+    let (home_dir, bin_dir) = find_inner_root_and_bin(&version_dir);
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let meta = format!(
+        "{{\"envId\":\"{}\",\"version\":\"{}\",\"source\":\"{}\",\"url\":\"{}\",\"fileName\":\"{}\",\"extracted\":{},\"homeDir\":\"{}\",\"binDir\":\"{}\",\"downloadedAtMs\":{}}}",
+        escape_json(&env_id),
+        escape_json(&version),
+        escape_json(&source),
+        escape_json(&url),
+        escape_json(&file_name),
+        if extracted { "true" } else { "false" },
+        escape_json(&home_dir.to_string_lossy()),
+        escape_json(&bin_dir.to_string_lossy()),
+        now_ms
+    );
+    let _ = fs::write(version_dir.join(".devtools-meta.json"), meta);
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"fileName\":\"{}\",\"extracted\":{}}}}}",
+        escape_json(id),
+        escape_json(&env_id),
+        escape_json(&version),
+        escape_json(&version_dir.to_string_lossy()),
+        escape_json(&bin_dir.to_string_lossy()),
+        escape_json(&file_name),
+        if extracted { "true" } else { "false" }
+    )
+}
+
+fn handle_activate_version(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let version_raw = extract_json_str(&inner_input, "version")
+        .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+
+    let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的 envId 或 version 参数\"}}}}",
+            escape_json(id)
+        );
+    };
+
+    let env_root = managed_runtimes_root().join(&env_id);
+    let version_dir = env_root.join(&version);
+    if !version_dir.is_dir() {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32003,\"message\":\"本地未找到该版本目录: {}\"}}}}",
+            escape_json(id),
+            escape_json(&version_dir.to_string_lossy())
+        );
+    }
+
+    let (home_dir, bin_dir) = find_inner_root_and_bin(&version_dir);
+    let home_var = env_home_var(&env_id);
+
+    #[cfg(target_os = "windows")]
+    {
+        let env_root_str = env_root.to_string_lossy().replace('\'', "''");
+        let bin_dir_str = bin_dir.to_string_lossy().replace('\'', "''");
+        let home_dir_str = home_dir.to_string_lossy().replace('\'', "''");
+        let mut script = format!(
+            "$cur = [Environment]::GetEnvironmentVariable('Path', 'User'); \
+             $parts = @(); \
+             if ($cur) {{ $parts = $cur -split ';' | Where-Object {{ $_.Trim() -ne '' -and -not $_.ToLower().StartsWith('{env_root_low}') }} }}; \
+             $next = (@('{bin}') + $parts) -join ';'; \
+             [Environment]::SetEnvironmentVariable('Path', $next, 'User');",
+            env_root_low = env_root_str.to_lowercase(),
+            bin = bin_dir_str
+        );
+        if let Some(hv) = home_var {
+            script.push_str(&format!(
+                " [Environment]::SetEnvironmentVariable('{hv}', '{home}', 'User');",
+                hv = hv,
+                home = home_dir_str
+            ));
+        }
+
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        match cmd.output() {
+            Ok(o) if o.status.success() => {}
+            Ok(o) => {
+                let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32004,\"message\":\"更新用户 PATH 失败: {}\"}}}}",
+                    escape_json(id),
+                    escape_json(&err)
+                );
+            }
+            Err(e) => {
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32004,\"message\":\"调用 PowerShell 失败: {}\"}}}}",
+                    escape_json(id),
+                    escape_json(&e.to_string())
+                );
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let current_link = env_root.join("current");
+        let _ = fs::remove_file(&current_link);
+        let _ = std::os::unix::fs::symlink(&bin_dir, &current_link);
+    }
+
+    write_active_version_marker(&env_id, &version);
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"binDir\":\"{}\",\"homeVar\":\"{}\",\"message\":\"已切换至 {} {}（新开终端即可生效）\"}}}}",
+        escape_json(id),
+        escape_json(&env_id),
+        escape_json(&version),
+        escape_json(&bin_dir.to_string_lossy()),
+        escape_json(home_var.unwrap_or("")),
+        escape_json(&env_id),
+        escape_json(&version)
+    )
+}
+
+fn handle_remove_version(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let version_raw = extract_json_str(&inner_input, "version")
+        .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+
+    let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的 envId 或 version 参数\"}}}}",
+            escape_json(id)
+        );
+    };
+
+    let version_dir = managed_runtimes_root().join(&env_id).join(&version);
+    if version_dir.is_dir() {
+        if let Err(e) = fs::remove_dir_all(&version_dir) {
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"删除本地版本失败: {}\"}}}}",
+                escape_json(id),
+                escape_json(&e.to_string())
+            );
+        }
+    }
+    if read_active_version_marker(&env_id) == version {
+        let _ = fs::remove_file(managed_runtimes_root().join(&env_id).join(".active_version"));
+    }
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\"}}}}",
+        escape_json(id),
+        escape_json(&env_id),
+        escape_json(&version)
+    )
+}
+
+fn handle_open_version_dir(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let version_raw = extract_json_str(&inner_input, "version")
+        .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+
+    let target = match (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) {
+        (Some(env_id), Some(version)) => managed_runtimes_root().join(env_id).join(version),
+        (Some(env_id), None) => managed_runtimes_root().join(env_id),
+        _ => managed_runtimes_root(),
+    };
+    let _ = fs::create_dir_all(&target);
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("explorer").arg(&target).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").arg(&target).spawn();
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = Command::new("xdg-open").arg(&target).spawn();
+    }
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"dir\":\"{}\"}}}}",
+        escape_json(id),
+        escape_json(&target.to_string_lossy())
+    )
 }
 
 fn handle_scan_runtimes(id: &str) -> String {
@@ -225,6 +796,15 @@ fn handle_scan_runtimes(id: &str) -> String {
             }
             if found_path.is_some() {
                 break;
+            }
+        }
+        // Fallback to active managed version if system PATH hasn't refreshed in current host process
+        let active_managed = read_active_version_marker(probe.id);
+        if version.is_empty() && !active_managed.is_empty() {
+            let mdir = managed_runtimes_root().join(probe.id).join(&active_managed);
+            if mdir.is_dir() {
+                version = active_managed;
+                found_path = Some(mdir);
             }
         }
         let (installed, bin_path) = if let Some(path) = found_path {
@@ -529,7 +1109,6 @@ fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str) -> String {
 }
 
 fn extract_clean_version(raw: &str, probe_id: &str) -> String {
-    // Special handling for multi-line banners like Spark ("version 3.5.4") or MinIO ("RELEASE.2025-...")
     if probe_id == "spark" {
         for line in raw.lines() {
             let lower = line.to_lowercase();
@@ -610,7 +1189,12 @@ fn extract_json_str(json: &str, key: &str) -> Option<String> {
         let mut escaped = false;
         for ch in stripped.chars() {
             if escaped {
-                out.push(ch);
+                match ch {
+                    'n' => out.push('\n'),
+                    'r' => out.push('\r'),
+                    't' => out.push('\t'),
+                    other => out.push(other),
+                }
                 escaped = false;
             } else if ch == '\\' {
                 escaped = true;

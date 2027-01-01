@@ -15,7 +15,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Two-pane native desktop layout */
     .shell {
       display: flex;
       height: 100vh;
@@ -136,6 +135,70 @@
       margin: 2px 6px;
     }
 
+    /* Sidebar Source Card */
+    .side-source {
+      margin-top: auto;
+      padding: 10px 10px;
+      border-radius: 12px;
+      background: var(--dt-surface, #FFFFFF);
+      border: 1px solid var(--dt-border, #E2E8F0);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .side-source-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--dt-muted, #64748B);
+    }
+    .source-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--dt-surface-soft, #F8FAFC);
+      border: 1px solid var(--dt-border, #E2E8F0);
+    }
+    .source-pill {
+      height: 24px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--dt-muted, #64748B);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+    .source-pill:hover { color: var(--dt-text, #0F172A); }
+    .source-pill.active {
+      background: var(--dt-primary, #2563EB);
+      color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+    }
+    .custom-mirror-input {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface-soft, #F8FAFC);
+      color: var(--dt-text, #0F172A);
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      outline: none;
+    }
+    .custom-mirror-input:focus {
+      border-color: var(--dt-primary, #2563EB);
+      background: var(--dt-surface, #FFFFFF);
+    }
+
     /* Right Workspace */
     .main {
       flex: 1;
@@ -146,7 +209,6 @@
       overflow: hidden;
     }
 
-    /* Sticky Topbar */
     .topbar {
       height: 58px;
       flex-shrink: 0;
@@ -200,7 +262,7 @@
     }
     .search-input {
       height: 34px;
-      width: 224px;
+      width: 210px;
       padding: 0 12px 0 32px;
       border-radius: 10px;
       border: 1px solid var(--dt-border, #E2E8F0);
@@ -217,7 +279,6 @@
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--dt-primary, #2563EB) 14%, transparent);
     }
 
-    /* Buttons */
     .btn {
       height: 34px;
       padding: 0 12px;
@@ -251,7 +312,8 @@
       border-color: var(--dt-primary-hover, #1D4ED8);
       color: #FFFFFF;
     }
-    .btn-sm { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 9px; }
+    .btn-sm { height: 29px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+    .btn-icon { width: 29px; padding: 0; justify-content: center; }
     .btn-ok { background: #ECFDF5; border-color: #A7F3D0; color: #059669; }
     .btn-ok:hover { background: #059669; border-color: #059669; color: #FFFFFF; }
     .btn-danger { background: #FEF2F2; border-color: #FECACA; color: #DC2626; }
@@ -271,7 +333,6 @@
     .banner.err { display: flex; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; }
     .banner.ok { display: flex; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; }
 
-    /* Content Area */
     .content {
       flex: 1;
       min-height: 0;
@@ -309,7 +370,6 @@
       opacity: 0.7;
     }
 
-    /* Sleek Compact Horizontal Cards */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
@@ -325,7 +385,7 @@
       border: 1px solid var(--dt-border, #E2E8F0);
       background: var(--dt-surface, #FFFFFF);
       cursor: pointer;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
     }
     .env-card:hover {
       border-color: color-mix(in srgb, var(--dt-primary, #2563EB) 48%, var(--dt-border, #E2E8F0));
@@ -333,7 +393,6 @@
       transform: translateY(-1px);
     }
 
-    /* Official Brand Logo Tile */
     .logo-tile {
       width: 44px;
       height: 44px;
@@ -347,32 +406,10 @@
       justify-content: center;
       padding: 7px;
     }
-    .logo-tile img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-    .logo-tile-lg {
-      width: 50px;
-      height: 50px;
-      border-radius: 14px;
-      padding: 8px;
-    }
+    .logo-tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .logo-tile-lg { width: 50px; height: 50px; border-radius: 14px; padding: 8px; }
 
-    .env-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .env-name-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
+    .env-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
     .env-name {
       font-size: 14.5px;
       font-weight: 700;
@@ -398,25 +435,10 @@
       border-radius: 999px;
       width: fit-content;
     }
-    .ver-pill-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ver-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
-      background: currentColor;
-      flex-shrink: 0;
-    }
-    .ver-none {
-      font-size: 12px;
-      color: var(--dt-subtle, #94A3B8);
-      white-space: nowrap;
-    }
+    .ver-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ver-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+    .ver-none { font-size: 12px; color: var(--dt-subtle, #94A3B8); white-space: nowrap; }
 
-    /* Quiet Action Button on Card (Highlights softly on hover) */
     .manage-btn {
       height: 30px;
       padding: 0 10px;
@@ -456,24 +478,9 @@
       border-color: color-mix(in srgb, var(--dt-primary, #2563EB) 45%, var(--dt-border, #E2E8F0));
       box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
     }
-    .svc-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .svc-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    .svc-meta {
-      font-size: 11.5px;
-      color: var(--dt-muted, #64748B);
-      margin-top: 2px;
-      white-space: nowrap;
-    }
+    .svc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .svc-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .svc-meta { font-size: 11.5px; color: var(--dt-muted, #64748B); margin-top: 2px; white-space: nowrap; }
     .svc-bottom {
       display: flex;
       align-items: center;
@@ -482,21 +489,10 @@
       padding-top: 11px;
       border-top: 1px solid var(--dt-border, #E2E8F0);
     }
-    .svc-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    .svc-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     /* Version Management Detail Page */
-    .detail-wrap {
-      max-width: 880px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+    .detail-wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .detail-hero {
       padding: 18px 20px;
       border-radius: 16px;
@@ -508,12 +504,8 @@
       gap: 16px;
       flex-wrap: wrap;
     }
-    .detail-hero-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-    }
+    .detail-hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .detail-hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .detail-title {
       font-size: 18px;
       font-weight: 700;
@@ -558,23 +550,24 @@
       color: var(--dt-text, #0F172A);
     }
     .ver-row {
-      padding: 15px 18px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--dt-border, #E2E8F0);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-wrap: wrap;
     }
     .ver-row:last-child { border-bottom: none; }
-    .ver-row-left { display: flex; align-items: center; gap: 10px; }
+    .ver-row-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .ver-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .ver-num {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: var(--dt-text, #0F172A);
     }
 
-    /* Badges */
     .badge {
       padding: 3px 9px;
       border-radius: 999px;
@@ -588,12 +581,15 @@
     .badge.ok { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
     .badge.off { background: var(--dt-surface-soft, #F8FAFC); color: var(--dt-subtle, #94A3B8); border: 1px solid var(--dt-border, #E2E8F0); }
     .badge.run { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .badge.warn { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
     .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
     .dot.pulse { animation: pulse 1.6s infinite; }
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.45; transform: scale(0.85); }
     }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.9s linear infinite; }
 
     /* Slide-over Download Drawer */
     .drawer-backdrop {
@@ -610,8 +606,8 @@
     }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      width: 420px;
-      max-width: 92vw;
+      width: 470px;
+      max-width: 94vw;
       height: 100%;
       background: var(--dt-surface, #FFFFFF);
       border-left: 1px solid var(--dt-border, #E2E8F0);
@@ -623,8 +619,13 @@
     }
     .drawer-backdrop.open .drawer { transform: translateX(0); }
     .drawer-head {
-      padding: 16px 20px;
+      padding: 16px 20px 12px;
       border-bottom: 1px solid var(--dt-border, #E2E8F0);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer-head-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -644,16 +645,26 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.14s ease;
     }
-    .drawer-close:hover {
-      background: var(--dt-border, #E2E8F0);
-      color: var(--dt-text, #0F172A);
+    .drawer-close:hover { background: var(--dt-border, #E2E8F0); color: var(--dt-text, #0F172A); }
+
+    .drawer-source-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+    .drawer-custom-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 16px 18px;
+      padding: 14px 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -661,44 +672,62 @@
     .dl-item {
       border: 1px solid var(--dt-border, #E2E8F0);
       border-radius: 12px;
-      padding: 13px 15px;
+      padding: 12px 14px;
       background: var(--dt-surface-soft, #F8FAFC);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
     .dl-item:hover {
       border-color: var(--dt-primary, #2563EB);
       background: var(--dt-surface, #FFFFFF);
     }
+    .dl-info { min-width: 0; flex: 1; }
     .dl-ver {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       color: var(--dt-text, #0F172A);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
-    .dl-meta { font-size: 12px; color: var(--dt-muted, #64748B); margin-top: 4px; }
+    .dl-meta {
+      font-size: 11.5px;
+      color: var(--dt-muted, #64748B);
+      margin-top: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dl-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .drawer-foot {
-      padding: 12px 18px;
+      padding: 11px 18px;
       border-top: 1px solid var(--dt-border, #E2E8F0);
       font-size: 11.5px;
       color: var(--dt-muted, #64748B);
       background: var(--dt-surface-soft, #F8FAFC);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .empty {
-      padding: 56px 20px;
+      padding: 46px 20px;
       text-align: center;
       color: var(--dt-muted, #64748B);
       font-size: 13px;
       border-radius: 14px;
       border: 1px dashed var(--dt-border-strong, #CBD5E1);
       background: var(--dt-surface-soft, #F8FAFC);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
     .toast {
       position: fixed;
@@ -723,13 +752,13 @@
       .sidebar { width: 176px; padding: 12px 8px; }
       .topbar { padding: 0 16px; }
       .content { padding: 16px; }
-      .search-input { width: 160px; }
+      .search-input { width: 150px; }
     }
   </style>
 </head>
 <body>
   <div class="shell">
-    <!-- Left Navigation Sidebar -->
+    <!-- Left Sidebar -->
     <aside class="sidebar">
       <div class="side-brand">
         <div class="side-brand-icon" aria-hidden="true">
@@ -765,6 +794,20 @@
           <span class="nav-badge" id="servicesCountBadge">9</span>
         </button>
       </div>
+
+      <!-- Global Download Source Switcher -->
+      <div class="side-source">
+        <div class="side-source-head">
+          <span>下载源</span>
+          <span id="sideSourceLabel" style="color:var(--dt-primary);">国内镜像</span>
+        </div>
+        <div class="source-pills" id="sideSourcePills">
+          <button class="source-pill active" data-src="mirror" type="button">国内镜像</button>
+          <button class="source-pill" data-src="official" type="button">官方源</button>
+          <button class="source-pill" data-src="custom" type="button">自定义</button>
+        </div>
+        <input id="sideCustomMirrorInput" class="custom-mirror-input" placeholder="https://gh-proxy.com/" style="display:none;" />
+      </div>
     </aside>
 
     <!-- Right Workspace -->
@@ -792,25 +835,46 @@
     </main>
   </div>
 
-  <!-- Slide-over Download Drawer -->
+  <!-- Slide-over Dynamic Download Drawer -->
   <div id="drawerBackdrop" class="drawer-backdrop">
     <aside class="drawer" role="dialog" aria-modal="true">
       <div class="drawer-head">
-        <div class="drawer-head-left">
-          <div id="drawerLogo" class="logo-tile" style="width:36px;height:36px;padding:6px;border-radius:10px;"></div>
-          <div style="min-width:0;">
-            <div id="drawerTitle" class="drawer-title">下载新版本</div>
-            <div id="drawerSub" class="drawer-sub">选择需要下载安装的官方版本</div>
+        <div class="drawer-head-row">
+          <div class="drawer-head-left">
+            <div id="drawerLogo" class="logo-tile" style="width:36px;height:36px;padding:6px;border-radius:10px;"></div>
+            <div style="min-width:0;">
+              <div id="drawerTitle" class="drawer-title">下载新版本</div>
+              <div id="drawerSub" class="drawer-sub">动态获取线上可下载版本</div>
+            </div>
           </div>
+          <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+            </svg>
+          </button>
         </div>
-        <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
+
+        <div class="drawer-source-bar">
+          <div class="source-pills" id="drawerSourcePills" style="flex:1;max-width:260px;">
+            <button class="source-pill active" data-src="mirror" type="button">第三方镜像</button>
+            <button class="source-pill" data-src="official" type="button">官方源</button>
+            <button class="source-pill" data-src="custom" type="button">自定义源</button>
+          </div>
+          <button id="drawerReloadBtn" class="btn btn-sm" type="button"></button>
+        </div>
+
+        <div id="drawerCustomBox" class="drawer-custom-box" style="display:none;">
+          <input id="drawerCustomInput" class="custom-mirror-input" style="height:30px;flex:1;" placeholder="输入自定义第三方镜像/代理前缀，如 https://gh-proxy.com/" />
+          <button id="drawerCustomApplyBtn" class="btn btn-sm btn-primary" type="button">应用</button>
+        </div>
       </div>
+
       <div id="drawerBody" class="drawer-body"></div>
-      <div class="drawer-foot">提示：点击「下载」后会打开官方发行页获取对应安装包。</div>
+
+      <div class="drawer-foot">
+        <span id="drawerSourceNote">来源：第三方国内镜像源</span>
+        <span id="drawerOsNote" style="font-family:ui-monospace,monospace;"></span>
+      </div>
     </aside>
   </div>
 
@@ -881,6 +945,10 @@
       arrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
       chevronRight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
       download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
+      folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+      external: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+      check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     };
 
     const CATEGORY_SVG = {
@@ -891,110 +959,33 @@
       "对象存储": '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
     };
 
-    const VERSION_CATALOG = {
-      java: [
-        { version: "21.0.6", tag: "LTS", note: "推荐长期支持版 (Eclipse Temurin)", url: "https://adoptium.net/temurin/releases/?version=21" },
-        { version: "17.0.14", tag: "LTS", note: "企业主流生产分支", url: "https://adoptium.net/temurin/releases/?version=17" },
-        { version: "23.0.2", tag: "Latest", note: "最新特性版", url: "https://adoptium.net/temurin/releases/?version=23" },
-        { version: "8u442", tag: "LTS", note: "经典项目兼容版", url: "https://adoptium.net/temurin/releases/?version=8" },
-      ],
-      nodejs: [
-        { version: "22.14.0", tag: "LTS", note: "推荐长期支持版", url: "https://nodejs.org/dist/v22.14.0/" },
-        { version: "20.18.3", tag: "LTS", note: "稳定兼容分支", url: "https://nodejs.org/dist/v20.18.3/" },
-        { version: "23.7.0", tag: "Current", note: "最新特性预览版", url: "https://nodejs.org/dist/v23.7.0/" },
-        { version: "18.20.6", tag: "维护版", note: "旧项目维护分支", url: "https://nodejs.org/dist/v18.20.6/" },
-      ],
-      python: [
-        { version: "3.13.2", tag: "Latest", note: "最新稳定版", url: "https://www.python.org/downloads/release/python-3132/" },
-        { version: "3.12.9", tag: "推荐", note: "生态兼容性最佳", url: "https://www.python.org/downloads/release/python-3129/" },
-        { version: "3.11.11", tag: "LTS", note: "常用生产版本", url: "https://www.python.org/downloads/release/python-31111/" },
-        { version: "3.10.16", tag: "维护版", note: "AI 框架常用分支", url: "https://www.python.org/downloads/release/python-31016/" },
-      ],
-      dotnet: [
-        { version: "9.0.200", tag: "STS", note: "最新 .NET 9 SDK", url: "https://dotnet.microsoft.com/download/dotnet/9.0" },
-        { version: "8.0.406", tag: "LTS", note: "推荐长期支持版", url: "https://dotnet.microsoft.com/download/dotnet/8.0" },
-        { version: "6.0.428", tag: "维护版", note: "旧项目兼容版", url: "https://dotnet.microsoft.com/download/dotnet/6.0" },
-      ],
-      go: [
-        { version: "1.24.0", tag: "Latest", note: "最新稳定版", url: "https://go.dev/dl/" },
-        { version: "1.23.6", tag: "推荐", note: "稳定生产分支", url: "https://go.dev/dl/" },
-        { version: "1.22.12", tag: "维护版", note: "兼容分支", url: "https://go.dev/dl/" },
-      ],
-      rust: [
-        { version: "1.85.0", tag: "Stable", note: "2024 Edition 推荐", url: "https://www.rust-lang.org/tools/install" },
-        { version: "1.84.1", tag: "Stable", note: "稳定版", url: "https://releases.rs/" },
-        { version: "1.83.0", tag: "Stable", note: "历史常用版", url: "https://releases.rs/" },
-      ],
-      flutter: [
-        { version: "3.29.0", tag: "Stable", note: "最新稳定通道", url: "https://docs.flutter.dev/release/archive" },
-        { version: "3.27.4", tag: "推荐", note: "广泛验证的稳定版", url: "https://docs.flutter.dev/release/archive" },
-        { version: "3.24.5", tag: "维护版", note: "旧插件兼容分支", url: "https://docs.flutter.dev/release/archive" },
-      ],
-      git: [
-        { version: "2.48.1", tag: "Latest", note: "官方最新稳定版", url: "https://git-scm.com/downloads" },
-        { version: "2.47.2", tag: "推荐", note: "稳定分支", url: "https://git-scm.com/downloads" },
-      ],
-      docker: [
-        { version: "27.5.1", tag: "Latest", note: "Docker Desktop 稳定版", url: "https://www.docker.com/products/docker-desktop/" },
-        { version: "26.1.4", tag: "维护版", note: "稳定兼容版", url: "https://docs.docker.com/engine/release-notes/26.1/" },
-      ],
-      php: [
-        { version: "8.4.4", tag: "Latest", note: "最新稳定版", url: "https://www.php.net/downloads.php" },
-        { version: "8.3.17", tag: "推荐", note: "主流生产分支", url: "https://www.php.net/downloads.php" },
-        { version: "8.2.27", tag: "维护版", note: "兼容分支", url: "https://www.php.net/downloads.php" },
-      ],
-      spark: [
-        { version: "3.5.4", tag: "推荐", note: "Apache Spark 3.5 稳定版", url: "https://spark.apache.org/downloads.html" },
-        { version: "3.4.4", tag: "维护版", note: "3.4 维护分支", url: "https://spark.apache.org/downloads.html" },
-      ],
-      hadoop: [
-        { version: "3.4.1", tag: "Latest", note: "Apache Hadoop 最新稳定版", url: "https://hadoop.apache.org/releases.html" },
-        { version: "3.3.6", tag: "推荐", note: "生态兼容性最佳", url: "https://hadoop.apache.org/releases.html" },
-      ],
-      mysql: [
-        { version: "8.4.4", tag: "LTS", note: "MySQL 8.4 长期支持版", url: "https://dev.mysql.com/downloads/mysql/" },
-        { version: "8.0.41", tag: "推荐", note: "企业主流稳定版", url: "https://dev.mysql.com/downloads/mysql/8.0.html" },
-        { version: "5.7.44", tag: "维护版", note: "历史项目兼容版", url: "https://downloads.mysql.com/archives/community/" },
-      ],
-      pgsql: [
-        { version: "17.3", tag: "Latest", note: "PostgreSQL 最新稳定版", url: "https://www.postgresql.org/download/" },
-        { version: "16.7", tag: "推荐", note: "主流生产稳定版", url: "https://www.postgresql.org/download/" },
-        { version: "15.11", tag: "维护版", note: "长期维护分支", url: "https://www.postgresql.org/download/" },
-      ],
-      mongodb: [
-        { version: "8.0.4", tag: "Latest", note: "MongoDB Community 最新版", url: "https://www.mongodb.com/try/download/community" },
-        { version: "7.0.16", tag: "推荐", note: "主流稳定生产版", url: "https://www.mongodb.com/try/download/community" },
-        { version: "6.0.20", tag: "维护版", note: "兼容分支", url: "https://www.mongodb.com/try/download/community" },
-      ],
-      hbase: [
-        { version: "2.6.1", tag: "Latest", note: "Apache HBase 最新稳定版", url: "https://hbase.apache.org/downloads.html" },
-        { version: "2.5.10", tag: "推荐", note: "2.5 稳定生产分支", url: "https://hbase.apache.org/downloads.html" },
-      ],
-      redis: [
-        { version: "7.4.2", tag: "Latest", note: "Redis 最新功能版", url: "https://redis.io/downloads/" },
-        { version: "7.2.7", tag: "推荐", note: "稳定主流生产版", url: "https://redis.io/downloads/" },
-        { version: "6.2.17", tag: "维护版", note: "经典稳定分支", url: "https://redis.io/downloads/" },
-      ],
-      rabbitmq: [
-        { version: "4.0.6", tag: "Latest", note: "RabbitMQ 4.x 最新版", url: "https://www.rabbitmq.com/docs/download" },
-        { version: "3.13.7", tag: "推荐", note: "3.13 主流稳定版", url: "https://www.rabbitmq.com/docs/download" },
-      ],
-      minio: [
-        { version: "RELEASE.2025-02-07", tag: "Latest", note: "MinIO Server 最新发行版", url: "https://min.io/download" },
-        { version: "RELEASE.2024-12-18", tag: "推荐", note: "稳定兼容版本", url: "https://dl.min.io/server/minio/release/" },
-      ],
+    const SOURCE_LABELS = {
+      mirror: "第三方国内镜像源",
+      official: "官方源",
+      custom: "自定义第三方源",
     };
 
     const state = {
       tab: "runtimes",
       selectedCat: "全部",
       query: "",
+      sourceMode: "mirror", // "mirror" | "official" | "custom"
+      customMirrorBase: "https://gh-proxy.com/",
+      os: "windows",
+      arch: "x86_64",
       managingRuntimeId: null,
+      managedVersions: null,
       drawerOpen: false,
+      drawerLoading: false,
+      drawerError: "",
+      drawerVersions: [],
+      drawerSourceProvider: "",
+      downloadingKey: null,
       runtimesData: null,
       servicesData: null,
     };
 
+    const remoteCache = new Map();
     const $ = (id) => document.getElementById(id);
 
     function esc(str) {
@@ -1005,7 +996,15 @@
         .replace(/"/g, "&quot;");
     }
 
-    // Sanitize raw CLI outputs so Windows Store stubs ("Python was not found...") never show as versions
+    function fmtSize(bytes) {
+      const n = Number(bytes);
+      if (!n || n <= 0) return "";
+      if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+      if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
+      return n + " B";
+    }
+
     function sanitizeVersion(raw) {
       const s = String(raw || "").trim();
       if (!s) return "";
@@ -1025,6 +1024,17 @@
       return s.length > 28 ? "" : s;
     }
 
+    function compareSemverDesc(a, b) {
+      const pa = String(a).replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      const pb = String(b).replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      const len = Math.max(pa.length, pb.length);
+      for (let i = 0; i < len; i++) {
+        const diff = (pb[i] || 0) - (pa[i] || 0);
+        if (diff !== 0) return diff;
+      }
+      return String(b).localeCompare(String(a));
+    }
+
     function logoImg(id, alt) {
       const src = BRAND_LOGOS[id] || BRAND_LOGOS.java;
       return '<img src="' + src + '" alt="' + esc(alt) + '" />';
@@ -1041,7 +1051,7 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
     function showBanner(msg, type = "ok") {
@@ -1059,6 +1069,573 @@
       const parsed = JSON.parse(rawText);
       if (parsed?.error) throw new Error(parsed.error.message || JSON.stringify(parsed.error));
       return parsed?.result ?? parsed;
+    }
+
+    async function fetchRemoteText(url) {
+      const res = await callRust("fetch_url", { url });
+      if (!res || typeof res.body !== "string") throw new Error("远程响应为空");
+      return res.body;
+    }
+
+    async function fetchRemoteJson(url) {
+      const text = await fetchRemoteText(url);
+      return JSON.parse(text);
+    }
+
+    function applyProxyUrl(url, mode) {
+      if (mode === "official") return url;
+      const prefix = String(state.customMirrorBase || "https://gh-proxy.com/").trim();
+      if (!prefix) return url;
+      const norm = prefix.endsWith("/") ? prefix : prefix + "/";
+      if (mode === "custom") {
+        // Custom mirror prefix supports both full URL proxy (https://gh-proxy.com/https://...) and custom host
+        return norm + url;
+      }
+      // In mirror mode, accelerate github.com release downloads via gh-proxy
+      if (url.startsWith("https://github.com/")) {
+        return norm + url;
+      }
+      return url;
+    }
+
+    function parseHtmlDirLinks(html, regex) {
+      const set = new Set();
+      let m;
+      const re = new RegExp(regex.source, "gi");
+      while ((m = re.exec(html)) !== null) {
+        if (m[1]) set.add(m[1]);
+      }
+      return Array.from(set);
+    }
+
+    // =========================================================================
+    // Dynamic Live Release Fetchers for ALL 19 Environments
+    // =========================================================================
+    async function fetchLiveVersions(envId, mode) {
+      const os = state.os || "windows";
+      const arch = state.arch || "x86_64";
+      const isWin = os === "windows";
+      const isMac = os === "macos";
+      const isArm = arch.includes("aarch64") || arch.includes("arm64");
+
+      if (envId === "nodejs") {
+        const useMirror = mode === "mirror";
+        const base = useMirror ? "https://registry.npmmirror.com/-/binary/node" : "https://nodejs.org/dist";
+        const provider = useMirror ? "npmmirror 淘宝镜像" : "Node.js 官方源";
+        const list = await fetchRemoteJson(base + "/index.json");
+        const seenMajor = new Map();
+        const picked = [];
+        for (const item of list) {
+          const ver = String(item.version || "").replace(/^v/, "");
+          const major = ver.split(".")[0];
+          const count = seenMajor.get(major) || 0;
+          if (count >= 3) continue;
+          seenMajor.set(major, count + 1);
+          const suffix = isWin
+            ? (isArm ? "win-arm64.zip" : "win-x64.zip")
+            : isMac
+            ? (isArm ? "darwin-arm64.tar.gz" : "darwin-x64.tar.gz")
+            : (isArm ? "linux-arm64.tar.xz" : "linux-x64.tar.xz");
+          const fileName = "node-v" + ver + "-" + suffix;
+          const rawUrl = base + "/v" + ver + "/" + fileName;
+          picked.push({
+            version: ver,
+            tag: item.lts ? ("LTS · " + item.lts) : (Number(major) % 2 === 1 ? "Current" : "Release"),
+            note: (item.date || "") + " · " + fileName,
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          });
+          if (picked.length >= 18) break;
+        }
+        return { provider, items: picked };
+      }
+
+      if (envId === "java") {
+        const avail = await fetchRemoteJson("https://api.adoptium.net/v3/info/available_releases");
+        const ltsSet = new Set(avail.available_lts_releases || [21, 17, 11, 8]);
+        const majors = Array.from(new Set([
+          ...(avail.available_lts_releases || []).slice(-4).reverse(),
+          avail.most_recent_feature_release,
+        ].filter(Boolean))).sort((a, b) => b - a).slice(0, 5);
+        const adOs = isWin ? "windows" : isMac ? "mac" : "linux";
+        const adArch = isArm ? "aarch64" : "x64";
+        const results = await Promise.all(
+          majors.map((maj) =>
+            fetchRemoteJson(
+              "https://api.adoptium.net/v3/assets/feature_releases/" + maj +
+              "/ga?architecture=" + adArch + "&heap_size=normal&image_type=jdk&jvm_impl=hotspot&os=" + adOs + "&page_size=2&vendor=eclipse"
+            ).catch(() => [])
+          )
+        );
+        const items = [];
+        for (let i = 0; i < majors.length; i++) {
+          const maj = majors[i];
+          const releases = Array.isArray(results[i]) ? results[i] : [];
+          for (const rel of releases) {
+            const pkg = rel.binaries?.[0]?.package;
+            if (!pkg?.link) continue;
+            const ver = rel.version_data?.semver || rel.release_name || String(maj);
+            items.push({
+              version: ver,
+              tag: ltsSet.has(maj) ? ("JDK " + maj + " LTS") : ("JDK " + maj),
+              note: [fmtSize(pkg.size), pkg.name].filter(Boolean).join(" · "),
+              url: applyProxyUrl(pkg.link, mode),
+              fileName: pkg.name || ("temurin-" + ver + (isWin ? ".zip" : ".tar.gz")),
+            });
+          }
+        }
+        return {
+          provider: mode === "official" ? "Eclipse Adoptium (Temurin 官方)" : "Adoptium + 镜像加速",
+          items,
+        };
+      }
+
+      if (envId === "python") {
+        if (mode === "mirror") {
+          const rows = await fetchRemoteJson("https://registry.npmmirror.com/-/binary/python/");
+          const vers = rows
+            .filter((r) => r.type === "dir" && /^\d+\.\d+\.\d+\/$/.test(r.name))
+            .map((r) => r.name.replace(/\/$/, ""))
+            .filter((v) => Number(v.split(".")[0]) === 3 && Number(v.split(".")[1]) >= 9)
+            .sort(compareSemverDesc);
+          const seenMinor = new Map();
+          const items = [];
+          for (const v of vers) {
+            const minor = v.split(".").slice(0, 2).join(".");
+            const cnt = seenMinor.get(minor) || 0;
+            if (cnt >= 3) continue;
+            seenMinor.set(minor, cnt + 1);
+            const fileName = isWin
+              ? ("python-" + v + (isArm ? "-embed-arm64.zip" : "-embed-amd64.zip"))
+              : ("Python-" + v + ".tgz");
+            items.push({
+              version: v,
+              tag: "Python " + minor,
+              note: fileName + (isWin ? " (便携免安装)" : " (源码包)"),
+              url: "https://registry.npmmirror.com/-/binary/python/" + v + "/" + fileName,
+              fileName,
+            });
+            if (items.length >= 16) break;
+          }
+          return { provider: "npmmirror Python 镜像", items };
+        }
+        const eol = await fetchRemoteJson("https://endoflife.date/api/python.json");
+        const items = eol
+          .filter((r) => r.latest && /^3\./.test(r.latest))
+          .slice(0, 12)
+          .map((r) => {
+            const v = r.latest;
+            const fileName = isWin
+              ? ("python-" + v + (isArm ? "-embed-arm64.zip" : "-embed-amd64.zip"))
+              : ("Python-" + v + ".tgz");
+            const rawUrl = "https://www.python.org/ftp/python/" + v + "/" + fileName;
+            return {
+              version: v,
+              tag: r.eol === false || String(r.eol) > "2027" ? "推荐" : "维护版",
+              note: (r.latestReleaseDate || "") + " · " + fileName,
+              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              fileName,
+            };
+          });
+        return { provider: "Python.org 官方 FTP", items };
+      }
+
+      if (envId === "dotnet") {
+        const idx = await fetchRemoteJson("https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json");
+        const rid = isWin ? (isArm ? "win-arm64" : "win-x64") : isMac ? (isArm ? "osx-arm64" : "osx-x64") : (isArm ? "linux-arm64" : "linux-x64");
+        const ext = isWin ? "zip" : "tar.gz";
+        const channels = (idx["releases-index"] || []).filter((c) => c["latest-sdk"]).slice(0, 8);
+        const items = channels.map((c) => {
+          const sdk = c["latest-sdk"];
+          const fileName = "dotnet-sdk-" + sdk + "-" + rid + "." + ext;
+          const rawUrl = "https://builds.dotnet.microsoft.com/dotnet/Sdk/" + sdk + "/" + fileName;
+          return {
+            version: sdk,
+            tag: String(c["release-type"] || "STS").toUpperCase(),
+            note: ".NET " + c["channel-version"] + " · " + (c["latest-release-date"] || "") + " · " + fileName,
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          };
+        });
+        return { provider: "Microsoft .NET 官方 CDN", items };
+      }
+
+      if (envId === "go") {
+        const useMirror = mode === "mirror";
+        const host = useMirror ? "https://golang.google.cn" : "https://go.dev";
+        const list = await fetchRemoteJson(host + "/dl/?mode=json&include=all");
+        const targetOs = isWin ? "windows" : isMac ? "darwin" : "linux";
+        const targetArch = isArm ? "arm64" : "amd64";
+        const items = [];
+        for (const rel of list) {
+          if (!rel.stable) continue;
+          const ver = String(rel.version || "").replace(/^go/, "");
+          const file = (rel.files || []).find((f) => f.os === targetOs && f.arch === targetArch && f.kind === "archive");
+          if (!file) continue;
+          const rawUrl = host + "/dl/" + file.filename;
+          items.push({
+            version: ver,
+            tag: items.length === 0 ? "Latest" : "Stable",
+            note: [fmtSize(file.size), file.filename].filter(Boolean).join(" · "),
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName: file.filename,
+          });
+          if (items.length >= 16) break;
+        }
+        return { provider: useMirror ? "Go 中国官方镜像 (golang.google.cn)" : "Go 官方源 (go.dev)", items };
+      }
+
+      if (envId === "rust") {
+        const rels = await fetchRemoteJson("https://api.github.com/repos/rust-lang/rust/releases?per_page=15");
+        const triple = isWin
+          ? (isArm ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc")
+          : isMac
+          ? (isArm ? "aarch64-apple-darwin" : "x86_64-apple-darwin")
+          : (isArm ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu");
+        const useMirror = mode === "mirror";
+        const base = useMirror ? "https://rsproxy.cn/dist" : "https://static.rust-lang.org/dist";
+        const items = (rels || [])
+          .filter((r) => !r.prerelease && /^\d+\.\d+\.\d+$/.test(r.tag_name || ""))
+          .map((r, i) => {
+            const ver = r.tag_name;
+            const fileName = "rust-" + ver + "-" + triple + ".tar.gz";
+            const rawUrl = base + "/" + fileName;
+            return {
+              version: ver,
+              tag: i === 0 ? "Latest" : "Stable",
+              note: (r.published_at || "").slice(0, 10) + " · " + fileName,
+              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              fileName,
+            };
+          });
+        return { provider: useMirror ? "Rsproxy 国内镜像 (rsproxy.cn)" : "Rust 官方 Dist", items };
+      }
+
+      if (envId === "flutter") {
+        const useMirror = mode === "mirror";
+        const baseHost = useMirror ? "https://storage.flutter-io.cn" : "https://storage.googleapis.com";
+        const plat = isWin ? "windows" : isMac ? "macos" : "linux";
+        const data = await fetchRemoteJson(baseHost + "/flutter_infra_release/releases/releases_" + plat + ".json");
+        const baseUrl = useMirror
+          ? "https://storage.flutter-io.cn/flutter_infra_release/releases"
+          : (data.base_url || "https://storage.googleapis.com/flutter_infra_release/releases");
+        const stables = (data.releases || []).filter((r) => r.channel === "stable").slice(0, 16);
+        const items = stables.map((r, i) => {
+          const rawUrl = baseUrl + "/" + r.archive;
+          const fileName = r.archive.split("/").pop() || ("flutter-" + r.version + ".zip");
+          return {
+            version: r.version,
+            tag: i === 0 ? "Latest Stable" : "Stable",
+            note: (r.release_date || "").slice(0, 10) + " · Dart " + (r.dart_sdk_version || "-"),
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          };
+        });
+        return { provider: useMirror ? "Flutter 中国镜像 (flutter-io.cn)" : "Google Flutter 官方源", items };
+      }
+
+      if (envId === "git") {
+        const rels = await fetchRemoteJson("https://api.github.com/repos/git-for-windows/git/releases?per_page=15");
+        const items = [];
+        for (const r of rels || []) {
+          if (r.prerelease) continue;
+          const assets = r.assets || [];
+          const asset =
+            assets.find((a) => /^MinGit-.*-64-bit\.zip$/i.test(a.name) && !a.name.includes("busybox")) ||
+            assets.find((a) => /^PortableGit-.*-64-bit\.7z\.exe$/i.test(a.name)) ||
+            assets.find((a) => /^Git-.*-64-bit\.exe$/i.test(a.name));
+          if (!asset) continue;
+          const ver = String(r.tag_name || "").replace(/^v/, "").replace(/\.windows\.\d+$/, "");
+          const url =
+            mode === "mirror"
+              ? "https://registry.npmmirror.com/-/binary/git-for-windows/" + encodeURIComponent(r.tag_name) + "/" + encodeURIComponent(asset.name)
+              : applyProxyUrl(asset.browser_download_url, mode);
+          items.push({
+            version: ver,
+            tag: items.length === 0 ? "Latest" : "Stable",
+            note: [fmtSize(asset.size), asset.name].filter(Boolean).join(" · "),
+            url,
+            fileName: asset.name,
+          });
+          if (items.length >= 12) break;
+        }
+        return { provider: mode === "mirror" ? "npmmirror Git 镜像" : "Git for Windows 官方 GitHub", items };
+      }
+
+      if (envId === "docker") {
+        const useMirror = mode === "mirror";
+        const sub = isWin ? "win/static/stable/x86_64/" : isMac ? "mac/static/stable/x86_64/" : "linux/static/stable/x86_64/";
+        const base = (useMirror ? "https://mirrors.aliyun.com/docker-ce/" : "https://download.docker.com/") + sub;
+        const html = await fetchRemoteText(base);
+        const files = parseHtmlDirLinks(html, /href="(docker-(\d+\.\d+\.\d+)\.(?:zip|tgz))"/);
+        const items = files
+          .map((fileName) => {
+            const m = fileName.match(/docker-(\d+\.\d+\.\d+)/);
+            return { fileName, version: m ? m[1] : fileName };
+          })
+          .sort((a, b) => compareSemverDesc(a.version, b.version))
+          .slice(0, 16)
+          .map((it, i) => ({
+            version: it.version,
+            tag: i === 0 ? "Latest" : "Static",
+            note: it.fileName + " (静态二进制包)",
+            url: mode === "custom" ? applyProxyUrl(base + it.fileName, "custom") : (base + it.fileName),
+            fileName: it.fileName,
+          }));
+        return { provider: useMirror ? "阿里云 Docker CE 镜像" : "Docker 官方静态源", items };
+      }
+
+      if (envId === "php") {
+        const data = await fetchRemoteJson("https://windows.php.net/downloads/releases/releases.json");
+        const items = [];
+        for (const [branch, info] of Object.entries(data || {})) {
+          if (!info || !info.version) continue;
+          const buildKey = Object.keys(info).find((k) => /^nts-vs\d+-x64$/i.test(k)) ||
+            Object.keys(info).find((k) => /^ts-vs\d+-x64$/i.test(k));
+          const zip = buildKey ? info[buildKey]?.zip : null;
+          if (!zip?.path) continue;
+          const rawUrl = "https://windows.php.net/downloads/releases/" + zip.path;
+          items.push({
+            version: info.version,
+            tag: "PHP " + branch,
+            note: [zip.size, zip.path].filter(Boolean).join(" · "),
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName: zip.path,
+          });
+        }
+        items.sort((a, b) => compareSemverDesc(a.version, b.version));
+        return { provider: "PHP.net Windows 官方发行库", items };
+      }
+
+      if (envId === "spark") {
+        const useMirror = mode === "mirror";
+        const base = useMirror ? "https://mirrors.aliyun.com/apache/spark/" : "https://downloads.apache.org/spark/";
+        const html = await fetchRemoteText(base);
+        const vers = parseHtmlDirLinks(html, /href="spark-(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
+        const items = [];
+        for (const v of vers) {
+          const fileName = "spark-" + v + "-bin-hadoop3.tgz";
+          const rawUrl = base + "spark-" + v + "/" + fileName;
+          items.push({
+            version: v,
+            tag: items.length === 0 ? "Latest" : "Hadoop3",
+            note: fileName,
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          });
+        }
+        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+      }
+
+      if (envId === "hadoop") {
+        const useMirror = mode === "mirror";
+        const base = useMirror ? "https://mirrors.aliyun.com/apache/hadoop/common/" : "https://downloads.apache.org/hadoop/common/";
+        const html = await fetchRemoteText(base);
+        const vers = parseHtmlDirLinks(html, /href="hadoop-(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
+        const items = vers.map((v, i) => {
+          const fileName = "hadoop-" + v + ".tar.gz";
+          const rawUrl = base + "hadoop-" + v + "/" + fileName;
+          return {
+            version: v,
+            tag: i === 0 ? "Latest" : "Stable",
+            note: fileName,
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          };
+        });
+        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+      }
+
+      if (envId === "hbase") {
+        const useMirror = mode === "mirror";
+        const base = useMirror ? "https://mirrors.aliyun.com/apache/hbase/" : "https://downloads.apache.org/hbase/";
+        const html = await fetchRemoteText(base);
+        const vers = parseHtmlDirLinks(html, /href="(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
+        const items = vers.map((v, i) => {
+          const fileName = "hbase-" + v + "-bin.tar.gz";
+          const rawUrl = base + v + "/" + fileName;
+          return {
+            version: v,
+            tag: i === 0 ? "Latest" : "Stable",
+            note: fileName,
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          };
+        });
+        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+      }
+
+      if (envId === "mysql") {
+        if (mode === "mirror") {
+          const base = "https://mirrors.huaweicloud.com/mysql/Downloads/";
+          const rootHtml = await fetchRemoteText(base);
+          const branches = parseHtmlDirLinks(rootHtml, /href="(MySQL-\d+\.\d+)\/"/)
+            .sort((a, b) => compareSemverDesc(a.replace("MySQL-", ""), b.replace("MySQL-", "")))
+            .slice(0, 3);
+          const items = [];
+          for (const br of branches) {
+            const subHtml = await fetchRemoteText(base + br + "/").catch(() => "");
+            const pat = isWin
+              ? /href="(mysql-\d+\.\d+\.\d+-winx64\.zip)"/
+              : /href="(mysql-\d+\.\d+\.\d+-(?:linux|macos)[^"]*\.tar\.(?:gz|xz))"/;
+            const files = parseHtmlDirLinks(subHtml, pat)
+              .sort((a, b) => compareSemverDesc(a, b))
+              .slice(0, 4);
+            for (const f of files) {
+              const m = f.match(/mysql-(\d+\.\d+\.\d+)/);
+              items.push({
+                version: m ? m[1] : f,
+                tag: br.replace("MySQL-", "") === "8.4" ? "LTS" : br,
+                note: f,
+                url: base + br + "/" + f,
+                fileName: f,
+              });
+            }
+          }
+          if (items.length) return { provider: "华为云 MySQL 镜像", items };
+        }
+        const eol = await fetchRemoteJson("https://endoflife.date/api/mysql.json");
+        const items = eol
+          .filter((r) => r.latest)
+          .slice(0, 8)
+          .map((r) => {
+            const fileName = "mysql-" + r.latest + "-winx64.zip";
+            const rawUrl = "https://dev.mysql.com/get/Downloads/MySQL-" + r.cycle + "/" + fileName;
+            return {
+              version: r.latest,
+              tag: r.lts ? "LTS" : ("MySQL " + r.cycle),
+              note: (r.latestReleaseDate || "") + " · " + fileName,
+              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              fileName,
+            };
+          });
+        return { provider: "MySQL 官方源 (dev.mysql.com)", items };
+      }
+
+      if (envId === "pgsql") {
+        const eol = await fetchRemoteJson("https://endoflife.date/api/postgresql.json");
+        const items = eol
+          .filter((r) => r.latest)
+          .slice(0, 10)
+          .map((r, i) => {
+            const fileName = "postgresql-" + r.latest + "-1-windows-x64-binaries.zip";
+            const rawUrl = "https://get.enterprisedb.com/postgresql/" + fileName;
+            return {
+              version: r.latest,
+              tag: i === 0 ? "Latest" : ("PG " + r.cycle),
+              note: (r.latestReleaseDate || "") + " · " + fileName,
+              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              fileName,
+            };
+          });
+        return { provider: "EnterpriseDB PostgreSQL 官方二进制源", items };
+      }
+
+      if (envId === "mongodb") {
+        const data = await fetchRemoteJson("https://downloads.mongodb.org/current.json");
+        const targetPlat = isWin ? "windows" : isMac ? "osx" : "linux";
+        const items = [];
+        for (const v of data.versions || []) {
+          if (v.release_candidate) continue;
+          const dl = (v.downloads || []).find(
+            (d) =>
+              d.edition === "targeted" &&
+              d.arch === (isArm && isMac ? "arm64" : "x86_64") &&
+              String(d.target || "").toLowerCase().includes(targetPlat) &&
+              d.archive?.url
+          );
+          if (!dl) continue;
+          const rawUrl = dl.archive.url;
+          const fileName = rawUrl.split("/").pop() || ("mongodb-" + v.version + ".zip");
+          items.push({
+            version: v.version,
+            tag: items.length === 0 ? "Latest" : "Community",
+            note: [v.date, fileName].filter(Boolean).join(" · "),
+            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            fileName,
+          });
+          if (items.length >= 12) break;
+        }
+        return { provider: "MongoDB 官方发行库", items };
+      }
+
+      if (envId === "redis") {
+        const repo = isWin ? "redis-windows/redis-windows" : "redis/redis";
+        const rels = await fetchRemoteJson("https://api.github.com/repos/" + repo + "/releases?per_page=14");
+        const items = [];
+        for (const r of rels || []) {
+          if (r.prerelease) continue;
+          const assets = r.assets || [];
+          const asset = isWin
+            ? (assets.find((a) => /msys2\.zip$/i.test(a.name)) ||
+               assets.find((a) => /\.zip$/i.test(a.name)))
+            : assets.find((a) => /\.tar\.gz$/i.test(a.name));
+          const rawUrl = asset?.browser_download_url || r.tarball_url;
+          if (!rawUrl) continue;
+          const fileName = asset?.name || ("redis-" + r.tag_name + ".tar.gz");
+          items.push({
+            version: String(r.tag_name || "").replace(/^v/, ""),
+            tag: items.length === 0 ? "Latest" : "Stable",
+            note: [fmtSize(asset?.size), fileName].filter(Boolean).join(" · "),
+            url: applyProxyUrl(rawUrl, mode),
+            fileName,
+          });
+          if (items.length >= 12) break;
+        }
+        return {
+          provider: mode === "official" ? ("GitHub " + repo) : ("GitHub " + repo + " + 镜像加速"),
+          items,
+        };
+      }
+
+      if (envId === "rabbitmq") {
+        const rels = await fetchRemoteJson("https://api.github.com/repos/rabbitmq/rabbitmq-server/releases?per_page=14");
+        const items = [];
+        for (const r of rels || []) {
+          if (r.prerelease) continue;
+          const assets = r.assets || [];
+          const asset = isWin
+            ? assets.find((a) => /rabbitmq-server-windows-.*\.zip$/i.test(a.name))
+            : assets.find((a) => /rabbitmq-server-generic-unix-.*\.tar\.xz$/i.test(a.name));
+          if (!asset) continue;
+          items.push({
+            version: String(r.tag_name || "").replace(/^v/, ""),
+            tag: items.length === 0 ? "Latest" : "Stable",
+            note: [fmtSize(asset.size), asset.name].filter(Boolean).join(" · "),
+            url: applyProxyUrl(asset.browser_download_url, mode),
+            fileName: asset.name,
+          });
+          if (items.length >= 12) break;
+        }
+        return {
+          provider: mode === "official" ? "RabbitMQ 官方 GitHub" : "RabbitMQ GitHub + 镜像加速",
+          items,
+        };
+      }
+
+      if (envId === "minio") {
+        const rels = await fetchRemoteJson("https://api.github.com/repos/minio/minio/releases?per_page=15");
+        const plat = isWin ? "windows" : isMac ? "darwin" : "linux";
+        const mArch = isArm ? "arm64" : "amd64";
+        const items = (rels || [])
+          .filter((r) => String(r.tag_name || "").startsWith("RELEASE."))
+          .slice(0, 12)
+          .map((r, i) => {
+            const tag = r.tag_name;
+            const fileName = isWin ? "minio.exe" : "minio";
+            const rawUrl = "https://dl.min.io/server/minio/release/" + plat + "-" + mArch + "/archive/minio." + tag + (isWin ? ".exe" : "");
+            return {
+              version: tag,
+              tag: i === 0 ? "Latest" : "Release",
+              note: (r.published_at || "").slice(0, 10) + " · " + plat + "-" + mArch + " 单文件二进制",
+              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              fileName,
+            };
+          });
+        return { provider: "MinIO 官方发行库 (dl.min.io)", items };
+      }
+
+      return { provider: SOURCE_LABELS[mode], items: [] };
     }
 
     function getMergedEnvs() {
@@ -1099,7 +1676,12 @@
             callRust("list_services").catch(() => null),
           ]);
           state.runtimesData = rt;
+          if (rt?.os) state.os = rt.os;
+          if (rt?.arch) state.arch = rt.arch;
           if (sv) state.servicesData = sv;
+          if (state.managingRuntimeId) {
+            await loadManagedVersions(state.managingRuntimeId);
+          }
         } else if (tab === "services") {
           state.servicesData = await callRust("list_services");
         }
@@ -1108,6 +1690,22 @@
       } finally {
         setRefreshLabel(false);
       }
+      render();
+    }
+
+    async function loadManagedVersions(envId) {
+      try {
+        state.managedVersions = await callRust("list_managed_versions", { envId });
+      } catch (_) {
+        state.managedVersions = { envId, versions: [], activeVersion: "" };
+      }
+    }
+
+    async function openManageView(envId) {
+      state.managingRuntimeId = envId;
+      state.managedVersions = null;
+      render();
+      await loadManagedVersions(envId);
       render();
     }
 
@@ -1128,34 +1726,214 @@
       else render();
     }
 
+    function syncSourceUi() {
+      const label = state.sourceMode === "mirror" ? "国内镜像" : state.sourceMode === "official" ? "官方源" : "自定义源";
+      $("sideSourceLabel").textContent = label;
+      $("sideCustomMirrorInput").style.display = state.sourceMode === "custom" ? "block" : "none";
+      $("sideCustomMirrorInput").value = state.customMirrorBase;
+      $("drawerCustomBox").style.display = state.sourceMode === "custom" ? "flex" : "none";
+      $("drawerCustomInput").value = state.customMirrorBase;
+      document.querySelectorAll("#sideSourcePills .source-pill, #drawerSourcePills .source-pill").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.src === state.sourceMode);
+      });
+      $("drawerOsNote").textContent = state.os + "/" + state.arch;
+    }
+
+    async function setSourceMode(mode) {
+      state.sourceMode = mode;
+      syncSourceUi();
+      try {
+        await window.DevToolsHost.settings.set("downloadSource", mode);
+      } catch (_) {}
+      toast("已切换下载源：" + SOURCE_LABELS[mode]);
+      if (state.drawerOpen && state.managingRuntimeId) {
+        const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+        if (rt) void loadDrawerVersions(rt, false);
+      }
+    }
+
+    async function saveCustomMirror(val) {
+      state.customMirrorBase = String(val || "").trim();
+      syncSourceUi();
+      try {
+        await window.DevToolsHost.settings.set("customMirrorBase", state.customMirrorBase);
+      } catch (_) {}
+      remoteCache.clear();
+      toast("已保存自定义源配置");
+      if (state.drawerOpen && state.managingRuntimeId) {
+        const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+        if (rt) void loadDrawerVersions(rt, true);
+      }
+    }
+
+    async function loadDrawerVersions(rt, forceRefresh = false) {
+      const cacheKey = rt.id + "::" + state.sourceMode + "::" + state.customMirrorBase;
+      state.drawerError = "";
+      $("drawerSourceNote").textContent = "来源：" + SOURCE_LABELS[state.sourceMode];
+      $("drawerReloadBtn").innerHTML = SVG_UI.refresh + "<span>刷新列表</span>";
+
+      if (!forceRefresh && remoteCache.has(cacheKey)) {
+        const cached = remoteCache.get(cacheKey);
+        state.drawerLoading = false;
+        state.drawerVersions = cached.items;
+        state.drawerSourceProvider = cached.provider;
+        renderDrawerBody(rt);
+        return;
+      }
+
+      state.drawerLoading = true;
+      state.drawerVersions = [];
+      renderDrawerBody(rt);
+
+      try {
+        const res = await fetchLiveVersions(rt.id, state.sourceMode);
+        remoteCache.set(cacheKey, res);
+        state.drawerVersions = res.items || [];
+        state.drawerSourceProvider = res.provider || SOURCE_LABELS[state.sourceMode];
+        $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
+      } catch (e) {
+        state.drawerError = e?.message || String(e);
+      } finally {
+        state.drawerLoading = false;
+        renderDrawerBody(rt);
+      }
+    }
+
+    function renderDrawerBody(rt) {
+      const body = $("drawerBody");
+      if (state.drawerSourceProvider) {
+        $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
+      }
+      if (state.drawerLoading) {
+        body.innerHTML =
+          '<div class="empty">' +
+            '<span class="spin" style="display:inline-flex;color:var(--dt-primary);">' + SVG_UI.refresh + '</span>' +
+            '<div>正在从「' + esc(SOURCE_LABELS[state.sourceMode]) + '」动态获取 ' + esc(rt.name) + ' 最新版本列表...</div>' +
+          '</div>';
+        return;
+      }
+      if (state.drawerError) {
+        body.innerHTML =
+          '<div class="empty">' +
+            '<div style="color:#DC2626;font-weight:600;">获取版本列表失败</div>' +
+            '<div style="font-size:11.5px;max-width:340px;word-break:break-all;">' + esc(state.drawerError) + '</div>' +
+            '<div style="display:flex;gap:8px;margin-top:4px;">' +
+              '<button id="drawerRetryBtn" class="btn btn-sm btn-primary" type="button">重试</button>' +
+              '<button id="drawerSwitchSrcBtn" class="btn btn-sm" type="button">切换到' + (state.sourceMode === "mirror" ? "官方源" : "国内镜像") + '</button>' +
+            '</div>' +
+          '</div>';
+        $("drawerRetryBtn").onclick = () => void loadDrawerVersions(rt, true);
+        $("drawerSwitchSrcBtn").onclick = () => void setSourceMode(state.sourceMode === "mirror" ? "official" : "mirror");
+        return;
+      }
+      if (!state.drawerVersions.length) {
+        body.innerHTML = '<div class="empty">当前源暂未返回适配 ' + esc(state.os + "/" + state.arch) + ' 的版本，可切换其他源重试</div>';
+        return;
+      }
+
+      const installedSet = new Set((state.managedVersions?.versions || []).map((v) => v.version));
+      body.innerHTML = state.drawerVersions
+        .map((item, idx) => {
+          const dlKey = rt.id + "@" + item.version;
+          const isBusy = state.downloadingKey === dlKey;
+          const alreadyLocal = installedSet.has(item.version);
+          return (
+            '<div class="dl-item">' +
+              '<div class="dl-info">' +
+                '<div class="dl-ver">' +
+                  '<span>' + esc(item.version) + '</span>' +
+                  (item.tag ? '<span class="badge ' + (/LTS|推荐|Stable|Latest/i.test(item.tag) ? "ok" : "run") + '">' + esc(item.tag) + '</span>' : '') +
+                  (alreadyLocal ? '<span class="badge run">已下载</span>' : '') +
+                '</div>' +
+                '<div class="dl-meta" title="' + esc(item.url) + '">' + esc(item.note || item.fileName) + '</div>' +
+              '</div>' +
+              '<div class="dl-actions">' +
+                '<button class="btn btn-sm btn-icon" data-ext-idx="' + idx + '" title="在浏览器中打开下载地址" type="button">' + SVG_UI.external + '</button>' +
+                '<button class="btn btn-sm btn-primary" data-dl-idx="' + idx + '" ' + (state.downloadingKey ? "disabled" : "") + ' type="button">' +
+                  (isBusy ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>下载中...</span>' : (alreadyLocal ? "重下" : "下载")) +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        })
+        .join("");
+
+      body.querySelectorAll("[data-ext-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const item = state.drawerVersions[Number(btn.dataset.extIdx)];
+          if (item?.url) window.open(item.url, "_blank", "noopener,noreferrer");
+        };
+      });
+      body.querySelectorAll("[data-dl-idx]").forEach((btn) => {
+        btn.onclick = () => {
+          const item = state.drawerVersions[Number(btn.dataset.dlIdx)];
+          if (item) void handleDownloadVersion(rt, item);
+        };
+      });
+    }
+
+    async function handleDownloadVersion(rt, item) {
+      const dlKey = rt.id + "@" + item.version;
+      state.downloadingKey = dlKey;
+      renderDrawerBody(rt);
+      toast("开始下载 " + rt.name + " " + item.version + "，请稍候...");
+      try {
+        const res = await callRust("download_version", {
+          envId: rt.id,
+          version: item.version,
+          url: item.url,
+          fileName: item.fileName || "",
+          source: state.sourceMode,
+        });
+        await loadManagedVersions(rt.id);
+        toast(rt.name + " " + item.version + (res?.extracted ? " 已下载并自动解压完成！" : " 已下载到本地目录！"));
+        render();
+      } catch (e) {
+        showBanner("下载失败：" + (e?.message || e), "err");
+        toast("下载失败，可尝试切换官方源或镜像源");
+      } finally {
+        state.downloadingKey = null;
+        if (state.drawerOpen) renderDrawerBody(rt);
+      }
+    }
+
+    async function handleActivateVersion(rt, version) {
+      try {
+        const res = await callRust("activate_version", { envId: rt.id, version });
+        toast(res?.message || ("已切换至 " + rt.name + " " + version));
+        await loadTab("runtimes");
+      } catch (e) {
+        showBanner("切换版本失败：" + (e?.message || e), "err");
+      }
+    }
+
+    async function handleRemoveVersion(rt, version) {
+      try {
+        await callRust("remove_version", { envId: rt.id, version });
+        toast("已删除 " + rt.name + " " + version);
+        await loadManagedVersions(rt.id);
+        await loadTab("runtimes");
+      } catch (e) {
+        showBanner("删除版本失败：" + (e?.message || e), "err");
+      }
+    }
+
+    async function handleOpenVersionDir(envId, version = "") {
+      try {
+        await callRust("open_version_dir", { envId, version });
+      } catch (e) {
+        showBanner(e?.message || String(e), "err");
+      }
+    }
+
     function openDownloadDrawer(rt) {
       state.drawerOpen = true;
       $("drawerLogo").innerHTML = logoImg(rt.id, rt.name);
       $("drawerTitle").textContent = "下载 " + rt.name + " 新版本";
       $("drawerSub").textContent = "当前版本：" + (rt.version || "暂无");
-      const items = VERSION_CATALOG[rt.id] || [];
-      $("drawerBody").innerHTML = items
-        .map(
-          (item) =>
-            '<div class="dl-item">' +
-              '<div>' +
-                '<div class="dl-ver">' +
-                  '<span>' + esc(item.version) + '</span>' +
-                  '<span class="badge ' + (item.tag === "LTS" || item.tag === "推荐" || item.tag === "Stable" ? "ok" : "run") + '">' + esc(item.tag) + '</span>' +
-                '</div>' +
-                '<div class="dl-meta">' + esc(item.note) + '</div>' +
-              '</div>' +
-              '<button class="btn btn-sm btn-primary" data-dl-url="' + esc(item.url) + '" data-dl-ver="' + esc(item.version) + '" type="button">下载</button>' +
-            '</div>'
-        )
-        .join("");
-      $("drawerBody").querySelectorAll("[data-dl-url]").forEach((btn) => {
-        btn.onclick = () => {
-          toast("正在打开 " + rt.name + " " + btn.dataset.dlVer + " 官方下载页");
-          window.open(btn.dataset.dlUrl, "_blank", "noopener,noreferrer");
-        };
-      });
+      syncSourceUi();
       $("drawerBackdrop").classList.add("open");
+      void loadDrawerVersions(rt, false);
     }
 
     function closeDrawer() {
@@ -1200,6 +1978,7 @@
         btn.onclick = () => selectCategory(btn.dataset.cat);
       });
       $("servicesNavBtn").classList.toggle("active", state.tab === "services");
+      syncSourceUi();
     }
 
     function renderEnvCard(r) {
@@ -1207,7 +1986,7 @@
         '<div class="env-card" data-manage="' + esc(r.id) + '" role="button" tabindex="0">' +
           '<div class="logo-tile">' + logoImg(r.id, r.name) + '</div>' +
           '<div class="env-info">' +
-            '<div class="env-name-row"><span class="env-name">' + esc(r.name) + '</span></div>' +
+            '<div class="env-name">' + esc(r.name) + '</div>' +
             (r.version
               ? '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>'
               : '<div class="ver-none">暂无版本</div>') +
@@ -1241,7 +2020,17 @@
           render();
         };
 
-        const localVersions = rt.version ? [{ version: rt.version, current: true }] : [];
+        const managedList = state.managedVersions?.versions || [];
+        const hasSystemOnly = rt.version && !managedList.some((m) => m.version === rt.version);
+        const rows = [
+          ...managedList.map((m) => ({
+            version: m.version,
+            active: m.active || m.version === rt.version,
+            managed: true,
+            source: m.source,
+          })),
+          ...(hasSystemOnly ? [{ version: rt.version, active: true, managed: false, source: "system" }] : []),
+        ];
 
         panel.innerHTML =
           '<div class="detail-wrap">' +
@@ -1261,31 +2050,62 @@
                   '</div>' +
                 '</div>' +
               '</div>' +
-              '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
+              '<div class="detail-hero-actions">' +
+                '<button id="openEnvRootDirBtn" class="btn" type="button">' + SVG_UI.folder + '<span>安装目录</span></button>' +
+                '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
+              '</div>' +
             '</div>' +
             '<div class="ver-card">' +
               '<div class="ver-card-head">' +
                 '<span>版本列表</span>' +
-                '<span style="color:var(--dt-muted);font-weight:500;">共 ' + localVersions.length + ' 个版本</span>' +
+                '<span style="color:var(--dt-muted);font-weight:500;">共 ' + rows.length + ' 个版本</span>' +
               '</div>' +
-              (localVersions.length
-                ? localVersions
-                    .map(
-                      (v) =>
+              (rows.length
+                ? rows
+                    .map((v) => {
+                      const srcBadge =
+                        v.source === "system"
+                          ? '<span class="badge off">系统现有</span>'
+                          : v.source === "mirror"
+                          ? '<span class="badge run">国内镜像</span>'
+                          : v.source === "custom"
+                          ? '<span class="badge warn">自定义源</span>'
+                          : '<span class="badge run">官方源</span>';
+                      return (
                         '<div class="ver-row">' +
                           '<div class="ver-row-left">' +
                             '<span class="ver-num">' + esc(v.version) + '</span>' +
-                            '<span class="badge ok"><span class="dot"></span>当前使用中</span>' +
+                            (v.active ? '<span class="badge ok"><span class="dot"></span>当前版本</span>' : '') +
+                            srcBadge +
                           '</div>' +
-                          '<span style="font-size:12px;color:var(--dt-muted);">已激活</span>' +
+                          '<div class="ver-row-actions">' +
+                            (v.managed && !v.active
+                              ? '<button class="btn btn-sm btn-primary" data-act-ver="' + esc(v.version) + '" type="button">' + SVG_UI.check + '<span>设为当前</span></button>'
+                              : '') +
+                            (v.managed
+                              ? '<button class="btn btn-sm" data-dir-ver="' + esc(v.version) + '" type="button">' + SVG_UI.folder + '<span>目录</span></button>' +
+                                '<button class="btn btn-sm btn-danger" data-rm-ver="' + esc(v.version) + '" type="button">' + SVG_UI.trash + '<span>删除</span></button>'
+                              : '<span style="font-size:12px;color:var(--dt-muted);">系统 PATH</span>') +
+                          '</div>' +
                         '</div>'
-                    )
+                      );
+                    })
                     .join("")
-                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">暂无本地版本，点击右上角「下载新版本」选择可下载的版本</div>') +
+                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">暂无本地版本，点击右上角「下载新版本」从官方或第三方镜像源拉取并安装</div>') +
             '</div>' +
           '</div>';
 
+        $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "");
         $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
+        panel.querySelectorAll("[data-act-ver]").forEach((b) => {
+          b.onclick = () => void handleActivateVersion(rt, b.dataset.actVer);
+        });
+        panel.querySelectorAll("[data-dir-ver]").forEach((b) => {
+          b.onclick = () => void handleOpenVersionDir(rt.id, b.dataset.dirVer);
+        });
+        panel.querySelectorAll("[data-rm-ver]").forEach((b) => {
+          b.onclick = () => void handleRemoveVersion(rt, b.dataset.rmVer);
+        });
         return;
       }
 
@@ -1339,8 +2159,7 @@
         panel.querySelectorAll("[data-manage]").forEach((el) => {
           el.onclick = (e) => {
             e.stopPropagation();
-            state.managingRuntimeId = el.dataset.manage;
-            render();
+            void openManageView(el.dataset.manage);
           };
         });
       } else if (state.tab === "services") {
@@ -1423,19 +2242,39 @@
     $("refreshBtn").onclick = () => void loadTab(state.tab);
     $("drawerCloseBtn").onclick = closeDrawer;
     $("drawerBackdrop").onclick = (e) => { if (e.target === $("drawerBackdrop")) closeDrawer(); };
+    $("drawerReloadBtn").onclick = () => {
+      const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+      if (rt) void loadDrawerVersions(rt, true);
+    };
+    document.querySelectorAll("#sideSourcePills .source-pill, #drawerSourcePills .source-pill").forEach((btn) => {
+      btn.onclick = () => void setSourceMode(btn.dataset.src);
+    });
+    $("sideCustomMirrorInput").onchange = (e) => void saveCustomMirror(e.target.value);
+    $("drawerCustomApplyBtn").onclick = () => void saveCustomMirror($("drawerCustomInput").value);
 
     setRefreshLabel(false);
     (async function boot() {
       try {
         const settings = await window.DevToolsHost.settings.getAll();
-        if (settings?.defaultTab === "services") {
-          state.tab = "services";
+        if (settings?.defaultTab === "services") state.tab = "services";
+        if (settings?.downloadSource && ["mirror", "official", "custom"].includes(settings.downloadSource)) {
+          state.sourceMode = settings.downloadSource;
+        }
+        if (typeof settings?.customMirrorBase === "string" && settings.customMirrorBase.trim()) {
+          state.customMirrorBase = settings.customMirrorBase.trim();
         }
         if (window.DevToolsHost.onEvent) {
           window.DevToolsHost.onEvent((eventName, payload) => {
-            if (eventName === "settings_changed" && payload?.defaultTab) {
+            if (eventName === "settings_changed" && payload) {
+              if (payload.downloadSource && ["mirror", "official", "custom"].includes(payload.downloadSource)) {
+                state.sourceMode = payload.downloadSource;
+              }
+              if (typeof payload.customMirrorBase === "string") {
+                state.customMirrorBase = payload.customMirrorBase.trim();
+              }
+              syncSourceUi();
               if (payload.defaultTab === "services") selectServices();
-              else selectCategory("全部");
+              else if (payload.defaultTab === "runtimes") selectCategory("全部");
             } else if (eventName === "theme_changed" && payload) {
               const root = document.documentElement;
               for (const [k, v] of Object.entries(payload)) root.style.setProperty("--dt-" + k, v);
@@ -1443,6 +2282,7 @@
           });
         }
       } catch (_) {}
+      syncSourceUi();
       await loadTab(state.tab);
     })();
   </script>
