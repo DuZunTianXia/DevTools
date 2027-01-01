@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "devtools.env-manager",
   "name": "软件环境管理",
-  "version": "2.5.0",
-  "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理：支持官方源与第三方国内镜像源切换、动态拉取在线版本清单、真实下载解压安装与多版本切换。",
+  "version": "2.6.0",
+  "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理：支持官方源与多个命名第三方镜像/加速代理源管理、动态拉取在线版本清单、真实下载解压安装与多版本切换。",
   "author": "DevTools Official",
   "category": "核心环境",
   "kind": "hybrid",
@@ -40,26 +40,6 @@
         { "label": "环境管理", "value": "runtimes" },
         { "label": "本地服务", "value": "services" }
       ]
-    },
-    {
-      "key": "downloadSource",
-      "label": "默认下载源",
-      "type": "select",
-      "default": "mirror",
-      "description": "拉取版本列表与下载安装包时优先使用的源",
-      "options": [
-        { "label": "第三方国内镜像源（加速）", "value": "mirror" },
-        { "label": "官方源（直连）", "value": "official" },
-        { "label": "自定义第三方源", "value": "custom" }
-      ]
-    },
-    {
-      "key": "customMirrorBase",
-      "label": "自定义镜像/加速前缀",
-      "type": "string",
-      "default": "https://gh-proxy.com/",
-      "placeholder": "例如 https://gh-proxy.com/ 或自建镜像根地址",
-      "description": "当选择「自定义第三方源」或加速 GitHub Release 下载时使用的前缀"
     }
   ],
   "actions": [

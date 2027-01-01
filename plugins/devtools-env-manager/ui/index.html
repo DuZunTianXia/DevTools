@@ -25,14 +25,14 @@
 
     /* Left Sidebar */
     .sidebar {
-      width: 214px;
+      width: 220px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
       background: var(--dt-surface-soft, #F8FAFC);
       border-right: 1px solid var(--dt-border, #E2E8F0);
       padding: 16px 12px;
-      gap: 18px;
+      gap: 16px;
       user-select: none;
       overflow-y: auto;
     }
@@ -99,11 +99,7 @@
       gap: 9px;
       min-width: 0;
     }
-    .nav-item-label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    .nav-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-item:hover {
       background: color-mix(in srgb, var(--dt-text, #0F172A) 4%, transparent);
       color: var(--dt-text, #0F172A);
@@ -129,74 +125,74 @@
       background: var(--dt-primary-soft, #EFF6FF);
       color: var(--dt-primary, #2563EB);
     }
-    .side-divider {
-      height: 1px;
-      background: var(--dt-border, #E2E8F0);
-      margin: 2px 6px;
-    }
+    .side-divider { height: 1px; background: var(--dt-border, #E2E8F0); margin: 2px 6px; }
 
-    /* Sidebar Source Card */
+    /* Sidebar Named Download Source Card */
     .side-source {
       margin-top: auto;
-      padding: 10px 10px;
+      padding: 11px 11px;
       border-radius: 12px;
       background: var(--dt-surface, #FFFFFF);
       border: 1px solid var(--dt-border, #E2E8F0);
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
     }
     .side-source-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       font-size: 11px;
       font-weight: 600;
       color: var(--dt-muted, #64748B);
     }
-    .source-pills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
-      padding: 3px;
-      border-radius: 9px;
-      background: var(--dt-surface-soft, #F8FAFC);
-      border: 1px solid var(--dt-border, #E2E8F0);
-    }
-    .source-pill {
-      height: 24px;
+    .link-btn {
       border: none;
-      border-radius: 6px;
       background: transparent;
-      color: var(--dt-muted, #64748B);
+      color: var(--dt-primary, #2563EB);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.14s ease;
-      padding: 0 4px;
-      white-space: nowrap;
+      padding: 2px 4px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
     }
-    .source-pill:hover { color: var(--dt-text, #0F172A); }
-    .source-pill.active {
-      background: var(--dt-primary, #2563EB);
-      color: #FFFFFF;
-      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
-    }
-    .custom-mirror-input {
+    .link-btn:hover { background: var(--dt-primary-soft, #EFF6FF); }
+
+    .source-select {
       width: 100%;
-      height: 28px;
-      padding: 0 8px;
-      border-radius: 7px;
+      height: 31px;
+      padding: 0 26px 0 9px;
+      border-radius: 8px;
       border: 1px solid var(--dt-border, #E2E8F0);
       background: var(--dt-surface-soft, #F8FAFC);
       color: var(--dt-text, #0F172A);
-      font-size: 11px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
       outline: none;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      transition: border-color 0.14s ease;
     }
-    .custom-mirror-input:focus {
+    .source-select:focus,
+    .source-select:hover {
       border-color: var(--dt-primary, #2563EB);
-      background: var(--dt-surface, #FFFFFF);
+      background-color: var(--dt-surface, #FFFFFF);
+    }
+    .side-source-meta {
+      font-size: 10.5px;
+      color: var(--dt-subtle, #94A3B8);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     /* Right Workspace */
@@ -220,12 +216,7 @@
       gap: 14px;
       background: var(--dt-surface, #FFFFFF);
     }
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .topbar-title {
       font-size: 16px;
       font-weight: 700;
@@ -245,12 +236,7 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .search-box { position: relative; display: flex; align-items: center; }
     .search-icon {
@@ -333,21 +319,11 @@
     .banner.err { display: flex; background: #FEF2F2; border: 1px solid #FECACA; color: #DC2626; }
     .banner.ok { display: flex; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; }
 
-    .content {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 20px 24px 28px;
-    }
+    .content { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 28px; }
 
     .section-group { margin-bottom: 24px; }
     .section-group:last-child { margin-bottom: 0; }
-    .section-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
+    .section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .section-title {
       font-size: 12.5px;
       font-weight: 700;
@@ -357,24 +333,10 @@
       gap: 6px;
       white-space: nowrap;
     }
-    .section-count {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--dt-subtle, #94A3B8);
-      font-variant-numeric: tabular-nums;
-    }
-    .section-line {
-      flex: 1;
-      height: 1px;
-      background: var(--dt-border, #E2E8F0);
-      opacity: 0.7;
-    }
+    .section-count { font-size: 11px; font-weight: 600; color: var(--dt-subtle, #94A3B8); font-variant-numeric: tabular-nums; }
+    .section-line { flex: 1; height: 1px; background: var(--dt-border, #E2E8F0); opacity: 0.7; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
-      gap: 12px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(292px, 1fr)); gap: 12px; }
     .env-card {
       position: relative;
       display: flex;
@@ -582,6 +544,7 @@
     .badge.off { background: var(--dt-surface-soft, #F8FAFC); color: var(--dt-subtle, #94A3B8); border: 1px solid var(--dt-border, #E2E8F0); }
     .badge.run { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
     .badge.warn { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .badge.purple { background: #F5F3FF; color: #6D28D9; border: 1px solid #DDD6FE; }
     .dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
     .dot.pulse { animation: pulse 1.6s infinite; }
     @keyframes pulse {
@@ -606,7 +569,7 @@
     }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      width: 470px;
+      width: 480px;
       max-width: 94vw;
       height: 100%;
       background: var(--dt-surface, #FFFFFF);
@@ -619,22 +582,17 @@
     }
     .drawer-backdrop.open .drawer { transform: translateX(0); }
     .drawer-head {
-      padding: 16px 20px 12px;
+      padding: 16px 20px 13px;
       border-bottom: 1px solid var(--dt-border, #E2E8F0);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
-    .drawer-head-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
+    .drawer-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .drawer-head-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
     .drawer-title { font-size: 15px; font-weight: 700; color: var(--dt-text, #0F172A); }
     .drawer-sub { font-size: 11.5px; color: var(--dt-muted, #64748B); margin-top: 2px; }
-    .drawer-close {
+    .icon-close {
       width: 32px;
       height: 32px;
       border-radius: 9px;
@@ -646,21 +604,13 @@
       align-items: center;
       justify-content: center;
     }
-    .drawer-close:hover { background: var(--dt-border, #E2E8F0); color: var(--dt-text, #0F172A); }
+    .icon-close:hover { background: var(--dt-border, #E2E8F0); color: var(--dt-text, #0F172A); }
 
     .drawer-source-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
     }
-    .drawer-custom-box {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
     .drawer-body {
       flex: 1;
       overflow-y: auto;
@@ -680,10 +630,7 @@
       gap: 10px;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
-    .dl-item:hover {
-      border-color: var(--dt-primary, #2563EB);
-      background: var(--dt-surface, #FFFFFF);
-    }
+    .dl-item:hover { border-color: var(--dt-primary, #2563EB); background: var(--dt-surface, #FFFFFF); }
     .dl-info { min-width: 0; flex: 1; }
     .dl-ver {
       font-size: 13.5px;
@@ -714,6 +661,155 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    /* Multi-Source Manager Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(15, 23, 42, 0.44);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal {
+      width: 640px;
+      max-width: 96vw;
+      max-height: 86vh;
+      background: var(--dt-surface, #FFFFFF);
+      border: 1px solid var(--dt-border, #E2E8F0);
+      border-radius: 18px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateY(8px) scale(0.985);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--dt-border, #E2E8F0);
+      background: linear-gradient(90deg, var(--dt-primary-soft, #EFF6FF), var(--dt-surface, #FFFFFF));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-head-left { display: flex; align-items: center; gap: 11px; }
+    .modal-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--dt-primary, #2563EB);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; color: var(--dt-text, #0F172A); }
+    .modal-sub { font-size: 11.5px; color: var(--dt-muted, #64748B); margin-top: 2px; }
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      background: var(--dt-surface-soft, #F8FAFC);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .src-list { display: flex; flex-direction: column; gap: 8px; }
+    .src-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface, #FFFFFF);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.14s ease;
+    }
+    .src-card.active {
+      border-color: var(--dt-primary, #2563EB);
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--dt-primary, #2563EB) 12%, transparent);
+    }
+    .src-card-info { min-width: 0; flex: 1; }
+    .src-card-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--dt-text, #0F172A);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .src-card-url {
+      font-size: 11.5px;
+      color: var(--dt-muted, #64748B);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .src-card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .src-form {
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface, #FFFFFF);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .src-form-title { font-size: 12.5px; font-weight: 700; color: var(--dt-text, #0F172A); }
+    .src-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 170px;
+      gap: 8px;
+    }
+    .field-input, .field-select {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface-soft, #F8FAFC);
+      color: var(--dt-text, #0F172A);
+      font-size: 12.5px;
+      outline: none;
+      width: 100%;
+    }
+    .field-input:focus, .field-select:focus {
+      border-color: var(--dt-primary, #2563EB);
+      background: var(--dt-surface, #FFFFFF);
+    }
+    .src-form-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .src-form-hint { font-size: 11px; color: var(--dt-muted, #64748B); }
+
+    .modal-foot {
+      padding: 12px 20px;
+      border-top: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface, #FFFFFF);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .empty {
@@ -749,10 +845,11 @@
     .toast.show { opacity: 1; transform: translateY(0); }
 
     @media (max-width: 760px) {
-      .sidebar { width: 176px; padding: 12px 8px; }
+      .sidebar { width: 182px; padding: 12px 8px; }
       .topbar { padding: 0 16px; }
       .content { padding: 16px; }
       .search-input { width: 150px; }
+      .src-form-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -795,18 +892,14 @@
         </button>
       </div>
 
-      <!-- Global Download Source Switcher -->
+      <!-- Global Multi-Source Selector Card -->
       <div class="side-source">
         <div class="side-source-head">
           <span>下载源</span>
-          <span id="sideSourceLabel" style="color:var(--dt-primary);">国内镜像</span>
+          <button id="sideManageSourceBtn" class="link-btn" type="button">管理源</button>
         </div>
-        <div class="source-pills" id="sideSourcePills">
-          <button class="source-pill active" data-src="mirror" type="button">国内镜像</button>
-          <button class="source-pill" data-src="official" type="button">官方源</button>
-          <button class="source-pill" data-src="custom" type="button">自定义</button>
-        </div>
-        <input id="sideCustomMirrorInput" class="custom-mirror-input" placeholder="https://gh-proxy.com/" style="display:none;" />
+        <select id="sideSourceSelect" class="source-select" aria-label="选择下载源"></select>
+        <div id="sideSourceMeta" class="side-source-meta"></div>
       </div>
     </aside>
 
@@ -847,7 +940,7 @@
               <div id="drawerSub" class="drawer-sub">动态获取线上可下载版本</div>
             </div>
           </div>
-          <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="关闭">
+          <button id="drawerCloseBtn" class="icon-close" type="button" aria-label="关闭">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
             </svg>
@@ -855,27 +948,71 @@
         </div>
 
         <div class="drawer-source-bar">
-          <div class="source-pills" id="drawerSourcePills" style="flex:1;max-width:260px;">
-            <button class="source-pill active" data-src="mirror" type="button">第三方镜像</button>
-            <button class="source-pill" data-src="official" type="button">官方源</button>
-            <button class="source-pill" data-src="custom" type="button">自定义源</button>
-          </div>
+          <select id="drawerSourceSelect" class="source-select" style="flex:1;" aria-label="切换下载源"></select>
+          <button id="drawerManageSourceBtn" class="btn btn-sm" type="button">管理源</button>
           <button id="drawerReloadBtn" class="btn btn-sm" type="button"></button>
-        </div>
-
-        <div id="drawerCustomBox" class="drawer-custom-box" style="display:none;">
-          <input id="drawerCustomInput" class="custom-mirror-input" style="height:30px;flex:1;" placeholder="输入自定义第三方镜像/代理前缀，如 https://gh-proxy.com/" />
-          <button id="drawerCustomApplyBtn" class="btn btn-sm btn-primary" type="button">应用</button>
         </div>
       </div>
 
       <div id="drawerBody" class="drawer-body"></div>
 
       <div class="drawer-foot">
-        <span id="drawerSourceNote">来源：第三方国内镜像源</span>
+        <span id="drawerSourceNote">来源：阿里云镜像</span>
         <span id="drawerOsNote" style="font-family:ui-monospace,monospace;"></span>
       </div>
     </aside>
+  </div>
+
+  <!-- Multi-Source Manager Modal -->
+  <div id="sourceModalBackdrop" class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          <div class="modal-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="modal-title">下载源管理</div>
+            <div class="modal-sub">支持官方源与多个命名第三方镜像 / 加速代理源，可自由新增、编辑或删除</div>
+          </div>
+        </div>
+        <button id="sourceModalCloseBtn" class="icon-close" type="button" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div id="sourceListEl" class="src-list"></div>
+
+        <div class="src-form">
+          <div id="srcFormTitle" class="src-form-title">新增第三方源</div>
+          <div class="src-form-grid">
+            <input id="srcNameInput" class="field-input" placeholder="源名称（如：公司内网镜像、我的加速代理）" />
+            <select id="srcKindSelect" class="field-select">
+              <option value="mirror">镜像站 (Mirror)</option>
+              <option value="proxy">加速代理 (Proxy)</option>
+            </select>
+          </div>
+          <input id="srcUrlInput" class="field-input" style="font-family:ui-monospace,monospace;" placeholder="源地址（如 https://mirrors.example.com 或 https://gh-proxy.com/）" />
+          <div class="src-form-foot">
+            <span class="src-form-hint">镜像站按标准目录映射（如 /nodejs/、/apache/）；代理源自动拼接加速前缀。</span>
+            <div style="display:flex;gap:6px;">
+              <button id="srcCancelEditBtn" class="btn btn-sm" type="button" style="display:none;">取消编辑</button>
+              <button id="srcSaveBtn" class="btn btn-sm btn-primary" type="button">添加并启用</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button id="srcResetBtn" class="btn btn-sm" type="button">恢复默认源列表</button>
+        <button id="sourceModalDoneBtn" class="btn btn-sm btn-primary" type="button">完成</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -940,6 +1077,58 @@
       "mysql", "pgsql", "mongodb", "hbase", "redis", "rabbitmq", "spark", "hadoop", "minio",
     ]);
 
+    // Default Official + Multiple Named Third-Party Sources
+    const DEFAULT_DOWNLOAD_SOURCES = [
+      {
+        id: "official",
+        name: "官方源",
+        kind: "official",
+        preset: "official",
+        url: "各项目上游官方网站直连",
+        builtin: true,
+      },
+      {
+        id: "huaweicloud",
+        name: "华为云镜像",
+        kind: "mirror",
+        preset: "huaweicloud",
+        url: "https://mirrors.huaweicloud.com",
+        builtin: true,
+      },
+      {
+        id: "aliyun",
+        name: "阿里云镜像",
+        kind: "mirror",
+        preset: "aliyun",
+        url: "https://mirrors.aliyun.com",
+        builtin: true,
+      },
+      {
+        id: "tencent",
+        name: "腾讯云镜像",
+        kind: "mirror",
+        preset: "tencent",
+        url: "https://mirrors.cloud.tencent.com",
+        builtin: true,
+      },
+      {
+        id: "npmmirror",
+        name: "淘宝 npmmirror",
+        kind: "mirror",
+        preset: "npmmirror",
+        url: "https://registry.npmmirror.com/-/binary",
+        builtin: true,
+      },
+      {
+        id: "ghproxy",
+        name: "GitHub 加速 (gh-proxy)",
+        kind: "proxy",
+        preset: "ghproxy",
+        url: "https://gh-proxy.com/",
+        builtin: true,
+      },
+    ];
+
     const SVG_UI = {
       refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
       arrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>',
@@ -949,6 +1138,7 @@
       trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
       external: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
       check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      edit: '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     };
 
     const CATEGORY_SVG = {
@@ -959,18 +1149,13 @@
       "对象存储": '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
     };
 
-    const SOURCE_LABELS = {
-      mirror: "第三方国内镜像源",
-      official: "官方源",
-      custom: "自定义第三方源",
-    };
-
     const state = {
       tab: "runtimes",
       selectedCat: "全部",
       query: "",
-      sourceMode: "mirror", // "mirror" | "official" | "custom"
-      customMirrorBase: "https://gh-proxy.com/",
+      sources: DEFAULT_DOWNLOAD_SOURCES.map((s) => ({ ...s })),
+      activeSourceId: "huaweicloud",
+      editingSourceId: null,
       os: "windows",
       arch: "x86_64",
       managingRuntimeId: null,
@@ -994,6 +1179,23 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function getActiveSource() {
+      return (
+        state.sources.find((s) => s.id === state.activeSourceId) ||
+        state.sources[0] ||
+        DEFAULT_DOWNLOAD_SOURCES[0]
+      );
+    }
+
+    function trimSlash(u) {
+      return String(u || "").trim().replace(/\/+$/, "");
+    }
+
+    function withSlash(u) {
+      const s = String(u || "").trim();
+      return s.endsWith("/") ? s : s + "/";
     }
 
     function fmtSize(bytes) {
@@ -1051,7 +1253,7 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
     }
 
     function showBanner(msg, type = "ok") {
@@ -1082,18 +1284,15 @@
       return JSON.parse(text);
     }
 
-    function applyProxyUrl(url, mode) {
-      if (mode === "official") return url;
-      const prefix = String(state.customMirrorBase || "https://gh-proxy.com/").trim();
-      if (!prefix) return url;
-      const norm = prefix.endsWith("/") ? prefix : prefix + "/";
-      if (mode === "custom") {
-        // Custom mirror prefix supports both full URL proxy (https://gh-proxy.com/https://...) and custom host
-        return norm + url;
+    function applySourceProxy(url, src) {
+      if (!src || src.kind === "official") return url;
+      if (src.kind === "proxy" && src.url) {
+        return withSlash(src.url) + url;
       }
-      // In mirror mode, accelerate github.com release downloads via gh-proxy
+      // For third-party mirrors, accelerate GitHub Release links via configured proxy source if available
       if (url.startsWith("https://github.com/")) {
-        return norm + url;
+        const proxySrc = state.sources.find((s) => s.kind === "proxy" && s.url);
+        if (proxySrc) return withSlash(proxySrc.url) + url;
       }
       return url;
     }
@@ -1109,20 +1308,51 @@
     }
 
     // =========================================================================
-    // Dynamic Live Release Fetchers for ALL 19 Environments
+    // Dynamic Live Release Fetchers Supporting Official + Multiple Named 3rd-Party Sources
     // =========================================================================
-    async function fetchLiveVersions(envId, mode) {
+    async function fetchLiveVersions(envId, src) {
       const os = state.os || "windows";
       const arch = state.arch || "x86_64";
       const isWin = os === "windows";
       const isMac = os === "macos";
       const isArm = arch.includes("aarch64") || arch.includes("arm64");
+      const isOfficial = src.kind === "official";
+      const isProxy = src.kind === "proxy";
+      const isMirror = src.kind === "mirror";
+      const baseClean = trimSlash(src.url);
+      const preset = src.preset || "custom";
+
+      // Helper for Apache mirrors (Spark / Hadoop / HBase)
+      const apacheBaseFor = (subPath) => {
+        if (isOfficial || isProxy) return "https://downloads.apache.org/" + subPath;
+        if (preset === "huaweicloud") return "https://mirrors.huaweicloud.com/apache/" + subPath;
+        if (preset === "aliyun") return "https://mirrors.aliyun.com/apache/" + subPath;
+        if (preset === "tencent") return "https://mirrors.cloud.tencent.com/apache/" + subPath;
+        if (preset === "npmmirror") return "https://mirrors.aliyun.com/apache/" + subPath;
+        return baseClean + "/apache/" + subPath;
+      };
 
       if (envId === "nodejs") {
-        const useMirror = mode === "mirror";
-        const base = useMirror ? "https://registry.npmmirror.com/-/binary/node" : "https://nodejs.org/dist";
-        const provider = useMirror ? "npmmirror 淘宝镜像" : "Node.js 官方源";
-        const list = await fetchRemoteJson(base + "/index.json");
+        let base = "https://nodejs.org/dist";
+        let provider = src.name;
+        if (isMirror) {
+          if (preset === "huaweicloud") base = "https://mirrors.huaweicloud.com/nodejs";
+          else if (preset === "tencent") base = "https://mirrors.cloud.tencent.com/nodejs-release";
+          else if (preset === "npmmirror" || preset === "aliyun") base = "https://registry.npmmirror.com/-/binary/node";
+          else base = baseClean + "/nodejs";
+        }
+        let list;
+        try {
+          list = await fetchRemoteJson(base + "/index.json");
+        } catch (err) {
+          if (isMirror && preset === "custom") {
+            base = "https://nodejs.org/dist";
+            provider = src.name + " (回退官方索引)";
+            list = await fetchRemoteJson(base + "/index.json");
+          } else {
+            throw err;
+          }
+        }
         const seenMajor = new Map();
         const picked = [];
         for (const item of list) {
@@ -1142,7 +1372,7 @@
             version: ver,
             tag: item.lts ? ("LTS · " + item.lts) : (Number(major) % 2 === 1 ? "Current" : "Release"),
             note: (item.date || "") + " · " + fileName,
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           });
           if (picked.length >= 18) break;
@@ -1179,19 +1409,19 @@
               version: ver,
               tag: ltsSet.has(maj) ? ("JDK " + maj + " LTS") : ("JDK " + maj),
               note: [fmtSize(pkg.size), pkg.name].filter(Boolean).join(" · "),
-              url: applyProxyUrl(pkg.link, mode),
+              url: applySourceProxy(pkg.link, src),
               fileName: pkg.name || ("temurin-" + ver + (isWin ? ".zip" : ".tar.gz")),
             });
           }
         }
         return {
-          provider: mode === "official" ? "Eclipse Adoptium (Temurin 官方)" : "Adoptium + 镜像加速",
+          provider: isOfficial ? "官方源 (Eclipse Adoptium)" : (src.name + " · Adoptium Temurin"),
           items,
         };
       }
 
       if (envId === "python") {
-        if (mode === "mirror") {
+        if (isMirror && (preset === "npmmirror" || preset === "aliyun")) {
           const rows = await fetchRemoteJson("https://registry.npmmirror.com/-/binary/python/");
           const vers = rows
             .filter((r) => r.type === "dir" && /^\d+\.\d+\.\d+\/$/.test(r.name))
@@ -1217,7 +1447,34 @@
             });
             if (items.length >= 16) break;
           }
-          return { provider: "npmmirror Python 镜像", items };
+          return { provider: src.name + " (Python 镜像)", items };
+        }
+        if (isMirror && (preset === "huaweicloud" || preset === "custom")) {
+          const pyBase = preset === "huaweicloud" ? "https://mirrors.huaweicloud.com/python" : (baseClean + "/python");
+          try {
+            const html = await fetchRemoteText(pyBase + "/");
+            const vers = parseHtmlDirLinks(html, /href="(3\.\d+\.\d+)\/"/).sort(compareSemverDesc);
+            const seenMinor = new Map();
+            const items = [];
+            for (const v of vers) {
+              const minor = v.split(".").slice(0, 2).join(".");
+              const cnt = seenMinor.get(minor) || 0;
+              if (cnt >= 3) continue;
+              seenMinor.set(minor, cnt + 1);
+              const fileName = isWin
+                ? ("python-" + v + (isArm ? "-embed-arm64.zip" : "-embed-amd64.zip"))
+                : ("Python-" + v + ".tgz");
+              items.push({
+                version: v,
+                tag: "Python " + minor,
+                note: fileName,
+                url: pyBase + "/" + v + "/" + fileName,
+                fileName,
+              });
+              if (items.length >= 16) break;
+            }
+            if (items.length) return { provider: src.name, items };
+          } catch (_) {}
         }
         const eol = await fetchRemoteJson("https://endoflife.date/api/python.json");
         const items = eol
@@ -1233,11 +1490,11 @@
               version: v,
               tag: r.eol === false || String(r.eol) > "2027" ? "推荐" : "维护版",
               note: (r.latestReleaseDate || "") + " · " + fileName,
-              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
               fileName,
             };
           });
-        return { provider: "Python.org 官方 FTP", items };
+        return { provider: isOfficial ? "Python.org 官方源" : (src.name + " (Python 官方索引)"), items };
       }
 
       if (envId === "dotnet") {
@@ -1253,16 +1510,16 @@
             version: sdk,
             tag: String(c["release-type"] || "STS").toUpperCase(),
             note: ".NET " + c["channel-version"] + " · " + (c["latest-release-date"] || "") + " · " + fileName,
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           };
         });
-        return { provider: "Microsoft .NET 官方 CDN", items };
+        return { provider: isOfficial ? "Microsoft .NET 官方 CDN" : (src.name + " · Microsoft CDN"), items };
       }
 
       if (envId === "go") {
-        const useMirror = mode === "mirror";
-        const host = useMirror ? "https://golang.google.cn" : "https://go.dev";
+        const useCn = isMirror;
+        const host = useCn ? "https://golang.google.cn" : "https://go.dev";
         const list = await fetchRemoteJson(host + "/dl/?mode=json&include=all");
         const targetOs = isWin ? "windows" : isMac ? "darwin" : "linux";
         const targetArch = isArm ? "arm64" : "amd64";
@@ -1277,12 +1534,12 @@
             version: ver,
             tag: items.length === 0 ? "Latest" : "Stable",
             note: [fmtSize(file.size), file.filename].filter(Boolean).join(" · "),
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName: file.filename,
           });
           if (items.length >= 16) break;
         }
-        return { provider: useMirror ? "Go 中国官方镜像 (golang.google.cn)" : "Go 官方源 (go.dev)", items };
+        return { provider: useCn ? (src.name + " · golang.google.cn") : (isOfficial ? "Go 官方源 (go.dev)" : src.name), items };
       }
 
       if (envId === "rust") {
@@ -1292,8 +1549,7 @@
           : isMac
           ? (isArm ? "aarch64-apple-darwin" : "x86_64-apple-darwin")
           : (isArm ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu");
-        const useMirror = mode === "mirror";
-        const base = useMirror ? "https://rsproxy.cn/dist" : "https://static.rust-lang.org/dist";
+        const base = isMirror ? "https://rsproxy.cn/dist" : "https://static.rust-lang.org/dist";
         const items = (rels || [])
           .filter((r) => !r.prerelease && /^\d+\.\d+\.\d+$/.test(r.tag_name || ""))
           .map((r, i) => {
@@ -1304,19 +1560,19 @@
               version: ver,
               tag: i === 0 ? "Latest" : "Stable",
               note: (r.published_at || "").slice(0, 10) + " · " + fileName,
-              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
               fileName,
             };
           });
-        return { provider: useMirror ? "Rsproxy 国内镜像 (rsproxy.cn)" : "Rust 官方 Dist", items };
+        return { provider: isMirror ? (src.name + " · rsproxy.cn") : (isOfficial ? "Rust 官方 Dist" : src.name), items };
       }
 
       if (envId === "flutter") {
-        const useMirror = mode === "mirror";
-        const baseHost = useMirror ? "https://storage.flutter-io.cn" : "https://storage.googleapis.com";
+        const useCn = isMirror;
+        const baseHost = useCn ? "https://storage.flutter-io.cn" : "https://storage.googleapis.com";
         const plat = isWin ? "windows" : isMac ? "macos" : "linux";
         const data = await fetchRemoteJson(baseHost + "/flutter_infra_release/releases/releases_" + plat + ".json");
-        const baseUrl = useMirror
+        const baseUrl = useCn
           ? "https://storage.flutter-io.cn/flutter_infra_release/releases"
           : (data.base_url || "https://storage.googleapis.com/flutter_infra_release/releases");
         const stables = (data.releases || []).filter((r) => r.channel === "stable").slice(0, 16);
@@ -1327,11 +1583,11 @@
             version: r.version,
             tag: i === 0 ? "Latest Stable" : "Stable",
             note: (r.release_date || "").slice(0, 10) + " · Dart " + (r.dart_sdk_version || "-"),
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           };
         });
-        return { provider: useMirror ? "Flutter 中国镜像 (flutter-io.cn)" : "Google Flutter 官方源", items };
+        return { provider: useCn ? (src.name + " · flutter-io.cn") : (isOfficial ? "Google Flutter 官方源" : src.name), items };
       }
 
       if (envId === "git") {
@@ -1346,10 +1602,9 @@
             assets.find((a) => /^Git-.*-64-bit\.exe$/i.test(a.name));
           if (!asset) continue;
           const ver = String(r.tag_name || "").replace(/^v/, "").replace(/\.windows\.\d+$/, "");
-          const url =
-            mode === "mirror"
-              ? "https://registry.npmmirror.com/-/binary/git-for-windows/" + encodeURIComponent(r.tag_name) + "/" + encodeURIComponent(asset.name)
-              : applyProxyUrl(asset.browser_download_url, mode);
+          const url = isMirror
+            ? "https://registry.npmmirror.com/-/binary/git-for-windows/" + encodeURIComponent(r.tag_name) + "/" + encodeURIComponent(asset.name)
+            : applySourceProxy(asset.browser_download_url, src);
           items.push({
             version: ver,
             tag: items.length === 0 ? "Latest" : "Stable",
@@ -1359,14 +1614,31 @@
           });
           if (items.length >= 12) break;
         }
-        return { provider: mode === "mirror" ? "npmmirror Git 镜像" : "Git for Windows 官方 GitHub", items };
+        return { provider: isMirror ? (src.name + " · npmmirror") : (isOfficial ? "Git for Windows 官方" : src.name), items };
       }
 
       if (envId === "docker") {
-        const useMirror = mode === "mirror";
         const sub = isWin ? "win/static/stable/x86_64/" : isMac ? "mac/static/stable/x86_64/" : "linux/static/stable/x86_64/";
-        const base = (useMirror ? "https://mirrors.aliyun.com/docker-ce/" : "https://download.docker.com/") + sub;
-        const html = await fetchRemoteText(base);
+        let base = "https://download.docker.com/" + sub;
+        let provider = src.name;
+        if (isMirror) {
+          if (preset === "huaweicloud") base = "https://mirrors.huaweicloud.com/docker-ce/" + sub;
+          else if (preset === "tencent") base = "https://mirrors.cloud.tencent.com/docker-ce/" + sub;
+          else if (preset === "aliyun" || preset === "npmmirror") base = "https://mirrors.aliyun.com/docker-ce/" + sub;
+          else base = baseClean + "/docker-ce/" + sub;
+        }
+        let html;
+        try {
+          html = await fetchRemoteText(base);
+        } catch (err) {
+          if (isMirror && preset === "custom") {
+            base = "https://download.docker.com/" + sub;
+            provider = src.name + " (回退官方)";
+            html = await fetchRemoteText(base);
+          } else {
+            throw err;
+          }
+        }
         const files = parseHtmlDirLinks(html, /href="(docker-(\d+\.\d+\.\d+)\.(?:zip|tgz))"/);
         const items = files
           .map((fileName) => {
@@ -1379,10 +1651,10 @@
             version: it.version,
             tag: i === 0 ? "Latest" : "Static",
             note: it.fileName + " (静态二进制包)",
-            url: mode === "custom" ? applyProxyUrl(base + it.fileName, "custom") : (base + it.fileName),
+            url: isProxy ? applySourceProxy(base + it.fileName, src) : (base + it.fileName),
             fileName: it.fileName,
           }));
-        return { provider: useMirror ? "阿里云 Docker CE 镜像" : "Docker 官方静态源", items };
+        return { provider, items };
       }
 
       if (envId === "php") {
@@ -1399,38 +1671,59 @@
             version: info.version,
             tag: "PHP " + branch,
             note: [zip.size, zip.path].filter(Boolean).join(" · "),
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName: zip.path,
           });
         }
         items.sort((a, b) => compareSemverDesc(a.version, b.version));
-        return { provider: "PHP.net Windows 官方发行库", items };
+        return { provider: isOfficial ? "PHP.net 官方发行库" : (src.name + " · PHP.net"), items };
       }
 
       if (envId === "spark") {
-        const useMirror = mode === "mirror";
-        const base = useMirror ? "https://mirrors.aliyun.com/apache/spark/" : "https://downloads.apache.org/spark/";
-        const html = await fetchRemoteText(base);
+        let base = apacheBaseFor("spark/");
+        let provider = src.name;
+        let html;
+        try {
+          html = await fetchRemoteText(base);
+        } catch (err) {
+          if (isMirror && preset === "custom") {
+            base = "https://downloads.apache.org/spark/";
+            provider = src.name + " (回退官方)";
+            html = await fetchRemoteText(base);
+          } else {
+            throw err;
+          }
+        }
         const vers = parseHtmlDirLinks(html, /href="spark-(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
-        const items = [];
-        for (const v of vers) {
+        const items = vers.map((v, i) => {
           const fileName = "spark-" + v + "-bin-hadoop3.tgz";
           const rawUrl = base + "spark-" + v + "/" + fileName;
-          items.push({
+          return {
             version: v,
-            tag: items.length === 0 ? "Latest" : "Hadoop3",
+            tag: i === 0 ? "Latest" : "Hadoop3",
             note: fileName,
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
-          });
-        }
-        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+          };
+        });
+        return { provider, items };
       }
 
       if (envId === "hadoop") {
-        const useMirror = mode === "mirror";
-        const base = useMirror ? "https://mirrors.aliyun.com/apache/hadoop/common/" : "https://downloads.apache.org/hadoop/common/";
-        const html = await fetchRemoteText(base);
+        let base = apacheBaseFor("hadoop/common/");
+        let provider = src.name;
+        let html;
+        try {
+          html = await fetchRemoteText(base);
+        } catch (err) {
+          if (isMirror && preset === "custom") {
+            base = "https://downloads.apache.org/hadoop/common/";
+            provider = src.name + " (回退官方)";
+            html = await fetchRemoteText(base);
+          } else {
+            throw err;
+          }
+        }
         const vers = parseHtmlDirLinks(html, /href="hadoop-(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
         const items = vers.map((v, i) => {
           const fileName = "hadoop-" + v + ".tar.gz";
@@ -1439,17 +1732,28 @@
             version: v,
             tag: i === 0 ? "Latest" : "Stable",
             note: fileName,
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           };
         });
-        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+        return { provider, items };
       }
 
       if (envId === "hbase") {
-        const useMirror = mode === "mirror";
-        const base = useMirror ? "https://mirrors.aliyun.com/apache/hbase/" : "https://downloads.apache.org/hbase/";
-        const html = await fetchRemoteText(base);
+        let base = apacheBaseFor("hbase/");
+        let provider = src.name;
+        let html;
+        try {
+          html = await fetchRemoteText(base);
+        } catch (err) {
+          if (isMirror && preset === "custom") {
+            base = "https://downloads.apache.org/hbase/";
+            provider = src.name + " (回退官方)";
+            html = await fetchRemoteText(base);
+          } else {
+            throw err;
+          }
+        }
         const vers = parseHtmlDirLinks(html, /href="(\d+\.\d+\.\d+)\/"/).sort(compareSemverDesc).slice(0, 10);
         const items = vers.map((v, i) => {
           const fileName = "hbase-" + v + "-bin.tar.gz";
@@ -1458,41 +1762,45 @@
             version: v,
             tag: i === 0 ? "Latest" : "Stable",
             note: fileName,
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           };
         });
-        return { provider: useMirror ? "阿里云 Apache 镜像" : "Apache 官方源", items };
+        return { provider, items };
       }
 
       if (envId === "mysql") {
-        if (mode === "mirror") {
-          const base = "https://mirrors.huaweicloud.com/mysql/Downloads/";
-          const rootHtml = await fetchRemoteText(base);
-          const branches = parseHtmlDirLinks(rootHtml, /href="(MySQL-\d+\.\d+)\/"/)
-            .sort((a, b) => compareSemverDesc(a.replace("MySQL-", ""), b.replace("MySQL-", "")))
-            .slice(0, 3);
-          const items = [];
-          for (const br of branches) {
-            const subHtml = await fetchRemoteText(base + br + "/").catch(() => "");
-            const pat = isWin
-              ? /href="(mysql-\d+\.\d+\.\d+-winx64\.zip)"/
-              : /href="(mysql-\d+\.\d+\.\d+-(?:linux|macos)[^"]*\.tar\.(?:gz|xz))"/;
-            const files = parseHtmlDirLinks(subHtml, pat)
-              .sort((a, b) => compareSemverDesc(a, b))
-              .slice(0, 4);
-            for (const f of files) {
-              const m = f.match(/mysql-(\d+\.\d+\.\d+)/);
-              items.push({
-                version: m ? m[1] : f,
-                tag: br.replace("MySQL-", "") === "8.4" ? "LTS" : br,
-                note: f,
-                url: base + br + "/" + f,
-                fileName: f,
-              });
+        if (isMirror) {
+          const base = preset === "custom" ? (baseClean + "/mysql/Downloads/") : "https://mirrors.huaweicloud.com/mysql/Downloads/";
+          try {
+            const rootHtml = await fetchRemoteText(base);
+            const branches = parseHtmlDirLinks(rootHtml, /href="(MySQL-\d+\.\d+)\/"/)
+              .sort((a, b) => compareSemverDesc(a.replace("MySQL-", ""), b.replace("MySQL-", "")))
+              .slice(0, 3);
+            const items = [];
+            for (const br of branches) {
+              const subHtml = await fetchRemoteText(base + br + "/").catch(() => "");
+              const pat = isWin
+                ? /href="(mysql-\d+\.\d+\.\d+-winx64\.zip)"/
+                : /href="(mysql-\d+\.\d+\.\d+-(?:linux|macos)[^"]*\.tar\.(?:gz|xz))"/;
+              const files = parseHtmlDirLinks(subHtml, pat)
+                .sort((a, b) => compareSemverDesc(a, b))
+                .slice(0, 4);
+              for (const f of files) {
+                const m = f.match(/mysql-(\d+\.\d+\.\d+)/);
+                items.push({
+                  version: m ? m[1] : f,
+                  tag: br.replace("MySQL-", "") === "8.4" ? "LTS" : br,
+                  note: f,
+                  url: base + br + "/" + f,
+                  fileName: f,
+                });
+              }
             }
-          }
-          if (items.length) return { provider: "华为云 MySQL 镜像", items };
+            if (items.length) {
+              return { provider: preset === "huaweicloud" || preset === "custom" ? src.name : (src.name + " · 华为云 MySQL"), items };
+            }
+          } catch (_) {}
         }
         const eol = await fetchRemoteJson("https://endoflife.date/api/mysql.json");
         const items = eol
@@ -1505,11 +1813,11 @@
               version: r.latest,
               tag: r.lts ? "LTS" : ("MySQL " + r.cycle),
               note: (r.latestReleaseDate || "") + " · " + fileName,
-              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
               fileName,
             };
           });
-        return { provider: "MySQL 官方源 (dev.mysql.com)", items };
+        return { provider: isOfficial ? "MySQL 官方源 (dev.mysql.com)" : (src.name + " · MySQL 官方"), items };
       }
 
       if (envId === "pgsql") {
@@ -1524,11 +1832,11 @@
               version: r.latest,
               tag: i === 0 ? "Latest" : ("PG " + r.cycle),
               note: (r.latestReleaseDate || "") + " · " + fileName,
-              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
               fileName,
             };
           });
-        return { provider: "EnterpriseDB PostgreSQL 官方二进制源", items };
+        return { provider: isOfficial ? "EnterpriseDB PostgreSQL 官方源" : (src.name + " · EnterpriseDB"), items };
       }
 
       if (envId === "mongodb") {
@@ -1551,12 +1859,12 @@
             version: v.version,
             tag: items.length === 0 ? "Latest" : "Community",
             note: [v.date, fileName].filter(Boolean).join(" · "),
-            url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+            url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName,
           });
           if (items.length >= 12) break;
         }
-        return { provider: "MongoDB 官方发行库", items };
+        return { provider: isOfficial ? "MongoDB 官方发行库" : (src.name + " · MongoDB 官方"), items };
       }
 
       if (envId === "redis") {
@@ -1567,8 +1875,7 @@
           if (r.prerelease) continue;
           const assets = r.assets || [];
           const asset = isWin
-            ? (assets.find((a) => /msys2\.zip$/i.test(a.name)) ||
-               assets.find((a) => /\.zip$/i.test(a.name)))
+            ? (assets.find((a) => /msys2\.zip$/i.test(a.name)) || assets.find((a) => /\.zip$/i.test(a.name)))
             : assets.find((a) => /\.tar\.gz$/i.test(a.name));
           const rawUrl = asset?.browser_download_url || r.tarball_url;
           if (!rawUrl) continue;
@@ -1577,15 +1884,12 @@
             version: String(r.tag_name || "").replace(/^v/, ""),
             tag: items.length === 0 ? "Latest" : "Stable",
             note: [fmtSize(asset?.size), fileName].filter(Boolean).join(" · "),
-            url: applyProxyUrl(rawUrl, mode),
+            url: applySourceProxy(rawUrl, src),
             fileName,
           });
           if (items.length >= 12) break;
         }
-        return {
-          provider: mode === "official" ? ("GitHub " + repo) : ("GitHub " + repo + " + 镜像加速"),
-          items,
-        };
+        return { provider: isOfficial ? ("GitHub " + repo) : (src.name + " · " + repo), items };
       }
 
       if (envId === "rabbitmq") {
@@ -1602,15 +1906,12 @@
             version: String(r.tag_name || "").replace(/^v/, ""),
             tag: items.length === 0 ? "Latest" : "Stable",
             note: [fmtSize(asset.size), asset.name].filter(Boolean).join(" · "),
-            url: applyProxyUrl(asset.browser_download_url, mode),
+            url: applySourceProxy(asset.browser_download_url, src),
             fileName: asset.name,
           });
           if (items.length >= 12) break;
         }
-        return {
-          provider: mode === "official" ? "RabbitMQ 官方 GitHub" : "RabbitMQ GitHub + 镜像加速",
-          items,
-        };
+        return { provider: isOfficial ? "RabbitMQ 官方 GitHub" : (src.name + " · RabbitMQ"), items };
       }
 
       if (envId === "minio") {
@@ -1628,14 +1929,14 @@
               version: tag,
               tag: i === 0 ? "Latest" : "Release",
               note: (r.published_at || "").slice(0, 10) + " · " + plat + "-" + mArch + " 单文件二进制",
-              url: mode === "custom" ? applyProxyUrl(rawUrl, "custom") : rawUrl,
+              url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
               fileName,
             };
           });
-        return { provider: "MinIO 官方发行库 (dl.min.io)", items };
+        return { provider: isOfficial ? "MinIO 官方发行库" : (src.name + " · dl.min.io"), items };
       }
 
-      return { provider: SOURCE_LABELS[mode], items: [] };
+      return { provider: src.name, items: [] };
     }
 
     function getMergedEnvs() {
@@ -1657,13 +1958,215 @@
             break;
           }
         }
-        return {
-          id: def.id,
-          name: def.name,
-          category: def.category,
-          version,
+        return { id: def.id, name: def.name, category: def.category, version };
+      });
+    }
+
+    async function persistSources() {
+      try {
+        await window.DevToolsHost.storage.set("env_download_sources_v1", {
+          activeSourceId: state.activeSourceId,
+          sources: state.sources,
+        });
+      } catch (_) {}
+    }
+
+    function syncSourceSelectors() {
+      const officialList = state.sources.filter((s) => s.kind === "official");
+      const thirdPartyList = state.sources.filter((s) => s.kind !== "official");
+      const buildOptions = () => {
+        let html = "";
+        if (officialList.length) {
+          html += '<optgroup label="官方源">' +
+            officialList.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join("") +
+          '</optgroup>';
+        }
+        if (thirdPartyList.length) {
+          html += '<optgroup label="第三方源 (' + thirdPartyList.length + ')">' +
+            thirdPartyList.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join("") +
+          '</optgroup>';
+        }
+        return html;
+      };
+      const optHtml = buildOptions();
+      $("sideSourceSelect").innerHTML = optHtml;
+      $("sideSourceSelect").value = state.activeSourceId;
+      $("drawerSourceSelect").innerHTML = optHtml;
+      $("drawerSourceSelect").value = state.activeSourceId;
+
+      const active = getActiveSource();
+      $("sideSourceMeta").textContent = active.url || "";
+      $("sideSourceMeta").title = active.name + " · " + (active.url || "");
+      $("drawerOsNote").textContent = state.os + "/" + state.arch;
+    }
+
+    async function switchActiveSource(sourceId) {
+      if (!state.sources.some((s) => s.id === sourceId)) return;
+      state.activeSourceId = sourceId;
+      syncSourceSelectors();
+      await persistSources();
+      const active = getActiveSource();
+      toast("已切换下载源：" + active.name);
+      if (state.drawerOpen && state.managingRuntimeId) {
+        const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+        if (rt) void loadDrawerVersions(rt, false);
+      }
+      renderSourceModalList();
+    }
+
+    function openSourceModal() {
+      resetSourceForm();
+      renderSourceModalList();
+      $("sourceModalBackdrop").classList.add("open");
+    }
+
+    function closeSourceModal() {
+      $("sourceModalBackdrop").classList.remove("open");
+      resetSourceForm();
+    }
+
+    function resetSourceForm() {
+      state.editingSourceId = null;
+      $("srcFormTitle").textContent = "新增第三方源";
+      $("srcNameInput").value = "";
+      $("srcUrlInput").value = "";
+      $("srcKindSelect").value = "mirror";
+      $("srcSaveBtn").textContent = "添加并启用";
+      $("srcCancelEditBtn").style.display = "none";
+    }
+
+    function renderSourceModalList() {
+      const listEl = $("sourceListEl");
+      listEl.innerHTML = state.sources
+        .map((src) => {
+          const isActive = src.id === state.activeSourceId;
+          const kindBadge =
+            src.kind === "official"
+              ? '<span class="badge ok">官方</span>'
+              : src.kind === "proxy"
+              ? '<span class="badge purple">代理加速</span>'
+              : '<span class="badge run">第三方镜像</span>';
+          return (
+            '<div class="src-card ' + (isActive ? "active" : "") + '">' +
+              '<div class="src-card-info">' +
+                '<div class="src-card-name">' +
+                  '<span>' + esc(src.name) + '</span>' +
+                  kindBadge +
+                  (isActive ? '<span class="badge ok"><span class="dot"></span>当前使用中</span>' : '') +
+                '</div>' +
+                '<div class="src-card-url" title="' + esc(src.url) + '">' + esc(src.url) + '</div>' +
+              '</div>' +
+              '<div class="src-card-actions">' +
+                (!isActive
+                  ? '<button class="btn btn-sm" data-use-src="' + esc(src.id) + '" type="button">使用</button>'
+                  : '') +
+                (src.kind !== "official"
+                  ? '<button class="btn btn-sm btn-icon" data-edit-src="' + esc(src.id) + '" title="编辑此第三方源" type="button">' + SVG_UI.edit + '</button>' +
+                    '<button class="btn btn-sm btn-icon btn-danger" data-del-src="' + esc(src.id) + '" title="删除此第三方源" type="button">' + SVG_UI.trash + '</button>'
+                  : '') +
+              '</div>' +
+            '</div>'
+          );
+        })
+        .join("");
+
+      listEl.querySelectorAll("[data-use-src]").forEach((btn) => {
+        btn.onclick = () => void switchActiveSource(btn.dataset.useSrc);
+      });
+      listEl.querySelectorAll("[data-edit-src]").forEach((btn) => {
+        btn.onclick = () => {
+          const target = state.sources.find((s) => s.id === btn.dataset.editSrc);
+          if (!target) return;
+          state.editingSourceId = target.id;
+          $("srcFormTitle").textContent = "编辑第三方源：" + target.name;
+          $("srcNameInput").value = target.name;
+          $("srcUrlInput").value = target.url;
+          $("srcKindSelect").value = target.kind === "proxy" ? "proxy" : "mirror";
+          $("srcSaveBtn").textContent = "保存修改";
+          $("srcCancelEditBtn").style.display = "inline-flex";
+          $("srcNameInput").focus();
         };
       });
+      listEl.querySelectorAll("[data-del-src]").forEach((btn) => {
+        btn.onclick = async () => {
+          const id = btn.dataset.delSrc;
+          const removed = state.sources.find((s) => s.id === id);
+          state.sources = state.sources.filter((s) => s.id !== id);
+          if (state.activeSourceId === id) {
+            state.activeSourceId = state.sources[0]?.id || "official";
+          }
+          remoteCache.clear();
+          syncSourceSelectors();
+          await persistSources();
+          renderSourceModalList();
+          toast("已删除第三方源「" + (removed?.name || id) + "」");
+        };
+      });
+    }
+
+    async function handleSaveSourceForm() {
+      const name = $("srcNameInput").value.trim();
+      const url = $("srcUrlInput").value.trim();
+      const kind = $("srcKindSelect").value === "proxy" ? "proxy" : "mirror";
+      if (!name) {
+        toast("请填写第三方源名称");
+        $("srcNameInput").focus();
+        return;
+      }
+      if (!/^https?:\/\/.+/i.test(url)) {
+        toast("请填写有效的 http:// 或 https:// 源地址");
+        $("srcUrlInput").focus();
+        return;
+      }
+      if (state.editingSourceId) {
+        state.sources = state.sources.map((s) =>
+          s.id === state.editingSourceId
+            ? { ...s, name, url, kind, preset: s.url === url ? s.preset : "custom" }
+            : s
+        );
+        remoteCache.clear();
+        syncSourceSelectors();
+        await persistSources();
+        toast("已更新第三方源「" + name + "」");
+        resetSourceForm();
+        renderSourceModalList();
+        if (state.drawerOpen && state.managingRuntimeId) {
+          const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+          if (rt) void loadDrawerVersions(rt, true);
+        }
+      } else {
+        const newId = "third-" + Date.now();
+        state.sources.push({
+          id: newId,
+          name,
+          kind,
+          preset: "custom",
+          url,
+          builtin: false,
+        });
+        state.activeSourceId = newId;
+        remoteCache.clear();
+        syncSourceSelectors();
+        await persistSources();
+        toast("已添加并启用第三方源「" + name + "」");
+        resetSourceForm();
+        renderSourceModalList();
+        if (state.drawerOpen && state.managingRuntimeId) {
+          const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+          if (rt) void loadDrawerVersions(rt, true);
+        }
+      }
+    }
+
+    async function handleResetDefaultSources() {
+      state.sources = DEFAULT_DOWNLOAD_SOURCES.map((s) => ({ ...s }));
+      state.activeSourceId = "huaweicloud";
+      remoteCache.clear();
+      syncSourceSelectors();
+      await persistSources();
+      resetSourceForm();
+      renderSourceModalList();
+      toast("已恢复默认官方源与第三方镜像源");
     }
 
     async function loadTab(tab) {
@@ -1726,51 +2229,12 @@
       else render();
     }
 
-    function syncSourceUi() {
-      const label = state.sourceMode === "mirror" ? "国内镜像" : state.sourceMode === "official" ? "官方源" : "自定义源";
-      $("sideSourceLabel").textContent = label;
-      $("sideCustomMirrorInput").style.display = state.sourceMode === "custom" ? "block" : "none";
-      $("sideCustomMirrorInput").value = state.customMirrorBase;
-      $("drawerCustomBox").style.display = state.sourceMode === "custom" ? "flex" : "none";
-      $("drawerCustomInput").value = state.customMirrorBase;
-      document.querySelectorAll("#sideSourcePills .source-pill, #drawerSourcePills .source-pill").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.src === state.sourceMode);
-      });
-      $("drawerOsNote").textContent = state.os + "/" + state.arch;
-    }
-
-    async function setSourceMode(mode) {
-      state.sourceMode = mode;
-      syncSourceUi();
-      try {
-        await window.DevToolsHost.settings.set("downloadSource", mode);
-      } catch (_) {}
-      toast("已切换下载源：" + SOURCE_LABELS[mode]);
-      if (state.drawerOpen && state.managingRuntimeId) {
-        const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
-        if (rt) void loadDrawerVersions(rt, false);
-      }
-    }
-
-    async function saveCustomMirror(val) {
-      state.customMirrorBase = String(val || "").trim();
-      syncSourceUi();
-      try {
-        await window.DevToolsHost.settings.set("customMirrorBase", state.customMirrorBase);
-      } catch (_) {}
-      remoteCache.clear();
-      toast("已保存自定义源配置");
-      if (state.drawerOpen && state.managingRuntimeId) {
-        const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
-        if (rt) void loadDrawerVersions(rt, true);
-      }
-    }
-
     async function loadDrawerVersions(rt, forceRefresh = false) {
-      const cacheKey = rt.id + "::" + state.sourceMode + "::" + state.customMirrorBase;
+      const src = getActiveSource();
+      const cacheKey = rt.id + "::" + src.id + "::" + src.url + "::" + src.kind;
       state.drawerError = "";
-      $("drawerSourceNote").textContent = "来源：" + SOURCE_LABELS[state.sourceMode];
-      $("drawerReloadBtn").innerHTML = SVG_UI.refresh + "<span>刷新列表</span>";
+      $("drawerSourceNote").textContent = "来源：" + src.name;
+      $("drawerReloadBtn").innerHTML = SVG_UI.refresh + "<span>刷新</span>";
 
       if (!forceRefresh && remoteCache.has(cacheKey)) {
         const cached = remoteCache.get(cacheKey);
@@ -1786,10 +2250,10 @@
       renderDrawerBody(rt);
 
       try {
-        const res = await fetchLiveVersions(rt.id, state.sourceMode);
+        const res = await fetchLiveVersions(rt.id, src);
         remoteCache.set(cacheKey, res);
         state.drawerVersions = res.items || [];
-        state.drawerSourceProvider = res.provider || SOURCE_LABELS[state.sourceMode];
+        state.drawerSourceProvider = res.provider || src.name;
         $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
       } catch (e) {
         state.drawerError = e?.message || String(e);
@@ -1801,6 +2265,7 @@
 
     function renderDrawerBody(rt) {
       const body = $("drawerBody");
+      const src = getActiveSource();
       if (state.drawerSourceProvider) {
         $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
       }
@@ -1808,26 +2273,28 @@
         body.innerHTML =
           '<div class="empty">' +
             '<span class="spin" style="display:inline-flex;color:var(--dt-primary);">' + SVG_UI.refresh + '</span>' +
-            '<div>正在从「' + esc(SOURCE_LABELS[state.sourceMode]) + '」动态获取 ' + esc(rt.name) + ' 最新版本列表...</div>' +
+            '<div>正在从「' + esc(src.name) + '」动态获取 ' + esc(rt.name) + ' 最新版本列表...</div>' +
           '</div>';
         return;
       }
       if (state.drawerError) {
+        const fallbackId = src.kind === "official" ? (state.sources.find((s) => s.kind !== "official")?.id || "official") : "official";
+        const fallbackName = state.sources.find((s) => s.id === fallbackId)?.name || "官方源";
         body.innerHTML =
           '<div class="empty">' +
-            '<div style="color:#DC2626;font-weight:600;">获取版本列表失败</div>' +
+            '<div style="color:#DC2626;font-weight:600;">从「' + esc(src.name) + '」获取列表失败</div>' +
             '<div style="font-size:11.5px;max-width:340px;word-break:break-all;">' + esc(state.drawerError) + '</div>' +
             '<div style="display:flex;gap:8px;margin-top:4px;">' +
               '<button id="drawerRetryBtn" class="btn btn-sm btn-primary" type="button">重试</button>' +
-              '<button id="drawerSwitchSrcBtn" class="btn btn-sm" type="button">切换到' + (state.sourceMode === "mirror" ? "官方源" : "国内镜像") + '</button>' +
+              '<button id="drawerSwitchSrcBtn" class="btn btn-sm" type="button">切换到' + esc(fallbackName) + '</button>' +
             '</div>' +
           '</div>';
         $("drawerRetryBtn").onclick = () => void loadDrawerVersions(rt, true);
-        $("drawerSwitchSrcBtn").onclick = () => void setSourceMode(state.sourceMode === "mirror" ? "official" : "mirror");
+        $("drawerSwitchSrcBtn").onclick = () => void switchActiveSource(fallbackId);
         return;
       }
       if (!state.drawerVersions.length) {
-        body.innerHTML = '<div class="empty">当前源暂未返回适配 ' + esc(state.os + "/" + state.arch) + ' 的版本，可切换其他源重试</div>';
+        body.innerHTML = '<div class="empty">当前源「' + esc(src.name) + '」暂未返回适配 ' + esc(state.os + "/" + state.arch) + ' 的版本，可切换其他源重试</div>';
         return;
       }
 
@@ -1873,24 +2340,25 @@
     }
 
     async function handleDownloadVersion(rt, item) {
+      const src = getActiveSource();
       const dlKey = rt.id + "@" + item.version;
       state.downloadingKey = dlKey;
       renderDrawerBody(rt);
-      toast("开始下载 " + rt.name + " " + item.version + "，请稍候...");
+      toast("开始从「" + src.name + "」下载 " + rt.name + " " + item.version + "...");
       try {
         const res = await callRust("download_version", {
           envId: rt.id,
           version: item.version,
           url: item.url,
           fileName: item.fileName || "",
-          source: state.sourceMode,
+          source: src.name,
         });
         await loadManagedVersions(rt.id);
         toast(rt.name + " " + item.version + (res?.extracted ? " 已下载并自动解压完成！" : " 已下载到本地目录！"));
         render();
       } catch (e) {
         showBanner("下载失败：" + (e?.message || e), "err");
-        toast("下载失败，可尝试切换官方源或镜像源");
+        toast("下载失败，可在右上角切换其他下载源重试");
       } finally {
         state.downloadingKey = null;
         if (state.drawerOpen) renderDrawerBody(rt);
@@ -1931,7 +2399,7 @@
       $("drawerLogo").innerHTML = logoImg(rt.id, rt.name);
       $("drawerTitle").textContent = "下载 " + rt.name + " 新版本";
       $("drawerSub").textContent = "当前版本：" + (rt.version || "暂无");
-      syncSourceUi();
+      syncSourceSelectors();
       $("drawerBackdrop").classList.add("open");
       void loadDrawerVersions(rt, false);
     }
@@ -1978,7 +2446,7 @@
         btn.onclick = () => selectCategory(btn.dataset.cat);
       });
       $("servicesNavBtn").classList.toggle("active", state.tab === "services");
-      syncSourceUi();
+      syncSourceSelectors();
     }
 
     function renderEnvCard(r) {
@@ -2002,7 +2470,6 @@
       const panel = $("panel");
       const searchBox = $("searchBox");
 
-      // Version Detail Sub-View
       if (state.tab === "runtimes" && state.managingRuntimeId) {
         const all = getMergedEnvs();
         const rt = all.find((r) => r.id === state.managingRuntimeId);
@@ -2027,7 +2494,7 @@
             version: m.version,
             active: m.active || m.version === rt.version,
             managed: true,
-            source: m.source,
+            source: m.source || "本地托管",
           })),
           ...(hasSystemOnly ? [{ version: rt.version, active: true, managed: false, source: "system" }] : []),
         ];
@@ -2063,20 +2530,19 @@
               (rows.length
                 ? rows
                     .map((v) => {
-                      const srcBadge =
-                        v.source === "system"
-                          ? '<span class="badge off">系统现有</span>'
-                          : v.source === "mirror"
-                          ? '<span class="badge run">国内镜像</span>'
-                          : v.source === "custom"
-                          ? '<span class="badge warn">自定义源</span>'
-                          : '<span class="badge run">官方源</span>';
+                      const srcLabel =
+                        v.source === "system" ? "系统现有"
+                        : v.source === "official" ? "官方源"
+                        : v.source === "mirror" ? "国内镜像"
+                        : v.source === "custom" ? "自定义源"
+                        : v.source;
+                      const srcBadgeCls = v.source === "system" ? "off" : "run";
                       return (
                         '<div class="ver-row">' +
                           '<div class="ver-row-left">' +
                             '<span class="ver-num">' + esc(v.version) + '</span>' +
                             (v.active ? '<span class="badge ok"><span class="dot"></span>当前版本</span>' : '') +
-                            srcBadge +
+                            '<span class="badge ' + srcBadgeCls + '">' + esc(srcLabel) + '</span>' +
                           '</div>' +
                           '<div class="ver-row-actions">' +
                             (v.managed && !v.active
@@ -2091,7 +2557,7 @@
                       );
                     })
                     .join("")
-                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">暂无本地版本，点击右上角「下载新版本」从官方或第三方镜像源拉取并安装</div>') +
+                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">暂无本地版本，点击右上角「下载新版本」选择官方源或任意第三方镜像源下载安装</div>') +
             '</div>' +
           '</div>';
 
@@ -2246,33 +2712,37 @@
       const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
       if (rt) void loadDrawerVersions(rt, true);
     };
-    document.querySelectorAll("#sideSourcePills .source-pill, #drawerSourcePills .source-pill").forEach((btn) => {
-      btn.onclick = () => void setSourceMode(btn.dataset.src);
-    });
-    $("sideCustomMirrorInput").onchange = (e) => void saveCustomMirror(e.target.value);
-    $("drawerCustomApplyBtn").onclick = () => void saveCustomMirror($("drawerCustomInput").value);
+    $("sideSourceSelect").onchange = (e) => void switchActiveSource(e.target.value);
+    $("drawerSourceSelect").onchange = (e) => void switchActiveSource(e.target.value);
+    $("sideManageSourceBtn").onclick = openSourceModal;
+    $("drawerManageSourceBtn").onclick = openSourceModal;
+    $("sourceModalCloseBtn").onclick = closeSourceModal;
+    $("sourceModalDoneBtn").onclick = closeSourceModal;
+    $("sourceModalBackdrop").onclick = (e) => { if (e.target === $("sourceModalBackdrop")) closeSourceModal(); };
+    $("srcSaveBtn").onclick = () => void handleSaveSourceForm();
+    $("srcCancelEditBtn").onclick = resetSourceForm;
+    $("srcResetBtn").onclick = () => void handleResetDefaultSources();
 
     setRefreshLabel(false);
     (async function boot() {
       try {
-        const settings = await window.DevToolsHost.settings.getAll();
+        const [settings, savedSources] = await Promise.all([
+          window.DevToolsHost.settings.getAll().catch(() => ({})),
+          window.DevToolsHost.storage?.get("env_download_sources_v1").catch(() => null),
+        ]);
         if (settings?.defaultTab === "services") state.tab = "services";
-        if (settings?.downloadSource && ["mirror", "official", "custom"].includes(settings.downloadSource)) {
-          state.sourceMode = settings.downloadSource;
-        }
-        if (typeof settings?.customMirrorBase === "string" && settings.customMirrorBase.trim()) {
-          state.customMirrorBase = settings.customMirrorBase.trim();
+        if (savedSources && Array.isArray(savedSources.sources) && savedSources.sources.length > 0) {
+          const hasOfficial = savedSources.sources.some((s) => s.id === "official");
+          state.sources = hasOfficial
+            ? savedSources.sources
+            : [DEFAULT_DOWNLOAD_SOURCES[0], ...savedSources.sources];
+          if (savedSources.activeSourceId && state.sources.some((s) => s.id === savedSources.activeSourceId)) {
+            state.activeSourceId = savedSources.activeSourceId;
+          }
         }
         if (window.DevToolsHost.onEvent) {
           window.DevToolsHost.onEvent((eventName, payload) => {
             if (eventName === "settings_changed" && payload) {
-              if (payload.downloadSource && ["mirror", "official", "custom"].includes(payload.downloadSource)) {
-                state.sourceMode = payload.downloadSource;
-              }
-              if (typeof payload.customMirrorBase === "string") {
-                state.customMirrorBase = payload.customMirrorBase.trim();
-              }
-              syncSourceUi();
               if (payload.defaultTab === "services") selectServices();
               else if (payload.defaultTab === "runtimes") selectCategory("全部");
             } else if (eventName === "theme_changed" && payload) {
@@ -2282,7 +2752,7 @@
           });
         }
       } catch (_) {}
-      syncSourceUi();
+      syncSourceSelectors();
       await loadTab(state.tab);
     })();
   </script>
