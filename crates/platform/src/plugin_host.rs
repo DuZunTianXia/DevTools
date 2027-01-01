@@ -256,6 +256,27 @@ fn dir_contains_plugins(dir: &Path) -> bool {
 
 pub fn bundled_plugins_dir() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
+    let workspace_plugins = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("plugins");
+
+    // In debug / `tauri dev`, prefer the live workspace `plugins/` folder first so stale
+    // `target/debug/plugins` build snapshots never overwrite newly edited plugins.
+    if cfg!(debug_assertions) {
+        candidates.push(workspace_plugins.clone());
+        if let Ok(cwd) = std::env::current_dir() {
+            let mut cur = Some(cwd);
+            for _ in 0..5 {
+                if let Some(p) = cur {
+                    candidates.push(p.join("plugins"));
+                    cur = p.parent().map(Path::to_path_buf);
+                } else {
+                    break;
+                }
+            }
+        }
+    }
 
     if let Ok(exe) = std::env::current_exe() {
         let mut cur = exe.parent().map(Path::to_path_buf);
@@ -270,24 +291,20 @@ pub fn bundled_plugins_dir() -> Option<PathBuf> {
         }
     }
 
-    if let Ok(cwd) = std::env::current_dir() {
-        let mut cur = Some(cwd);
-        for _ in 0..5 {
-            if let Some(p) = cur {
-                candidates.push(p.join("plugins"));
-                cur = p.parent().map(Path::to_path_buf);
-            } else {
-                break;
+    if !cfg!(debug_assertions) {
+        if let Ok(cwd) = std::env::current_dir() {
+            let mut cur = Some(cwd);
+            for _ in 0..5 {
+                if let Some(p) = cur {
+                    candidates.push(p.join("plugins"));
+                    cur = p.parent().map(Path::to_path_buf);
+                } else {
+                    break;
+                }
             }
         }
+        candidates.push(workspace_plugins);
     }
-
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("plugins"),
-    );
 
     candidates.into_iter().find(|p| dir_contains_plugins(p))
 }
@@ -437,11 +454,10 @@ fn copy_dir_sync(src: &Path, dst: &Path) {
             copy_dir_sync(&src_path, &dst_path);
         } else if src_path.is_file() {
             let should_copy = match (fs::metadata(&src_path), fs::metadata(&dst_path)) {
-                (Ok(sm), Ok(dm)) => {
-                    let s_mod = sm.modified().ok();
-                    let d_mod = dm.modified().ok();
-                    sm.len() != dm.len() || s_mod > d_mod
-                }
+                (Ok(sm), Ok(dm)) => match (sm.modified(), dm.modified()) {
+                    (Ok(s_mod), Ok(d_mod)) => s_mod > d_mod,
+                    _ => false,
+                },
                 (Ok(_), Err(_)) => true,
                 _ => false,
             };
@@ -532,7 +548,18 @@ pub fn reorder_plugins(ordered_ids: Vec<String>) -> Result<Vec<PluginRecord>, St
     Ok(list_plugins())
 }
 
+/// Real hot-reload: stop all persistent backend workers so modified binaries/scripts restart fresh,
+/// sync any newer bundled plugins/docs, re-scan manifests from disk, and revive autoStart daemons.
+pub fn reload_plugins() -> Vec<PluginRecord> {
+    stop_all_persistent_workers();
+    let list = list_plugins();
+    let _ = start_autostart_plugins();
+    list
+}
+
 pub fn set_plugin_enabled(plugin_id: &str, enabled: bool) -> Result<Vec<PluginRecord>, String> {
+    // Always stop any existing persistent worker when toggling so re-enabling starts fresh.
+    stop_persistent_worker(plugin_id);
     if enabled {
         if let Some(plugin) = list_plugins().into_iter().find(|p| p.id == plugin_id) {
             if !plugin.supported_on_current_os {
@@ -544,8 +571,6 @@ pub fn set_plugin_enabled(plugin_id: &str, enabled: bool) -> Result<Vec<PluginRe
                 ));
             }
         }
-    } else {
-        stop_persistent_worker(plugin_id);
     }
     let mut state = load_state();
     state.enabled_map.insert(plugin_id.to_string(), enabled);
@@ -1022,6 +1047,14 @@ pub fn open_plugin_dir(plugin_id: &str) -> Result<(), String> {
 
 fn find_bundled_doc(filename: &str) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
+    let workspace_doc = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("docs")
+        .join(filename);
+    if cfg!(debug_assertions) {
+        candidates.push(workspace_doc.clone());
+    }
     if let Ok(exe) = std::env::current_exe() {
         let mut cur = exe.parent().map(Path::to_path_buf);
         for _ in 0..7 {
@@ -1045,13 +1078,9 @@ fn find_bundled_doc(filename: &str) -> Option<PathBuf> {
             }
         }
     }
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("docs")
-            .join(filename),
-    );
+    if !cfg!(debug_assertions) {
+        candidates.push(workspace_doc);
+    }
     candidates.into_iter().find(|p| p.is_file())
 }
 
@@ -1061,7 +1090,10 @@ pub fn sync_doc_to_app_data(filename: &str) -> Result<PathBuf, String> {
     let dst = dir.join(filename);
     if let Some(src) = find_bundled_doc(filename) {
         let should_copy = match (fs::metadata(&src), fs::metadata(&dst)) {
-            (Ok(sm), Ok(dm)) => sm.len() != dm.len() || sm.modified().ok() > dm.modified().ok(),
+            (Ok(sm), Ok(dm)) => match (sm.modified(), dm.modified()) {
+                (Ok(s_mod), Ok(d_mod)) => s_mod > d_mod,
+                _ => false,
+            },
             (Ok(_), Err(_)) => true,
             _ => false,
         };

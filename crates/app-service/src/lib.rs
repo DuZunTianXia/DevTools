@@ -57,6 +57,10 @@ impl AppService {
         devtools_platform::plugin_host::list_plugins()
     }
 
+    pub fn reload_plugins(&self) -> Vec<devtools_core::PluginRecord> {
+        devtools_platform::plugin_host::reload_plugins()
+    }
+
     pub fn set_plugin_enabled(
         &self,
         plugin_id: &str,

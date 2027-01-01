@@ -49,6 +49,7 @@ export default function App() {
 
   const [plugins, setPlugins] = useState<PluginRecord[]>([]);
   const [loadingPlugins, setLoadingPlugins] = useState(false);
+  const [reloadGeneration, setReloadGeneration] = useState(0);
   const [initialRpcPluginId, setInitialRpcPluginId] = useState<string | null>(
     null
   );
@@ -217,9 +218,29 @@ export default function App() {
     return route.page === item.target.page;
   };
 
+  const reloadPlugins = useCallback(async () => {
+    setLoadingPlugins(true);
+    try {
+      const list = await apiBridge.reloadPlugins();
+      setPlugins(list);
+      setReloadGeneration((g) => g + 1);
+      window.dispatchEvent(
+        new CustomEvent("devtools:plugins-reloaded", {
+          detail: { count: list.length },
+        })
+      );
+      toast.success(`热重载完成：已刷新 ${list.length} 个插件并重启后端进程`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingPlugins(false);
+    }
+  }, [toast]);
+
   const handleTogglePlugin = async (pluginId: string, enabled: boolean) => {
     const updated = await apiBridge.setPluginEnabled(pluginId, enabled);
     setPlugins(updated);
+    setReloadGeneration((g) => g + 1);
   };
 
   const handleReorderDrop = async (fromId: string, toId: string) => {
@@ -295,6 +316,7 @@ export default function App() {
         {target ? (
           <PluginContainerView
             plugin={target}
+            reloadVersion={reloadGeneration}
             launchParams={pluginLaunchParams[target.id] ?? null}
             onOpenPlugin={openPluginById}
           />
@@ -628,6 +650,7 @@ export default function App() {
             {route.page === "plugin_ui" && activePlugin && (
               <PluginContainerView
                 plugin={activePlugin}
+                reloadVersion={reloadGeneration}
                 launchParams={pluginLaunchParams[activePlugin.id] ?? null}
                 onOpenPlugin={openPluginById}
               />
@@ -639,7 +662,7 @@ export default function App() {
                 loading={loadingPlugins}
                 initialPluginId={initialRpcPluginId}
                 onConsumeInitialPlugin={() => setInitialRpcPluginId(null)}
-                onReload={loadPlugins}
+                onReload={reloadPlugins}
                 onTogglePlugin={handleTogglePlugin}
                 onCreateSamplePlugin={handleCreateSamplePlugin}
                 onUninstallPlugin={handleUninstallPlugin}
@@ -715,7 +738,7 @@ export default function App() {
         plugins={plugins}
         onNavigateCore={(page: CoreNavKey) => setRoute({ page })}
         onOpenPlugin={(pluginId) => openPluginById(pluginId)}
-        onReloadPlugins={() => void loadPlugins()}
+        onReloadPlugins={() => void reloadPlugins()}
       />
     </div>
   );

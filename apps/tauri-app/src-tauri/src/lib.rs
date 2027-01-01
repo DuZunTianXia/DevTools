@@ -289,6 +289,17 @@ async fn list_plugins(service: State<'_, SharedService>) -> Result<Vec<PluginRec
 }
 
 #[tauri::command]
+async fn reload_plugins(
+    app: AppHandle,
+    service: State<'_, SharedService>,
+) -> Result<Vec<PluginRecord>, String> {
+    let svc = Arc::clone(&service);
+    let list = run_blocking(move || svc.reload_plugins()).await?;
+    let _ = app.emit("plugins-reloaded", serde_json::json!({ "count": list.len() }));
+    Ok(list)
+}
+
+#[tauri::command]
 async fn set_plugin_enabled(
     service: State<'_, SharedService>,
     plugin_id: String,
@@ -726,6 +737,7 @@ pub fn run() {
             close_plugin_window,
             emit_plugin_bus_event,
             list_plugins,
+            reload_plugins,
             set_plugin_enabled,
             reorder_plugins,
             invoke_plugin_action,

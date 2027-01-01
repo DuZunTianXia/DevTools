@@ -110,6 +110,11 @@ export const apiBridge = {
     return tauriInvoke<PluginRecord[]>("list_plugins");
   },
 
+  async reloadPlugins(): Promise<PluginRecord[]> {
+    if (!isTauriRuntime()) return [];
+    return tauriInvoke<PluginRecord[]>("reload_plugins");
+  },
+
   async setPluginEnabled(
     pluginId: string,
     enabled: boolean

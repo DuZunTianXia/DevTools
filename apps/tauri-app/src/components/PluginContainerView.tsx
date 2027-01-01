@@ -5,6 +5,7 @@ import { apiBridge } from "../services/bridge";
 
 export interface PluginContainerViewProps {
   plugin: PluginRecord;
+  reloadVersion?: number;
   launchParams?: Record<string, unknown> | null;
   onOpenPlugin: (pluginId: string, params?: Record<string, unknown>) => void;
   onOpenServiceDetail?: (serviceId: string) => void;
@@ -202,6 +203,7 @@ function injectSdkIntoHtml(
 
 export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
   plugin,
+  reloadVersion = 0,
   launchParams,
   onOpenPlugin,
   onOpenServiceDetail,
@@ -233,14 +235,14 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [plugin.id, reloadNonce]);
+  }, [plugin.id, reloadVersion, reloadNonce]);
 
   const srcDoc = useMemo(() => {
     if (!rawHtml) return "";
     return injectSdkIntoHtml(rawHtml, plugin, launchParams);
     // Keep launchParams out of srcDoc deps so updates flow via postMessage without reloading iframe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawHtml, plugin.id, plugin.version, reloadNonce]);
+  }, [rawHtml, plugin.id, plugin.version, reloadVersion, reloadNonce]);
 
   // Push updated launchParams into mounted iframe
   useEffect(() => {
@@ -305,8 +307,15 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
     window.addEventListener("devtools:host-theme-changed", onThemeChanged);
     let unlistenTray: (() => void) | null = null;
     let unlistenBus: (() => void) | null = null;
+    let unlistenReload: (() => void) | null = null;
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
       void import("@tauri-apps/api/event").then(({ listen }) => {
+        void listen("plugins-reloaded", () => {
+          setReloadNonce((n) => n + 1);
+        }).then((fn) => {
+          unlistenReload = fn;
+        });
+
         void listen<{ pluginId: string; itemId: string }>("tray-menu-click", (ev) => {
           if (ev.payload?.pluginId === plugin.id && iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
@@ -351,6 +360,7 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
       window.removeEventListener("devtools:host-theme-changed", onThemeChanged);
       if (unlistenTray) unlistenTray();
       if (unlistenBus) unlistenBus();
+      if (unlistenReload) unlistenReload();
     };
   }, [plugin.id]);
 
@@ -599,7 +609,7 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
   return (
     <iframe
       ref={iframeRef}
-      key={`${plugin.id}-${reloadNonce}`}
+      key={`${plugin.id}-${reloadVersion}-${reloadNonce}`}
       title={plugin.name}
       srcDoc={srcDoc}
       sandbox="allow-scripts allow-forms allow-modals allow-downloads"
