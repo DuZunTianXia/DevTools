@@ -201,6 +201,65 @@ function showBanner(msg, type = "ok") {
   }
 }
 
+let confirmModalResolver = null;
+function closeConfirmDialog(accepted) {
+  const backdrop = $("confirmModalBackdrop");
+  if (backdrop) backdrop.classList.remove("open");
+  if (confirmModalResolver) {
+    const resolve = confirmModalResolver;
+    confirmModalResolver = null;
+    resolve(Boolean(accepted));
+  }
+}
+
+function openConfirmDialog(opts = {}) {
+  const backdrop = $("confirmModalBackdrop");
+  if (!backdrop) return Promise.resolve(true);
+  const titleEl = $("confirmModalTitle");
+  const msgEl = $("confirmModalMsg");
+  const detailEl = $("confirmModalDetail");
+  const okBtn = $("confirmModalOkBtn");
+  const cancelBtn = $("confirmModalCancelBtn");
+  const closeBtn = $("confirmModalCloseBtn");
+  const headEl = backdrop.querySelector(".confirm-head");
+
+  const isDanger = opts.danger !== false;
+  if (titleEl) titleEl.textContent = opts.title || "确认删除";
+  if (msgEl) msgEl.textContent = opts.message || "确定要继续执行此操作吗？";
+  if (detailEl) {
+    if (opts.detail) {
+      detailEl.textContent = opts.detail;
+      detailEl.style.display = "block";
+    } else {
+      detailEl.textContent = "";
+      detailEl.style.display = "none";
+    }
+  }
+  if (okBtn) {
+    okBtn.textContent = opts.confirmText || (isDanger ? "确认删除" : "确认");
+    okBtn.className = isDanger ? "btn btn-sm btn-solid-danger" : "btn btn-sm btn-primary";
+    okBtn.onclick = () => closeConfirmDialog(true);
+  }
+  if (headEl) headEl.classList.toggle("is-warn", !isDanger);
+  if (cancelBtn) {
+    cancelBtn.textContent = opts.cancelText || "取消";
+    cancelBtn.onclick = () => closeConfirmDialog(false);
+  }
+  if (closeBtn) closeBtn.onclick = () => closeConfirmDialog(false);
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) closeConfirmDialog(false);
+  };
+
+  if (confirmModalResolver) {
+    confirmModalResolver(false);
+    confirmModalResolver = null;
+  }
+  backdrop.classList.add("open");
+  return new Promise((resolve) => {
+    confirmModalResolver = resolve;
+  });
+}
+
 async function callRust(action, payload = {}) {
   const rpc = await window.DevToolsHost.invokeBackend(action, JSON.stringify(payload));
   if (!rpc || !rpc.ok) throw new Error(rpc?.stderr || rpc?.output || "Rust 插件后端返回失败");

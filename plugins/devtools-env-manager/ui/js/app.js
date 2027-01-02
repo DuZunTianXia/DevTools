@@ -241,6 +241,14 @@ async function handleActivateVersion(rt, vObj) {
 }
 
 async function handleRemoveVersion(rt, vObj) {
+  const confirmed = await openConfirmDialog({
+    title: "确认删除版本",
+    message: "确定要删除 " + rt.name + " " + vObj.version + " 吗？删除后将移除该版本的本地文件，且无法恢复。",
+    detail: vObj.dir || (rt.id + " / " + vObj.version),
+    confirmText: "确认删除",
+    danger: true,
+  });
+  if (!confirmed) return;
   try {
     await callRust("remove_version", {
       envId: rt.id,

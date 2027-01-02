@@ -127,6 +127,14 @@ function renderSourceModalList() {
     btn.onclick = async () => {
       const id = btn.dataset.delSrc;
       const removed = state.sources.find((s) => s.id === id);
+      const confirmed = await openConfirmDialog({
+        title: "确认删除下载源",
+        message: "确定要删除第三方下载源「" + (removed?.name || id) + "」吗？删除后将无法自动恢复。",
+        detail: removed?.url || "",
+        confirmText: "确认删除",
+        danger: true,
+      });
+      if (!confirmed) return;
       state.sources = state.sources.filter((s) => s.id !== id);
       if (state.activeSourceId === id) {
         state.activeSourceId = state.sources[0]?.id || "official";
@@ -194,6 +202,13 @@ async function handleSaveSourceForm() {
 }
 
 async function handleResetDefaultSources() {
+  const confirmed = await openConfirmDialog({
+    title: "恢复默认下载源",
+    message: "确定要恢复默认源列表吗？这将清空你手动添加或编辑的第三方源配置。",
+    confirmText: "确认恢复",
+    danger: true,
+  });
+  if (!confirmed) return;
   state.sources = DEFAULT_DOWNLOAD_SOURCES.map((s) => ({ ...s }));
   state.activeSourceId = "huaweicloud";
   await invalidateSourceCache(null);

@@ -56,6 +56,7 @@ import {
   SubmitPluginModal,
   ReviewQueueModal,
 } from "../components/PluginReviewModals";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { apiBridge } from "../services/bridge";
 import {
   PERMISSION_META,
@@ -81,7 +82,6 @@ export interface PluginsViewProps {
 type ViewMode = "installed" | "market";
 type FilterTab = "all" | "builtin" | "external" | "enabled";
 type MarketFilterTab = "all" | "updates" | "open" | "closed" | "not_installed";
-type SidePanelMode = "rpc" | "settings";
 
 function formatOutputText(raw: string): string {
   const trimmed = raw.trim();
@@ -417,9 +417,11 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [packagingId, setPackagingId] = useState<string | null>(null);
   const [creatingTemplate, setCreatingTemplate] = useState<string | null>(null);
-  const [confirmUninstallId, setConfirmUninstallId] = useState<string | null>(
-    null
-  );
+  const [confirmUninstallPlugin, setConfirmUninstallPlugin] =
+    useState<PluginRecord | null>(null);
+  const [confirmDeleteSourceIdx, setConfirmDeleteSourceIdx] = useState<
+    number | null
+  >(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
   const [lastPackagePath, setLastPackagePath] = useState<string | null>(null);
@@ -448,9 +450,13 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   const [showReviewQueueModal, setShowReviewQueueModal] = useState(false);
   const [manageableTargetIds, setManageableTargetIds] = useState<string[]>([]);
 
-  // Right contextual panel: either RPC Runner or Plugin Settings
+  // Right contextual panel: RPC Runner
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
-  const [sideMode, setSideMode] = useState<SidePanelMode>("rpc");
+
+  // Plugin Settings Modal state
+  const [configModalPluginId, setConfigModalPluginId] = useState<string | null>(
+    null
+  );
 
   // RPC Runner state
   const [selectedActionId, setSelectedActionId] = useState<string>("");
@@ -486,6 +492,11 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
     [plugins, selectedPluginId]
   );
 
+  const configModalPlugin = useMemo(
+    () => plugins.find((p) => p.id === configModalPluginId) ?? null,
+    [plugins, configModalPluginId]
+  );
+
   const selectedAction: PluginActionDef | null = useMemo(() => {
     if (!selectedPlugin || selectedPlugin.actions.length === 0) return null;
     return (
@@ -504,7 +515,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
       const target = plugins.find((p) => p.id === initialPluginId);
       if (target && target.actions.length > 0) {
         setSelectedPluginId(target.id);
-        setSideMode("rpc");
         setSelectedActionId(target.actions[0]?.id ?? "");
         setInvokeResult(null);
       }
@@ -520,13 +530,14 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
     }
   }, [selectedPlugin, selectedActionId]);
 
-  // Load settings when switching to settings panel
+  // Load settings when opening plugin config modal
   useEffect(() => {
-    if (!selectedPlugin || sideMode !== "settings") return;
+    if (!configModalPlugin) return;
     let cancelled = false;
     setLoadingSettings(true);
+    setRevealedSecrets({});
     apiBridge
-      .getPluginSettings(selectedPlugin.id)
+      .getPluginSettings(configModalPlugin.id)
       .then((vals) => {
         if (!cancelled) {
           setSettingsValues(vals ?? {});
@@ -542,7 +553,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedPlugin, sideMode]);
+  }, [configModalPlugin]);
 
   const loadMarketData = async () => {
     setMarketLoading(true);
@@ -589,6 +600,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
     () => publisherTargets.filter((t) => manageableTargetIds.includes(t.id)),
     [publisherTargets, manageableTargetIds]
   );
+  const isMarketAdmin = manageableTargets.length > 0;
 
   const handleAddMarketSourceQuick = async (name: string, rawUrl: string) => {
     const trimmed = rawUrl.trim();
@@ -801,7 +813,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         );
       } else if (template === "rust-native") {
         setSelectedPluginId("ext.rust-native");
-        setSideMode("rpc");
         setInvokeResult(null);
         setActionInput("");
         setBannerSuccess(
@@ -811,7 +822,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         const targetId =
           template === "python-toolbox" ? "ext.python-toolbox" : "ext.node-codec";
         setSelectedPluginId(targetId);
-        setSideMode("rpc");
         setInvokeResult(null);
         setActionInput("");
         setBannerSuccess(
@@ -835,7 +845,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
       const msg = await apiBridge.buildPlugin(plugin.id);
       setBannerSuccess(msg);
       setSelectedPluginId(plugin.id);
-      setSideMode("rpc");
       if (plugin.actions.length > 0) {
         setSelectedActionId(plugin.actions[0].id);
       }
@@ -858,7 +867,10 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         setSelectedPluginId(null);
         setInvokeResult(null);
       }
-      setConfirmUninstallId(null);
+      if (configModalPluginId === plugin.id) {
+        setConfigModalPluginId(null);
+      }
+      setConfirmUninstallPlugin(null);
       setBannerSuccess(`已卸载插件「${plugin.name}」`);
       if (marketResult) {
         void loadMarketData();
@@ -997,22 +1009,23 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   };
 
   const handleSaveSettings = async () => {
-    if (!selectedPlugin) return;
+    if (!configModalPlugin) return;
     setSavingSettings(true);
     setBannerError(null);
     setBannerSuccess(null);
     try {
       const saved = await apiBridge.savePluginSettings(
-        selectedPlugin.id,
+        configModalPlugin.id,
         settingsValues
       );
       setSettingsValues(saved);
       window.dispatchEvent(
         new CustomEvent("devtools:plugin-settings-changed", {
-          detail: { pluginId: selectedPlugin.id, settings: saved },
+          detail: { pluginId: configModalPlugin.id, settings: saved },
         })
       );
-      setBannerSuccess(`已保存「${selectedPlugin.name}」的插件配置`);
+      setBannerSuccess(`已保存「${configModalPlugin.name}」的插件配置`);
+      setConfigModalPluginId(null);
     } catch (e) {
       setBannerError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -1021,19 +1034,19 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
   };
 
   const handleResetSettings = async () => {
-    if (!selectedPlugin) return;
+    if (!configModalPlugin) return;
     setSavingSettings(true);
     setBannerError(null);
     setBannerSuccess(null);
     try {
-      const reset = await apiBridge.resetPluginSettings(selectedPlugin.id);
+      const reset = await apiBridge.resetPluginSettings(configModalPlugin.id);
       setSettingsValues(reset);
       window.dispatchEvent(
         new CustomEvent("devtools:plugin-settings-changed", {
-          detail: { pluginId: selectedPlugin.id, settings: reset },
+          detail: { pluginId: configModalPlugin.id, settings: reset },
         })
       );
-      setBannerSuccess(`已恢复「${selectedPlugin.name}」的默认配置`);
+      setBannerSuccess(`已恢复「${configModalPlugin.name}」的默认配置`);
     } catch (e) {
       setBannerError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -2091,189 +2104,165 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Compact Footer Action Row */}
+                    {/* Clean Two-Zone Footer */}
                     <div
-                      className="pt-2.5 border-t flex items-center justify-between gap-1.5"
+                      className="pt-2.5 border-t space-y-2"
                       style={{ borderColor: "var(--dt-border)" }}
                     >
-                      <span
-                        className="text-[11px] truncate"
-                        style={{ color: "var(--dt-subtle)" }}
-                      >
-                        {plugin.category}
-                      </span>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        {hasUi && plugin.enabled && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenUiPlugin(plugin.id)}
-                            className="h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-0.5 hover:opacity-85 transition-opacity"
-                            style={{
-                              backgroundColor: "var(--dt-primary-soft)",
-                              color: "var(--dt-primary)",
-                            }}
-                          >
-                            <span>打开</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedPluginId(plugin.id);
-                            setSideMode("settings");
-                          }}
-                          title={
-                            hasSettings
-                              ? `打开插件配置页（${plugin.settingsSchema?.length} 项可配置）`
-                              : "查看插件配置信息"
-                          }
-                          className="h-7 px-2.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 transition-opacity hover:opacity-85"
-                          style={
-                            isSelected && sideMode === "settings"
-                              ? {
-                                  backgroundColor: "var(--dt-primary)",
-                                  color: "#FFFFFF",
-                                }
-                              : {
-                                  backgroundColor: "var(--dt-surface-soft)",
-                                  color: hasSettings
-                                    ? "var(--dt-text)"
-                                    : "var(--dt-subtle)",
-                                }
-                          }
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-[11px] font-medium truncate"
+                          style={{ color: "var(--dt-subtle)" }}
                         >
-                          <SlidersHorizontal className="w-3 h-3" />
-                          <span>配置</span>
-                        </button>
+                          {plugin.category} · {plugin.builtin ? "内置" : "扩展"}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {(plugin.repoUrl || plugin.homepage) && (
+                            <a
+                              href={plugin.repoUrl || plugin.homepage || "#"}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`访问${plugin.repoUrl ? "开源仓库" : "插件主页"}：${plugin.repoUrl || plugin.homepage}`}
+                              className="h-6 w-6 rounded-md hover:bg-[#EBF3FF] text-[#94A3B8] hover:text-[#1A73F8] inline-flex items-center justify-center transition-colors"
+                            >
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                            </a>
+                          )}
 
-                        {isRustPlugin && (
-                          <button
-                            type="button"
-                            disabled={isBuilding || isBusy}
-                            onClick={() => void handleBuildPlugin(plugin)}
-                            title="执行 cargo build --release 编译原生二进制"
-                            className="h-6 px-2 rounded-md bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] text-[11px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-                          >
-                            <Hammer
-                              className={`w-3 h-3 ${
-                                isBuilding ? "animate-bounce" : ""
-                              }`}
-                            />
-                            <span>{isBuilding ? "编译中" : "编译"}</span>
-                          </button>
-                        )}
-
-                        {hasRpc && (
-                          <button
-                            type="button"
-                            disabled={!plugin.enabled}
-                            onClick={() => {
-                              setSelectedPluginId(plugin.id);
-                              setSideMode("rpc");
-                              setSelectedActionId(plugin.actions[0]?.id ?? "");
-                              setInvokeResult(null);
-                            }}
-                            className={`h-6 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-0.5 transition-colors disabled:opacity-40 ${
-                              isSelected && sideMode === "rpc"
-                                ? "bg-[#1A73F8] text-white"
-                                : "bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669]"
-                            }`}
-                          >
-                            <Play className="w-2.5 h-2.5" />
-                            <span>运行</span>
-                          </button>
-                        )}
-
-                        {(plugin.repoUrl || plugin.homepage) && (
-                          <a
-                            href={plugin.repoUrl || plugin.homepage || "#"}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={`访问${plugin.repoUrl ? "开源仓库" : "插件主页"}：${plugin.repoUrl || plugin.homepage}`}
-                            className="h-6 w-6 rounded-md hover:bg-[#EBF3FF] text-[#94A3B8] hover:text-[#1A73F8] inline-flex items-center justify-center transition-colors"
-                          >
-                            <ArrowUpRight className="w-3 h-3" />
-                          </a>
-                        )}
-
-                        {plugin.pluginDir && (
-                          <button
-                            type="button"
-                            disabled={packagingId === plugin.id || isBusy}
-                            onClick={() => void handlePackagePlugin(plugin)}
-                            title="一键打包为闭源预编译 .dtplugin 分发包（自动剥离源码）"
-                            className="h-6 w-6 rounded-md hover:bg-[#F5F3FF] text-[#94A3B8] hover:text-[#6D28D9] inline-flex items-center justify-center transition-colors disabled:opacity-40"
-                          >
-                            <Package className={`w-3 h-3 ${packagingId === plugin.id ? "animate-pulse" : ""}`} />
-                          </button>
-                        )}
-
-                        {plugin.pluginDir && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setPublishingPlugin(plugin)}
-                            title="发布/更新到已配置的 GitHub / Gitee 插件市场仓库"
-                            className="h-6 w-6 rounded-md hover:bg-[#FFF7ED] text-[#94A3B8] hover:text-[#C2410C] inline-flex items-center justify-center transition-colors disabled:opacity-40"
-                          >
-                            <Rocket className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        {plugin.pluginDir && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setSubmittingPlugin(plugin)}
-                            title="向官方或第三方市场提交发布审核申请（支持免 Token 跳转浏览器提交）"
-                            className="h-6 w-6 rounded-md hover:bg-[#ECFDF5] text-[#94A3B8] hover:text-[#059669] inline-flex items-center justify-center transition-colors disabled:opacity-40"
-                          >
-                            <Send className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        {plugin.pluginDir && (
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenSinglePluginDir(plugin)}
-                            title={`打开插件目录：${plugin.pluginDir}`}
-                            className="h-6 w-6 rounded-md hover:bg-[#F1F5F9] text-[#94A3B8] hover:text-[#334155] inline-flex items-center justify-center transition-colors"
-                          >
-                            <FolderOpen className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        {confirmUninstallId === plugin.id ? (
-                          <div className="inline-flex items-center gap-1">
+                          {plugin.pluginDir && (
                             <button
                               type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleUninstall(plugin)}
-                              className="h-6 px-1.5 rounded-md bg-[#DC2626] text-white text-[10.5px] font-medium"
+                              disabled={packagingId === plugin.id || isBusy}
+                              onClick={() => void handlePackagePlugin(plugin)}
+                              title="打包为闭源预编译 .dtplugin 分发包"
+                              className="h-6 w-6 rounded-md hover:bg-[#F5F3FF] text-[#94A3B8] hover:text-[#6D28D9] inline-flex items-center justify-center transition-colors disabled:opacity-40"
                             >
-                              删
+                              <Package className={`w-3.5 h-3.5 ${packagingId === plugin.id ? "animate-pulse" : ""}`} />
                             </button>
+                          )}
+
+                          {plugin.pluginDir && (
                             <button
                               type="button"
-                              onClick={() => setConfirmUninstallId(null)}
-                              className="h-6 px-1.5 rounded-md bg-[#F1F5F9] text-[#64748B] text-[10.5px]"
+                              onClick={() => void handleOpenSinglePluginDir(plugin)}
+                              title={`打开插件目录：${plugin.pluginDir}`}
+                              className="h-6 w-6 rounded-md hover:bg-[#F1F5F9] text-[#94A3B8] hover:text-[#334155] inline-flex items-center justify-center transition-colors"
                             >
-                              取消
+                              <FolderOpen className="w-3.5 h-3.5" />
                             </button>
-                          </div>
-                        ) : (
+                          )}
+
                           <button
                             type="button"
-                            onClick={() => setConfirmUninstallId(plugin.id)}
+                            onClick={() => setConfirmUninstallPlugin(plugin)}
                             title="卸载此插件"
                             className="h-6 w-6 rounded-md hover:bg-[#FEF2F2] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center transition-colors"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {hasUi && plugin.enabled && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenUiPlugin(plugin.id)}
+                              className="h-7 px-3 rounded-lg text-[11.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90 transition-opacity shadow-[0_2px_6px_rgba(37,99,235,0.16)]"
+                              style={{
+                                backgroundColor: "var(--dt-primary)",
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              <span>打开</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setConfigModalPluginId(plugin.id)}
+                            title={
+                              hasSettings
+                                ? `打开插件配置弹窗（${plugin.settingsSchema?.length} 项可配置）`
+                                : "查看插件配置信息"
+                            }
+                            className="h-7 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors hover:opacity-85"
+                            style={{
+                              backgroundColor: "var(--dt-surface-soft)",
+                              borderColor: "var(--dt-border)",
+                              color: hasSettings
+                                ? "var(--dt-text)"
+                                : "var(--dt-muted)",
+                            }}
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                            <span>配置</span>
+                          </button>
+
+                          {isRustPlugin && (
+                            <button
+                              type="button"
+                              disabled={isBuilding || isBusy}
+                              onClick={() => void handleBuildPlugin(plugin)}
+                              title="执行 cargo build --release 编译原生二进制"
+                              className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FDBA74] text-[#C2410C] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                            >
+                              <Hammer
+                                className={`w-3 h-3 ${
+                                  isBuilding ? "animate-bounce" : ""
+                                }`}
+                              />
+                              <span>{isBuilding ? "编译中" : "编译"}</span>
+                            </button>
+                          )}
+
+                          {hasRpc && (
+                            <button
+                              type="button"
+                              disabled={!plugin.enabled}
+                              onClick={() => {
+                                setSelectedPluginId(plugin.id);
+                                setSelectedActionId(plugin.actions[0]?.id ?? "");
+                                setInvokeResult(null);
+                              }}
+                              className={`h-7 px-2.5 rounded-lg text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-40 ${
+                                isSelected
+                                  ? "bg-[#059669] text-white"
+                                  : "bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669]"
+                              }`}
+                            >
+                              <Play className="w-3 h-3" />
+                              <span>运行</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {plugin.pluginDir &&
+                          (isMarketAdmin ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setPublishingPlugin(plugin)}
+                              title="你当前是市场管理员，可直接发布/更新到已配置的 GitHub / Gitee 仓库"
+                              className="h-7 px-2.5 rounded-lg bg-[#FFF7ED] hover:bg-[#FFEDD5] border border-[#FED7AA] text-[#C2410C] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-40 shrink-0"
+                            >
+                              <Rocket className="w-3 h-3" />
+                              <span>发布</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setSubmittingPlugin(plugin)}
+                              title="向官方或第三方市场提交发布审核申请"
+                              className="h-7 px-2.5 rounded-lg bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#A7F3D0] text-[#059669] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-40 shrink-0"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>申请上架</span>
+                            </button>
+                          ))}
                       </div>
                     </div>
                   </div>
@@ -2283,7 +2272,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
           )}
         </div>
 
-        {/* Right Contextual Drawer: Plugin Settings OR RPC Runner */}
+        {/* Right Contextual Drawer: RPC Runner */}
         {selectedPlugin && (
           <div
             className="w-[380px] xl:w-[420px] shrink-0 rounded-2xl border flex flex-col overflow-hidden shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
@@ -2302,14 +2291,7 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  {sideMode === "settings" ? (
-                    <SlidersHorizontal
-                      className="w-3.5 h-3.5 shrink-0"
-                      style={{ color: "var(--dt-primary)" }}
-                    />
-                  ) : (
-                    <Terminal className="w-3.5 h-3.5 text-[#059669] shrink-0" />
-                  )}
+                  <Terminal className="w-3.5 h-3.5 text-[#059669] shrink-0" />
                   <h3
                     className="text-[13.5px] font-bold truncate"
                     style={{ color: "var(--dt-text)" }}
@@ -2337,131 +2319,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
               </button>
             </div>
 
-            {sideMode === "settings" ? (
-              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-                  {loadingSettings ? (
-                    <div className="py-10 text-center text-[12px] text-[#64748B]">
-                      正在加载插件配置...
-                    </div>
-                  ) : (selectedPlugin.settingsSchema?.length ?? 0) === 0 ? (
-                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-center space-y-2">
-                      <SlidersHorizontal className="w-6 h-6 text-[#94A3B8] mx-auto" />
-                      <div className="text-[12.5px] font-semibold text-[#334155]">
-                        该插件暂未声明自定义配置项
-                      </div>
-                      <p className="text-[11.5px] text-[#64748B] leading-relaxed">
-                        只需在插件的{" "}
-                        <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[10.5px]">
-                          plugin.json
-                        </code>{" "}
-                        中添加{" "}
-                        <code className="px-1 py-0.5 rounded bg-white border border-[#E2E8F0] font-mono text-[10.5px]">
-                          settingsSchema
-                        </code>{" "}
-                        字段，宿主即可自动渲染配置表单并实时同步给插件前端与后端。
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDocs()}
-                        className="h-7 px-3 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[11.5px] font-medium inline-flex items-center gap-1"
-                      >
-                        <BookOpen className="w-3 h-3" />
-                        <span>查看配置项编写规范</span>
-                      </button>
-                    </div>
-                  ) : (
-                    (selectedPlugin.settingsSchema ?? []).map((field) => (
-                      <div
-                        key={field.key}
-                        className="p-2.5 rounded-lg bg-[#FAFCFF] border border-[#E5ECF6] space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-[12px] font-semibold text-[#1E293B]">
-                            {field.label}
-                          </label>
-                          {field.type === "boolean" &&
-                            renderSettingInput(field)}
-                        </div>
-                        {field.description && (
-                          <p className="text-[11px] text-[#64748B] leading-snug">
-                            {field.description}
-                          </p>
-                        )}
-                        {field.type !== "boolean" && (
-                          <div className="pt-0.5">
-                            {renderSettingInput(field)}
-                          </div>
-                        )}
-                        <div className="text-[10px] font-mono text-[#94A3B8]">
-                          key: {field.key}
-                        </div>
-                      </div>
-                    ))
-                  )}
-
-                  {/* Plugin Path & Permissions Quick Info */}
-                  <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-[11px]">
-                    <div className="font-semibold text-[#475569]">插件元数据</div>
-                    {selectedPlugin.pluginDir && (
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="font-mono text-[#64748B] truncate"
-                          title={selectedPlugin.pluginDir}
-                        >
-                          {selectedPlugin.pluginDir}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleOpenSinglePluginDir(selectedPlugin)
-                          }
-                          className="text-[#1A73F8] hover:underline shrink-0"
-                        >
-                          打开目录
-                        </button>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {selectedPlugin.permissions.map((perm) => (
-                        <span
-                          key={perm}
-                          className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-mono text-[#475569]"
-                        >
-                          {PERMISSION_META[perm]?.label ?? perm} ({perm})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {(selectedPlugin.settingsSchema?.length ?? 0) > 0 && (
-                  <div className="p-3 border-t border-[#EDF2FA] bg-[#FAFCFF] flex items-center justify-between gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={savingSettings}
-                      onClick={() => void handleResetSettings()}
-                      className="h-8 px-3 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1 disabled:opacity-50"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>恢复默认</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={savingSettings}
-                      onClick={() => void handleSaveSettings()}
-                      className="h-8 px-4 rounded-lg bg-[#1A73F8] hover:bg-[#1565D8] text-white text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{savingSettings ? "保存中..." : "保存配置"}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* RPC Runner Panel */
-              <div className="flex-1 min-h-0 flex flex-col p-3.5 gap-3 overflow-y-auto">
+            {/* RPC Runner Panel */}
+            <div className="flex-1 min-h-0 flex flex-col p-3.5 gap-3 overflow-y-auto">
                 <div>
                   <label className="block text-[11.5px] font-semibold text-[#475569] mb-1.5">
                     选择指令 (Action)
@@ -2559,7 +2418,6 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                   </div>
                 )}
               </div>
-            )}
           </div>
         )}
       </div>
@@ -2654,7 +2512,8 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDraftSources((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() => setConfirmDeleteSourceIdx(idx)}
+                      title="删除此市场源"
                       className="h-7 w-7 rounded-lg hover:bg-[#FEE2E2] text-[#94A3B8] hover:text-[#DC2626] flex items-center justify-center transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2999,6 +2858,243 @@ export const PluginsView: React.FC<PluginsViewProps> = ({
         targets={manageableTargets}
         onClose={() => setShowReviewQueueModal(false)}
         onReloadPlugins={onReload}
+      />
+
+      {/* Plugin Settings Modal */}
+      {configModalPlugin && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 backdrop-blur-[3px] flex items-center justify-center p-5"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingSettings) {
+              setConfigModalPluginId(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-xl max-h-[85vh] bg-white rounded-2xl border border-[#DCE6F5] shadow-[0_24px_64px_rgba(15,23,42,0.24)] flex flex-col overflow-hidden"
+          >
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-[#E5ECF6] bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <SlidersHorizontal className="w-[18px] h-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-bold text-[#0F172A] truncate">
+                    插件配置：{configModalPlugin.name}
+                  </h3>
+                  <p className="text-[11.5px] text-[#64748B] font-mono truncate mt-0.5">
+                    {configModalPlugin.id} · v{configModalPlugin.version}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingSettings}
+                onClick={() => setConfigModalPluginId(null)}
+                aria-label="关闭插件配置弹窗"
+                className="w-8 h-8 rounded-lg hover:bg-[#E2E8F0]/70 text-[#64748B] hover:text-[#0F172A] inline-flex items-center justify-center transition-colors disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 bg-[#F8FAFD] space-y-3.5">
+              {loadingSettings ? (
+                <div className="py-12 text-center space-y-2 text-[#64748B]">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#2563EB]" />
+                  <div className="text-[12.5px]">正在加载插件配置...</div>
+                </div>
+              ) : (configModalPlugin.settingsSchema?.length ?? 0) === 0 ? (
+                <div className="p-6 rounded-2xl bg-white border border-dashed border-[#CBD5E1] text-center space-y-2.5">
+                  <SlidersHorizontal className="w-7 h-7 text-[#94A3B8] mx-auto" />
+                  <div className="text-[13.5px] font-semibold text-[#334155]">
+                    该插件暂未声明自定义配置项
+                  </div>
+                  <p className="text-[12px] text-[#64748B] leading-relaxed">
+                    在插件的{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] font-mono text-[11px]">
+                      plugin.json
+                    </code>{" "}
+                    中添加{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] font-mono text-[11px]">
+                      settingsSchema
+                    </code>{" "}
+                    字段后，宿主会自动渲染此配置弹窗并实时同步给插件。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfigModalPluginId(null);
+                      void handleOpenDocs("dev");
+                    }}
+                    className="h-8 px-3.5 rounded-lg bg-[#EBF3FF] hover:bg-[#DCEBFF] text-[#1A73F8] text-[12px] font-medium inline-flex items-center gap-1.5"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>查看配置项编写规范</span>
+                  </button>
+                </div>
+              ) : (
+                (configModalPlugin.settingsSchema ?? []).map((field) => (
+                  <div
+                    key={field.key}
+                    className="p-4 rounded-xl bg-white border border-[#DCE6F5] shadow-[0_1px_4px_rgba(15,23,42,0.025)] space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[13px] font-semibold text-[#1E293B]">
+                        {field.label}
+                      </label>
+                      {field.type === "boolean" && renderSettingInput(field)}
+                    </div>
+                    {field.description && (
+                      <p className="text-[11.5px] text-[#64748B] leading-snug">
+                        {field.description}
+                      </p>
+                    )}
+                    {field.type !== "boolean" && (
+                      <div className="pt-0.5">{renderSettingInput(field)}</div>
+                    )}
+                    <div className="text-[10.5px] font-mono text-[#94A3B8]">
+                      key: {field.key}
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {/* Plugin Path & Permissions Metadata */}
+              <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-2 text-[11.5px]">
+                <div className="font-semibold text-[#475569]">插件元数据</div>
+                {configModalPlugin.pluginDir && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="font-mono text-[#64748B] truncate"
+                      title={configModalPlugin.pluginDir}
+                    >
+                      {configModalPlugin.pluginDir}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleOpenSinglePluginDir(configModalPlugin)
+                      }
+                      className="text-[#1A73F8] hover:underline shrink-0 font-medium"
+                    >
+                      打开目录
+                    </button>
+                  </div>
+                )}
+                {configModalPlugin.permissions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {configModalPlugin.permissions.map((perm) => (
+                      <span
+                        key={perm}
+                        className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[10.5px] font-mono text-[#475569]"
+                      >
+                        {PERMISSION_META[perm]?.label ?? perm} ({perm})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3.5 border-t border-[#E5ECF6] bg-white flex items-center justify-between gap-2 shrink-0">
+              {(configModalPlugin.settingsSchema?.length ?? 0) > 0 ? (
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={() => void handleResetSettings()}
+                  className="h-8 px-3.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#475569] text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>恢复默认</span>
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={() => setConfigModalPluginId(null)}
+                  className="h-8 px-4 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#DCE6F5] text-[#475569] text-[12.5px] font-medium disabled:opacity-50"
+                >
+                  {(configModalPlugin.settingsSchema?.length ?? 0) > 0
+                    ? "取消"
+                    : "关闭"}
+                </button>
+                {(configModalPlugin.settingsSchema?.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={savingSettings}
+                    onClick={() => void handleSaveSettings()}
+                    className="h-8 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_8px_rgba(37,99,235,0.22)] disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingSettings ? "保存中..." : "保存配置"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Uninstall Plugin Modal */}
+      <ConfirmModal
+        open={Boolean(confirmUninstallPlugin)}
+        title="确认卸载插件"
+        description={`确定要卸载插件「${confirmUninstallPlugin?.name || ""}」吗？卸载后将移除插件文件，且无法恢复。`}
+        detail={
+          confirmUninstallPlugin
+            ? `${confirmUninstallPlugin.id} · v${confirmUninstallPlugin.version}${
+                confirmUninstallPlugin.pluginDir
+                  ? `\n${confirmUninstallPlugin.pluginDir}`
+                  : ""
+              }`
+            : undefined
+        }
+        confirmText="确认卸载"
+        busy={Boolean(
+          confirmUninstallPlugin && busyId === confirmUninstallPlugin.id
+        )}
+        onCancel={() => setConfirmUninstallPlugin(null)}
+        onConfirm={() => {
+          if (confirmUninstallPlugin) {
+            void handleUninstall(confirmUninstallPlugin);
+          }
+        }}
+      />
+
+      {/* Confirm Delete Market Source Modal */}
+      <ConfirmModal
+        open={confirmDeleteSourceIdx !== null}
+        title="确认删除市场源"
+        description={`确定要删除市场源「${
+          (confirmDeleteSourceIdx !== null &&
+            draftSources[confirmDeleteSourceIdx]?.name) ||
+          "未命名市场源"
+        }」吗？删除后需点击「保存并刷新市场」才会永久生效。`}
+        detail={
+          confirmDeleteSourceIdx !== null
+            ? draftSources[confirmDeleteSourceIdx]?.url || undefined
+            : undefined
+        }
+        confirmText="确认删除"
+        onCancel={() => setConfirmDeleteSourceIdx(null)}
+        onConfirm={() => {
+          if (confirmDeleteSourceIdx !== null) {
+            setDraftSources((prev) =>
+              prev.filter((_, i) => i !== confirmDeleteSourceIdx)
+            );
+          }
+          setConfirmDeleteSourceIdx(null);
+        }}
       />
     </div>
   );

@@ -26,6 +26,7 @@ import {
 } from "../types/domain";
 import { apiBridge } from "../services/bridge";
 import { useToast } from "./Toast";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface PublisherConfigModalProps {
   open: boolean;
@@ -59,6 +60,7 @@ export const PublisherConfigModal: React.FC<PublisherConfigModalProps> = ({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [addedSourceId, setAddedSourceId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<PublisherTarget | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -255,7 +257,7 @@ export const PublisherConfigModal: React.FC<PublisherConfigModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => removeTarget(t.id)}
+                      onClick={() => setConfirmDeleteTarget(t)}
                       title="删除此发布目标"
                       className="h-7 w-7 rounded-lg hover:bg-[#FEE2E2] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center transition-colors"
                     >
@@ -465,6 +467,25 @@ export const PublisherConfigModal: React.FC<PublisherConfigModalProps> = ({
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteTarget)}
+        title="确认删除发布目标"
+        description={`确定要删除发布目标「${confirmDeleteTarget?.name || confirmDeleteTarget?.provider || ""}」吗？删除后需点击「保存配置」才会永久生效。`}
+        detail={
+          confirmDeleteTarget
+            ? `${confirmDeleteTarget.provider}: ${confirmDeleteTarget.owner || "(未填)"}/${confirmDeleteTarget.repo || "(未填)"}`
+            : undefined
+        }
+        confirmText="确认删除"
+        onCancel={() => setConfirmDeleteTarget(null)}
+        onConfirm={() => {
+          if (confirmDeleteTarget) {
+            removeTarget(confirmDeleteTarget.id);
+          }
+          setConfirmDeleteTarget(null);
+        }}
+      />
     </div>
   );
 };
