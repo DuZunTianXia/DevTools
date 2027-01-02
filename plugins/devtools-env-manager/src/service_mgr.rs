@@ -190,12 +190,66 @@ fn forward_slashes(p: &str) -> String {
     p.replace('\\', "/")
 }
 
+fn is_msys_redis(home_or_bin: Option<&Path>) -> bool {
+    if !cfg!(target_os = "windows") {
+        return false;
+    }
+    let Some(dir) = home_or_bin else {
+        return false;
+    };
+    dir.join("msys-2.0.dll").is_file()
+        || dir.join("cygwin1.dll").is_file()
+        || dir.join("bin").join("msys-2.0.dll").is_file()
+}
+
+fn to_cygdrive_path(win_path: &str) -> String {
+    let norm = win_path.replace('\\', "/");
+    let bytes = norm.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        let drive = (bytes[0] as char).to_ascii_lowercase();
+        let rest = norm[2..].trim_start_matches('/');
+        format!("/cygdrive/{}/{}", drive, rest)
+    } else {
+        norm
+    }
+}
+
+fn resolve_java_home() -> Option<PathBuf> {
+    if let Some(jbin) = find_primary_service_bin("java") {
+        if jbin.home_dir.is_dir() {
+            return Some(jbin.home_dir);
+        }
+    }
+    if let Ok(jh) = std::env::var("JAVA_HOME") {
+        let p = PathBuf::from(jh.trim());
+        if p.is_dir() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn build_service_path_env(extra_dirs: &[&Path]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for d in extra_dirs {
+        let s = d.to_string_lossy().to_string();
+        if !s.is_empty() {
+            parts.push(s);
+        }
+    }
+    let live = build_live_path_env_string(&get_live_path_dirs());
+    if !live.is_empty() {
+        parts.push(live);
+    }
+    let sep = if cfg!(target_os = "windows") { ";" } else { ":" };
+    parts.join(sep)
+}
+
 pub fn render_default_native_config(cfg: &ServiceSettings, home_dir: Option<&Path>) -> String {
     let base_str = home_dir
         .map(|p| forward_slashes(&p.to_string_lossy()))
         .unwrap_or_default();
     let data_str = forward_slashes(&cfg.data_dir);
-    let log_str = forward_slashes(&service_log_file(&cfg.service_id).to_string_lossy());
     match cfg.service_id.as_str() {
         "mysql" => {
             let mut s = String::from("[mysqld]\n");
@@ -219,11 +273,16 @@ pub fn render_default_native_config(cfg: &ServiceSettings, home_dir: Option<&Pat
             s
         }
         "redis" => {
+            let redis_dir_val = if is_msys_redis(home_dir) {
+                to_cygdrive_path(&cfg.data_dir)
+            } else {
+                data_str
+            };
             let mut s = String::new();
             s.push_str(&format!("bind {}\n", cfg.bind_host));
             s.push_str(&format!("port {}\n", cfg.port));
             s.push_str("protected-mode yes\n");
-            s.push_str(&format!("dir \"{}\"\n", data_str));
+            s.push_str(&format!("dir \"{}\"\n", redis_dir_val));
             if !cfg.password.is_empty() {
                 s.push_str(&format!("requirepass \"{}\"\n", cfg.password.replace('"', "\\\"")));
             }
@@ -239,9 +298,10 @@ pub fn render_default_native_config(cfg: &ServiceSettings, home_dir: Option<&Pat
         }
         "mongodb" => {
             let auth = if cfg.auth_enabled { "enabled" } else { "disabled" };
+            // Omit systemLog.path so mongod logs cleanly to stdout/stderr -> service.log without Windows file-lock conflicts
             format!(
-                "storage:\n  dbPath: \"{}\"\nsystemLog:\n  destination: file\n  logAppend: true\n  path: \"{}\"\nnet:\n  port: {}\n  bindIp: {}\nsecurity:\n  authorization: {}\n",
-                data_str, log_str, cfg.port, cfg.bind_host, auth
+                "storage:\n  dbPath: \"{}\"\nnet:\n  port: {}\n  bindIp: {}\nsecurity:\n  authorization: {}\n",
+                data_str, cfg.port, cfg.bind_host, auth
             )
         }
         "pgsql" => {
@@ -556,9 +616,36 @@ fn wait_for_port(port: u16, want_open: bool, timeout_ms: u64) -> bool {
         if is_local_port_open(port) == want_open {
             return true;
         }
-        thread::sleep(Duration::from_millis(180));
+        thread::sleep(Duration::from_millis(160));
     }
     is_local_port_open(port) == want_open
+}
+
+enum StartWaitResult {
+    Ready,
+    ExitedEarly,
+    TimeoutStillAlive,
+}
+
+fn wait_child_for_port(child: &mut std::process::Child, port: u16, timeout_ms: u64) -> StartWaitResult {
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    while Instant::now() < deadline {
+        if is_local_port_open(port) {
+            return StartWaitResult::Ready;
+        }
+        if let Ok(Some(_)) = child.try_wait() {
+            return StartWaitResult::ExitedEarly;
+        }
+        thread::sleep(Duration::from_millis(160));
+    }
+    if is_local_port_open(port) {
+        return StartWaitResult::Ready;
+    }
+    if let Ok(Some(_)) = child.try_wait() {
+        StartWaitResult::ExitedEarly
+    } else {
+        StartWaitResult::TimeoutStillAlive
+    }
 }
 
 fn apply_mysql_root_password_live(
@@ -667,27 +754,35 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             let out_f = open_log()?;
             let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&mysqld);
-            cmd.arg(format!("--defaults-file={}", conf_path.display()))
+            cmd.current_dir(&bin.bin_dir)
+                .env("PATH", build_service_path_env(&[&bin.bin_dir]))
+                .arg(format!("--defaults-file={}", conf_path.display()))
+                .stdin(Stdio::null())
                 .stdout(Stdio::from(out_f))
                 .stderr(Stdio::from(err_f));
             #[cfg(target_os = "windows")]
             {
                 cmd.creation_flags(CREATE_NO_WINDOW);
             }
-            let child = cmd.spawn().map_err(|e| format!("启动 mysqld 失败: {e}"))?;
+            let mut child = cmd.spawn().map_err(|e| format!("启动 mysqld 失败: {e}"))?;
             let _ = fs::write(service_pid_file("mysql"), child.id().to_string());
 
-            if wait_for_port(cfg.port, true, 10000) {
-                if freshly_initialized && !cfg.password.is_empty() {
-                    let _ = apply_mysql_root_password_live(&bin, cfg.port, "", &cfg.password);
+            match wait_child_for_port(&mut child, cfg.port, 10000) {
+                StartWaitResult::Ready => {
+                    if freshly_initialized && !cfg.password.is_empty() {
+                        let _ = apply_mysql_root_password_live(&bin, cfg.port, "", &cfg.password);
+                    }
+                    Ok(format!("MySQL {} 已在端口 {} 启动", bin.version, cfg.port))
                 }
-                Ok(format!("MySQL {} 已在端口 {} 启动", bin.version, cfg.port))
-            } else {
-                let hint = last_non_empty_log_hint("mysql");
-                Err(format!(
-                    "MySQL 启动超时或异常退出，请查看「运行日志」{}",
-                    hint
-                ))
+                StartWaitResult::ExitedEarly => {
+                    let _ = fs::remove_file(service_pid_file("mysql"));
+                    let hint = last_non_empty_log_hint("mysql");
+                    Err(format!("MySQL 进程异常退出，请查看「运行日志」{}", hint))
+                }
+                StartWaitResult::TimeoutStillAlive => {
+                    let hint = last_non_empty_log_hint("mysql");
+                    Err(format!("MySQL 端口暂未就绪，请稍候或查看「运行日志」{}", hint))
+                }
             }
         }
         "pgsql" => {
@@ -698,32 +793,45 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                 &format!("启动 PostgreSQL ({}) 端口 {}", bin.version, cfg.port),
             );
             let mut cmd = Command::new(&pg_ctl);
-            cmd.args([
-                "-D",
-                &cfg.data_dir,
-                "-l",
-                &log_path.to_string_lossy(),
-                "start",
-            ]);
+            cmd.current_dir(&bin.bin_dir)
+                .env("PATH", build_service_path_env(&[&bin.bin_dir]))
+                .args([
+                    "-D",
+                    &cfg.data_dir,
+                    "-l",
+                    &log_path.to_string_lossy(),
+                    "start",
+                ]);
             #[cfg(target_os = "windows")]
             {
                 cmd.creation_flags(CREATE_NO_WINDOW);
             }
             let out = cmd.output().map_err(|e| format!("执行 pg_ctl start 失败: {e}"))?;
             if !out.status.success() {
-                let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                append_log_line("pgsql", &err);
-                return Err(format!("启动 PostgreSQL 失败: {}", err));
+                let combined = format!(
+                    "{} {}",
+                    String::from_utf8_lossy(&out.stdout).trim(),
+                    String::from_utf8_lossy(&out.stderr).trim()
+                );
+                append_log_line("pgsql", combined.trim());
+                return Err(format!("启动 PostgreSQL 失败: {}", combined.trim()));
             }
             if wait_for_port(cfg.port, true, 6000) {
                 Ok(format!("PostgreSQL {} 已在端口 {} 启动", bin.version, cfg.port))
             } else {
-                Ok("PostgreSQL 启动命令已发送，请稍候查看日志".to_string())
+                let hint = last_non_empty_log_hint("pgsql");
+                Err(format!("PostgreSQL 端口暂未就绪，请查看运行日志{}", hint))
             }
         }
         "redis" => {
             let redis_bin = find_tool_in_service(&bin, &["redis-server"])
                 .ok_or_else(|| "未找到 redis-server 可执行文件".to_string())?;
+            let use_msys = is_msys_redis(Some(&bin.bin_dir)) || is_msys_redis(Some(&bin.home_dir));
+            let conf_arg = if use_msys {
+                to_cygdrive_path(&conf_path.to_string_lossy())
+            } else {
+                conf_path.to_string_lossy().to_string()
+            };
             append_log_line(
                 "redis",
                 &format!("启动 Redis ({}) 端口 {}", bin.version, cfg.port),
@@ -731,20 +839,31 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             let out_f = open_log()?;
             let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&redis_bin);
-            cmd.arg(&conf_path)
+            cmd.current_dir(&bin.bin_dir)
+                .env("PATH", build_service_path_env(&[&bin.bin_dir]))
+                .arg(&conf_arg)
+                .stdin(Stdio::null())
                 .stdout(Stdio::from(out_f))
                 .stderr(Stdio::from(err_f));
             #[cfg(target_os = "windows")]
             {
                 cmd.creation_flags(CREATE_NO_WINDOW);
             }
-            let child = cmd.spawn().map_err(|e| format!("启动 redis-server 失败: {e}"))?;
+            let mut child = cmd.spawn().map_err(|e| format!("启动 redis-server 失败: {e}"))?;
             let _ = fs::write(service_pid_file("redis"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 4000) {
-                Ok(format!("Redis {} 已在端口 {} 启动", bin.version, cfg.port))
-            } else {
-                let hint = last_non_empty_log_hint("redis");
-                Err(format!("Redis 启动失败或端口未响应，请查看运行日志{}", hint))
+            match wait_child_for_port(&mut child, cfg.port, 5000) {
+                StartWaitResult::Ready => {
+                    Ok(format!("Redis {} 已在端口 {} 启动", bin.version, cfg.port))
+                }
+                StartWaitResult::ExitedEarly => {
+                    let _ = fs::remove_file(service_pid_file("redis"));
+                    let hint = last_non_empty_log_hint("redis");
+                    Err(format!("Redis 启动失败并退出，请查看运行日志{}", hint))
+                }
+                StartWaitResult::TimeoutStillAlive => {
+                    let hint = last_non_empty_log_hint("redis");
+                    Err(format!("Redis 端口暂未响应，请查看运行日志{}", hint))
+                }
             }
         }
         "mongodb" => {
@@ -757,26 +876,47 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             let out_f = open_log()?;
             let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&mongod);
-            cmd.args(["--config", &conf_path.to_string_lossy()])
+            cmd.current_dir(&bin.bin_dir)
+                .env("PATH", build_service_path_env(&[&bin.bin_dir]))
+                .args(["--config", &conf_path.to_string_lossy()])
+                .stdin(Stdio::null())
                 .stdout(Stdio::from(out_f))
                 .stderr(Stdio::from(err_f));
             #[cfg(target_os = "windows")]
             {
                 cmd.creation_flags(CREATE_NO_WINDOW);
             }
-            let child = cmd.spawn().map_err(|e| format!("启动 mongod 失败: {e}"))?;
+            let mut child = cmd.spawn().map_err(|e| format!("启动 mongod 失败: {e}"))?;
             let _ = fs::write(service_pid_file("mongodb"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 6000) {
-                Ok(format!("MongoDB {} 已在端口 {} 启动", bin.version, cfg.port))
-            } else {
-                let hint = last_non_empty_log_hint("mongodb");
-                Err(format!("MongoDB 进程已启动但端口未就绪，请查看运行日志{}", hint))
+            match wait_child_for_port(&mut child, cfg.port, 7000) {
+                StartWaitResult::Ready => {
+                    Ok(format!("MongoDB {} 已在端口 {} 启动", bin.version, cfg.port))
+                }
+                StartWaitResult::ExitedEarly => {
+                    let _ = fs::remove_file(service_pid_file("mongodb"));
+                    let hint = last_non_empty_log_hint("mongodb");
+                    Err(format!("MongoDB 启动失败并退出，请查看运行日志{}", hint))
+                }
+                StartWaitResult::TimeoutStillAlive => {
+                    let hint = last_non_empty_log_hint("mongodb");
+                    Err(format!("MongoDB 进程已启动但端口未就绪，请查看运行日志{}", hint))
+                }
             }
         }
         "minio" => {
             let minio_bin = find_tool_in_service(&bin, &["minio"])
                 .unwrap_or_else(|| bin.bin_path.clone());
             let cport = if cfg.console_port == 0 { 9001 } else { cfg.console_port };
+            let root_user = if cfg.username.trim().len() >= 3 {
+                cfg.username.trim()
+            } else {
+                "minioadmin"
+            };
+            let root_pass = if cfg.password.trim().len() >= 8 {
+                cfg.password.trim()
+            } else {
+                "minioadmin"
+            };
             append_log_line(
                 "minio",
                 &format!("启动 MinIO API :{} / Console :{}", cfg.port, cport),
@@ -784,35 +924,39 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             let out_f = open_log()?;
             let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&minio_bin);
-            cmd.args([
-                "server",
-                &cfg.data_dir,
-                "--address",
-                &format!("{}:{}", cfg.bind_host, cfg.port),
-                "--console-address",
-                &format!("{}:{}", cfg.bind_host, cport),
-            ])
-            .env(
-                "MINIO_ROOT_USER",
-                if cfg.username.is_empty() { "minioadmin" } else { &cfg.username },
-            )
-            .env(
-                "MINIO_ROOT_PASSWORD",
-                if cfg.password.is_empty() { "minioadmin" } else { &cfg.password },
-            )
-            .stdout(Stdio::from(out_f))
-            .stderr(Stdio::from(err_f));
+            cmd.current_dir(&bin.bin_dir)
+                .args([
+                    "server",
+                    &cfg.data_dir,
+                    "--address",
+                    &format!("{}:{}", cfg.bind_host, cfg.port),
+                    "--console-address",
+                    &format!("{}:{}", cfg.bind_host, cport),
+                ])
+                .env("MINIO_ROOT_USER", root_user)
+                .env("MINIO_ROOT_PASSWORD", root_pass)
+                .stdin(Stdio::null())
+                .stdout(Stdio::from(out_f))
+                .stderr(Stdio::from(err_f));
             #[cfg(target_os = "windows")]
             {
                 cmd.creation_flags(CREATE_NO_WINDOW);
             }
-            let child = cmd.spawn().map_err(|e| format!("启动 MinIO 失败: {e}"))?;
+            let mut child = cmd.spawn().map_err(|e| format!("启动 MinIO 失败: {e}"))?;
             let _ = fs::write(service_pid_file("minio"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 5000) {
-                Ok(format!("MinIO 已启动（API :{} / Console :{}）", cfg.port, cport))
-            } else {
-                let hint = last_non_empty_log_hint("minio");
-                Err(format!("MinIO 启动失败，请查看运行日志{}", hint))
+            match wait_child_for_port(&mut child, cfg.port, 5000) {
+                StartWaitResult::Ready => {
+                    Ok(format!("MinIO 已启动（API :{} / Console :{}）", cfg.port, cport))
+                }
+                StartWaitResult::ExitedEarly => {
+                    let _ = fs::remove_file(service_pid_file("minio"));
+                    let hint = last_non_empty_log_hint("minio");
+                    Err(format!("MinIO 启动失败，请查看运行日志{}", hint))
+                }
+                StartWaitResult::TimeoutStillAlive => {
+                    let hint = last_non_empty_log_hint("minio");
+                    Err(format!("MinIO 端口暂未就绪，请查看运行日志{}", hint))
+                }
             }
         }
         "rabbitmq" => {
@@ -827,17 +971,29 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                 } else {
                     Command::new(&rmq)
                 };
-                cmd.env("RABBITMQ_NODE_PORT", cfg.port.to_string())
+                cmd.current_dir(&bin.home_dir)
+                    .env("PATH", build_service_path_env(&[&bin.bin_dir]))
+                    .env("RABBITMQ_NODE_PORT", cfg.port.to_string())
+                    .stdin(Stdio::null())
                     .stdout(Stdio::from(out_f))
                     .stderr(Stdio::from(err_f));
                 #[cfg(target_os = "windows")]
                 {
                     cmd.creation_flags(CREATE_NO_WINDOW);
                 }
-                let child = cmd.spawn().map_err(|e| format!("启动 RabbitMQ 失败: {e}"))?;
+                let mut child = cmd.spawn().map_err(|e| format!("启动 RabbitMQ 失败: {e}"))?;
                 let _ = fs::write(service_pid_file("rabbitmq"), child.id().to_string());
-                let _ = wait_for_port(cfg.port, true, 6000);
-                return Ok("RabbitMQ 启动命令已发送（首次启动需数秒，请查看运行日志）".to_string());
+                match wait_child_for_port(&mut child, cfg.port, 8000) {
+                    StartWaitResult::Ready => return Ok(format!("RabbitMQ 已在端口 {} 启动", cfg.port)),
+                    StartWaitResult::ExitedEarly => {
+                        let _ = fs::remove_file(service_pid_file("rabbitmq"));
+                        let hint = last_non_empty_log_hint("rabbitmq");
+                        return Err(format!("RabbitMQ 启动失败（请确认已安装 Erlang 环境）{}", hint));
+                    }
+                    StartWaitResult::TimeoutStillAlive => {
+                        return Ok("RabbitMQ 正在初始化启动中，请稍候刷新状态或查看运行日志".to_string());
+                    }
+                }
             }
             if let Some(probe) = SERVICE_PROBES.iter().find(|p| p.id == "rabbitmq") {
                 for name in probe.service_names {
@@ -850,8 +1006,12 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
         }
         "spark" => {
             if let Some(spark_cls) = find_tool_in_service(&bin, &["spark-class", "spark-class2"]) {
+                let Some(java_home) = resolve_java_home() else {
+                    return Err("启动 Spark 需要 Java 环境，请先在「Java」中安装并启用一个 JDK 版本".to_string());
+                };
+                let java_bin = java_home.join("bin");
                 let web_port = if cfg.console_port > 0 { cfg.console_port } else { cfg.port };
-                append_log_line("spark", &format!("启动 Spark Master Web UI :{}", web_port));
+                append_log_line("spark", &format!("启动 Spark Master Web UI :{} (JAVA_HOME={})", web_port, java_home.display()));
                 let out_f = open_log()?;
                 let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
                 let mut cmd = if cfg!(target_os = "windows") {
@@ -877,26 +1037,40 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                     ]);
                     c
                 };
-                cmd.env("SPARK_HOME", &bin.home_dir)
+                cmd.current_dir(&bin.home_dir)
+                    .env("JAVA_HOME", &java_home)
+                    .env("SPARK_HOME", &bin.home_dir)
+                    .env("PATH", build_service_path_env(&[&java_bin, &bin.bin_dir]))
+                    .stdin(Stdio::null())
                     .stdout(Stdio::from(out_f))
                     .stderr(Stdio::from(err_f));
                 #[cfg(target_os = "windows")]
                 {
                     cmd.creation_flags(CREATE_NO_WINDOW);
                 }
-                let child = cmd.spawn().map_err(|e| format!("启动 Spark Master 失败: {e}"))?;
+                let mut child = cmd.spawn().map_err(|e| format!("启动 Spark Master 失败: {e}"))?;
                 let _ = fs::write(service_pid_file("spark"), child.id().to_string());
-                if wait_for_port(web_port, true, 6000) {
-                    return Ok(format!("Spark Master 已在端口 {} 启动", web_port));
+                match wait_child_for_port(&mut child, web_port, 8000) {
+                    StartWaitResult::Ready => return Ok(format!("Spark Master 已在端口 {} 启动", web_port)),
+                    StartWaitResult::ExitedEarly => {
+                        let _ = fs::remove_file(service_pid_file("spark"));
+                        let hint = last_non_empty_log_hint("spark");
+                        return Err(format!("Spark Master 启动失败并退出{}", hint));
+                    }
+                    StartWaitResult::TimeoutStillAlive => {
+                        return Ok("Spark Master 正在初始化 JVM，请稍候刷新状态或查看运行日志".to_string());
+                    }
                 }
-                let hint = last_non_empty_log_hint("spark");
-                return Err(format!("Spark Master 启动未就绪（请确认已配置 Java 环境）{}", hint));
             }
             Err("未找到 Spark 启动脚本（bin/spark-class），请先在「版本管理」中下载安装".to_string())
         }
         "hbase" => {
             if let Some(hbase_bin) = find_tool_in_service(&bin, &["hbase"]) {
-                append_log_line("hbase", "启动 HBase Master");
+                let Some(java_home) = resolve_java_home() else {
+                    return Err("启动 HBase 需要 Java 环境，请先在「Java」中安装并启用 JDK 8/11/17".to_string());
+                };
+                let java_bin = java_home.join("bin");
+                append_log_line("hbase", &format!("启动 HBase Master (JAVA_HOME={})", java_home.display()));
                 let out_f = open_log()?;
                 let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
                 let mut cmd = if cfg!(target_os = "windows") {
@@ -908,23 +1082,40 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                     c.args(["master", "start"]);
                     c
                 };
-                cmd.env("HBASE_HOME", &bin.home_dir)
+                cmd.current_dir(&bin.home_dir)
+                    .env("JAVA_HOME", &java_home)
+                    .env("HBASE_HOME", &bin.home_dir)
+                    .env("PATH", build_service_path_env(&[&java_bin, &bin.bin_dir]))
+                    .stdin(Stdio::null())
                     .stdout(Stdio::from(out_f))
                     .stderr(Stdio::from(err_f));
                 #[cfg(target_os = "windows")]
                 {
                     cmd.creation_flags(CREATE_NO_WINDOW);
                 }
-                let child = cmd.spawn().map_err(|e| format!("启动 HBase 失败: {e}"))?;
+                let mut child = cmd.spawn().map_err(|e| format!("启动 HBase 失败: {e}"))?;
                 let _ = fs::write(service_pid_file("hbase"), child.id().to_string());
-                let _ = wait_for_port(cfg.port, true, 5000);
-                return Ok("HBase Master 启动指令已发送，请在「运行日志」查看启动状态".to_string());
+                match wait_child_for_port(&mut child, cfg.port, 8000) {
+                    StartWaitResult::Ready => return Ok(format!("HBase Master 已在端口 {} 启动", cfg.port)),
+                    StartWaitResult::ExitedEarly => {
+                        let _ = fs::remove_file(service_pid_file("hbase"));
+                        let hint = last_non_empty_log_hint("hbase");
+                        return Err(format!("HBase Master 启动失败并退出{}", hint));
+                    }
+                    StartWaitResult::TimeoutStillAlive => {
+                        return Ok("HBase Master 正在启动中，请稍候刷新状态或查看运行日志".to_string());
+                    }
+                }
             }
             Err("未找到 HBase 启动程序（bin/hbase），请先在「版本管理」中下载安装".to_string())
         }
         "hadoop" => {
             if let Some(hdfs_bin) = find_tool_in_service(&bin, &["hdfs", "hadoop"]) {
-                append_log_line("hadoop", "启动 Hadoop NameNode");
+                let Some(java_home) = resolve_java_home() else {
+                    return Err("启动 Hadoop 需要 Java 环境，请先在「Java」中安装并启用 JDK 8/11/17".to_string());
+                };
+                let java_bin = java_home.join("bin");
+                append_log_line("hadoop", &format!("启动 Hadoop NameNode (JAVA_HOME={})", java_home.display()));
                 let out_f = open_log()?;
                 let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
                 let mut cmd = if cfg!(target_os = "windows") {
@@ -936,17 +1127,30 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                     c.arg("namenode");
                     c
                 };
-                cmd.env("HADOOP_HOME", &bin.home_dir)
+                cmd.current_dir(&bin.home_dir)
+                    .env("JAVA_HOME", &java_home)
+                    .env("HADOOP_HOME", &bin.home_dir)
+                    .env("PATH", build_service_path_env(&[&java_bin, &bin.bin_dir]))
+                    .stdin(Stdio::null())
                     .stdout(Stdio::from(out_f))
                     .stderr(Stdio::from(err_f));
                 #[cfg(target_os = "windows")]
                 {
                     cmd.creation_flags(CREATE_NO_WINDOW);
                 }
-                let child = cmd.spawn().map_err(|e| format!("启动 Hadoop NameNode 失败: {e}"))?;
+                let mut child = cmd.spawn().map_err(|e| format!("启动 Hadoop NameNode 失败: {e}"))?;
                 let _ = fs::write(service_pid_file("hadoop"), child.id().to_string());
-                let _ = wait_for_port(cfg.port, true, 5000);
-                return Ok("Hadoop NameNode 启动指令已发送，请在「运行日志」查看状态".to_string());
+                match wait_child_for_port(&mut child, cfg.port, 8000) {
+                    StartWaitResult::Ready => return Ok(format!("Hadoop NameNode 已在端口 {} 启动", cfg.port)),
+                    StartWaitResult::ExitedEarly => {
+                        let _ = fs::remove_file(service_pid_file("hadoop"));
+                        let hint = last_non_empty_log_hint("hadoop");
+                        return Err(format!("Hadoop NameNode 启动失败（Windows 需配置 winutils.exe 并先格式化 NameNode）{}", hint));
+                    }
+                    StartWaitResult::TimeoutStillAlive => {
+                        return Ok("Hadoop NameNode 正在启动中，请稍候刷新状态或查看运行日志".to_string());
+                    }
+                }
             }
             Err("未找到 Hadoop 启动程序（bin/hdfs），请先在「版本管理」中下载安装".to_string())
         }

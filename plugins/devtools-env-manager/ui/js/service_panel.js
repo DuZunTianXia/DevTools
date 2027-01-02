@@ -303,7 +303,7 @@ function renderServiceOverviewTab(rt, detail) {
             ? '<div class="svc-field full">' +
                 '<div class="svc-check-row">' +
                   '<div><div class="svc-check-text">开启 AOF 持久化 (appendonly)</div><div class="svc-check-hint">每次写操作追加日志，重启后保留缓存数据</div></div>' +
-                  '<button id="svcAppendOnlySwitch" class="svc-switch ' + (d.appendonly ? "on" : "") + '" type="button" role="switch" aria-checked="' + (d.appendonly ? "true" : "false") + '"></button>' +
+                  '<button id="svcAppendOnlySwitch" class="svc-switch ' + (d.appendonly ? "on" : "") + '" type="button" role="switch" aria-checked="' + (d.appendonly ? "true" : "false") + '"><span class="svc-switch-thumb"></span></button>' +
                 '</div>' +
               '</div>'
             : '') +
@@ -311,7 +311,7 @@ function renderServiceOverviewTab(rt, detail) {
             ? '<div class="svc-field full">' +
                 '<div class="svc-check-row">' +
                   '<div><div class="svc-check-text">开启访问鉴权 (authorization)</div><div class="svc-check-hint">启用后客户端需使用管理员账号密码认证连接</div></div>' +
-                  '<button id="svcAuthSwitch" class="svc-switch ' + (d.authEnabled ? "on" : "") + '" type="button" role="switch" aria-checked="' + (d.authEnabled ? "true" : "false") + '"></button>' +
+                  '<button id="svcAuthSwitch" class="svc-switch ' + (d.authEnabled ? "on" : "") + '" type="button" role="switch" aria-checked="' + (d.authEnabled ? "true" : "false") + '"><span class="svc-switch-thumb"></span></button>' +
                 '</div>' +
               '</div>'
             : '') +

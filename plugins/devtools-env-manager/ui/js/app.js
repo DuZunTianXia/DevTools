@@ -126,12 +126,12 @@ async function refreshServiceDetail(serviceId) {
 
 async function handleToggleServiceCard(serviceId, wantStart) {
   const op = wantStart ? "start" : "stop";
-  state.togglingServices[serviceId] = true;
+  state.togglingServices[serviceId] = wantStart ? "starting" : "stopping";
   render();
   showBanner("");
   try {
     const res = await callRust("control_service", { serviceId, op });
-    toast(res?.message || (wantStart ? "服务已启动" : "服务已停止"));
+    toast(res?.message || (wantStart ? "服务已启动" : "服务已停止"), "success");
     await Promise.all([
       refreshServicesQuietly(),
       state.serviceDetailsCache[serviceId] ? refreshServiceDetail(serviceId) : Promise.resolve(),
@@ -145,13 +145,13 @@ async function handleToggleServiceCard(serviceId, wantStart) {
 }
 
 async function handleServiceAction(serviceId, op) {
-  state.togglingServices[serviceId] = true;
+  state.togglingServices[serviceId] = op === "stop" ? "stopping" : "starting";
   state.serviceBusyOp = op;
   render();
   showBanner("");
   try {
     const res = await callRust("control_service", { serviceId, op });
-    toast(res?.message || ("已执行 " + op));
+    toast(res?.message || ("已执行 " + op), "success");
     await Promise.all([refreshServiceDetail(serviceId), refreshServicesQuietly()]);
   } catch (e) {
     showBanner("服务控制失败：" + (e?.message || e), "err");

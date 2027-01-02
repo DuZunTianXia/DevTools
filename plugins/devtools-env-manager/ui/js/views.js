@@ -33,7 +33,33 @@ function renderEnvCard(r) {
   const isSvc = SERVICE_IDS.has(r.id);
   const svcInfo = isSvc ? getServiceInfo(r.id) : null;
   const isRunning = Boolean(svcInfo?.running);
-  const isToggling = Boolean(state.togglingServices[r.id]);
+  const togglePhase = isSvc ? state.togglingServices[r.id] : null; // "starting" | "stopping" | null
+  const isToggling = Boolean(togglePhase);
+
+  const switchCls =
+    togglePhase === "starting"
+      ? "svc-switch is-starting"
+      : togglePhase === "stopping"
+      ? "svc-switch is-stopping"
+      : isRunning
+      ? "svc-switch on"
+      : "svc-switch";
+
+  const thumbInner = isToggling
+    ? '<span class="svc-switch-spinner"></span>'
+    : isRunning
+    ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '';
+
+  const titleStatusBadge = isSvc
+    ? togglePhase === "starting"
+      ? '<span class="status-tag starting"><span class="svc-switch-spinner" style="width:9px;height:9px;border-width:1.6px;"></span>启动中</span>'
+      : togglePhase === "stopping"
+      ? '<span class="status-tag stopping"><span class="svc-switch-spinner" style="width:9px;height:9px;border-width:1.6px;"></span>停止中</span>'
+      : isRunning && svcInfo.port
+      ? '<span class="port-tag">:' + esc(svcInfo.port) + '</span>'
+      : ''
+    : '';
 
   return (
     '<div class="env-card ' + (isRunning ? 'is-running' : '') + '" data-manage="' + esc(r.id) + '" role="button" tabindex="0">' +
@@ -41,9 +67,7 @@ function renderEnvCard(r) {
       '<div class="env-info">' +
         '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
           '<div class="env-name">' + esc(r.name) + '</div>' +
-          (isSvc && isRunning && svcInfo.port
-            ? '<span class="port-tag">:' + esc(svcInfo.port) + '</span>'
-            : '') +
+          titleStatusBadge +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
           (r.version
@@ -54,7 +78,7 @@ function renderEnvCard(r) {
       '</div>' +
       '<div class="env-card-right">' +
         (isSvc
-          ? '<button class="svc-switch ' + (isRunning ? 'on' : '') + (isToggling ? ' busy' : '') + '" data-toggle-svc="' + esc(r.id) + '" role="switch" aria-checked="' + (isRunning ? 'true' : 'false') + '" title="' + (isRunning ? '点击停止 ' : '点击启动 ') + esc(r.name) + '" ' + (isToggling ? 'disabled' : '') + ' type="button"></button>'
+          ? '<button class="' + switchCls + '" data-toggle-svc="' + esc(r.id) + '" role="switch" aria-checked="' + (isRunning ? 'true' : 'false') + '" title="' + (togglePhase === "starting" ? "正在启动..." : togglePhase === "stopping" ? "正在停止..." : isRunning ? ('点击停止 ' + r.name) : ('点击启动 ' + r.name)) + '" ' + (isToggling ? 'disabled' : '') + ' type="button"><span class="svc-switch-thumb">' + thumbInner + '</span></button>'
           : '') +
         '<button class="manage-btn" data-manage="' + esc(r.id) + '" type="button"><span>' + (isSvc ? '管理' : '管理版本') + '</span>' + SVG_UI.chevronRight + '</button>' +
       '</div>' +
@@ -196,9 +220,15 @@ function render() {
 
     const heroActionsHtml = isSvc
       ? (svcRunning
-          ? '<button id="svcHeroRestartBtn" class="btn btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.refresh + '<span>重启</span></button>' +
-            '<button id="svcHeroStopBtn" class="btn btn-danger btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.stop + '<span>停止</span></button>'
-          : '<button id="svcHeroStartBtn" class="btn btn-ok btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.play + '<span>' + (svcBusy ? '启动中...' : '启动服务') + '</span></button>') +
+          ? '<button id="svcHeroRestartBtn" class="btn btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' +
+              (state.serviceBusyOp === "restart" ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>重启中...</span>' : (SVG_UI.refresh + '<span>重启</span>')) +
+            '</button>' +
+            '<button id="svcHeroStopBtn" class="btn btn-danger btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' +
+              (state.serviceBusyOp === "stop" ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>停止中...</span>' : (SVG_UI.stop + '<span>停止</span>')) +
+            '</button>'
+          : '<button id="svcHeroStartBtn" class="btn btn-ok btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' +
+              (state.serviceBusyOp === "start" ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>启动中...</span>' : (SVG_UI.play + '<span>启动服务</span>')) +
+            '</button>') +
         (svcMeta?.hasConsolePort
           ? '<button id="svcHeroConsoleBtn" class="btn btn-hero-sec" type="button">' + SVG_UI.globe + '<span>控制台</span></button>'
           : '') +

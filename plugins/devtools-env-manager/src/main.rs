@@ -969,9 +969,12 @@ fn fast_probe_version_from_files(env_id: &str, home_dir: &Path) -> Option<String
             if let Ok(entries) = fs::read_dir(home_dir.join("share").join("hadoop").join("common")) {
                 for e in entries.flatten() {
                     let name = e.file_name().to_string_lossy().to_string();
-                    if let Some(rest) = name.strip_prefix("hadoop-common-") {
-                        if let Some(ver) = find_semver_token(rest) {
-                            return Some(ver);
+                    if name.ends_with(".jar") && !name.contains("-tests") && !name.contains("-sources") {
+                        if let Some(rest) = name.strip_prefix("hadoop-common-") {
+                            let stem = rest.strip_suffix(".jar").unwrap_or(rest);
+                            if let Some(ver) = find_semver_token(stem) {
+                                return Some(ver);
+                            }
                         }
                     }
                 }
@@ -2708,6 +2711,8 @@ fn find_semver_token(line: &str) -> Option<String> {
         }
         let cleaned = t
             .strip_prefix("go")
+            .or_else(|| t.strip_prefix("v="))
+            .or_else(|| t.strip_prefix("V="))
             .or_else(|| t.strip_prefix('v'))
             .or_else(|| t.strip_prefix('V'))
             .unwrap_or(t);
