@@ -1278,6 +1278,7 @@
       managedVersions: null,
       managedVersionsCache: {},
       scanningSingleEnv: false,
+      switchingVerKey: null,
       drawerOpen: false,
       drawerLoading: false,
       drawerError: "",
@@ -2828,21 +2829,22 @@
     }
 
     async function handleActivateVersion(rt, vObj) {
+      const key = rt.id + "@" + vObj.rawVersion + "@" + (vObj.binDir || "");
+      state.switchingVerKey = key;
+      render();
       try {
         const res = await callRust("activate_version", {
           envId: rt.id,
-          version: vObj.version,
+          version: vObj.rawVersion || vObj.version,
           binDir: vObj.binDir || "",
           dir: vObj.dir || "",
         });
         toast(res?.message || ("已切换至 " + rt.name + " " + vObj.version));
-        state.scanningSingleEnv = true;
-        render();
         await loadManagedVersions(rt.id);
       } catch (e) {
         showBanner("切换版本失败：" + (e?.message || e), "err");
       } finally {
-        state.scanningSingleEnv = false;
+        state.switchingVerKey = null;
         render();
       }
     }
@@ -3052,20 +3054,22 @@
               (rows.length
                 ? rows
                     .map((v, idx) => {
-                      const srcBadgeCls = v.managed ? "run" : "off";
+                      const swKey = rt.id + "@" + v.rawVersion + "@" + (v.binDir || "");
+                      const isSwitching = state.switchingVerKey === swKey;
                       return (
                         '<div class="ver-row">' +
                           '<div style="min-width:0;flex:1;">' +
                             '<div class="ver-row-left">' +
                               '<span class="ver-num">' + esc(v.version) + '</span>' +
                               (v.active ? '<span class="badge ok"><span class="dot"></span>当前生效</span>' : '') +
-                              '<span class="badge ' + srcBadgeCls + '">' + esc(v.source) + '</span>' +
                             '</div>' +
                             (v.dir ? '<div style="font-size:11px;color:var(--dt-subtle);font-family:ui-monospace,monospace;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(v.dir) + '">' + esc(v.dir) + '</div>' : '') +
                           '</div>' +
                           '<div class="ver-row-actions">' +
                             (!v.active && (v.binDir || v.managed)
-                              ? '<button class="btn btn-sm btn-primary" data-act-idx="' + idx + '" type="button">' + SVG_UI.check + '<span>设为当前</span></button>'
+                              ? '<button class="btn btn-sm btn-primary" data-act-idx="' + idx + '" ' + (state.switchingVerKey ? 'disabled' : '') + ' type="button">' +
+                                  (isSwitching ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>切换中...</span>' : (SVG_UI.check + '<span>设为当前</span>')) +
+                                '</button>'
                               : '') +
                             (v.dir
                               ? '<button class="btn btn-sm" data-dir-idx="' + idx + '" type="button">' + SVG_UI.folder + '<span>目录</span></button>'

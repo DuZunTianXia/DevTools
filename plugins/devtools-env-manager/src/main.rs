@@ -256,6 +256,11 @@ fn app_devtools_dir() -> PathBuf {
     env::temp_dir().join("DevTools")
 }
 
+/// Dedicated junction/symlink root (`<AppData>/DevTools/env/<envId>`) — FlyEnv-style instant switching.
+fn managed_env_links_root() -> PathBuf {
+    app_devtools_dir().join("env")
+}
+
 /// Primary unified managed versions root (`<AppData>/DevTools/versions/`).
 fn managed_versions_root() -> PathBuf {
     app_devtools_dir().join("versions")
@@ -1741,8 +1746,8 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
     )
 }
 
-/// Activate ANY discovered local version (managed or external) by prepending its `binDir`
-/// to User PATH and setting `<ENV>_HOME` where applicable.
+/// Activate ANY discovered local version via FlyEnv-style Directory Junction (`<AppData>/DevTools/env/<envId>`)
+/// + direct fast Registry write (`reg.exe`, ~15ms, zero deadlock) + detached async WM_SETTINGCHANGE broadcast.
 fn handle_activate_version(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
     let env_id_raw = extract_json_str(&inner_input, "envId")
@@ -1789,82 +1794,199 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
         find_inner_root_and_bin(&vdir)
     };
 
+    // Resolve real canonical target (if user selected a junction/symlink, point our junction to the real dir)
+    let real_home = fs::canonicalize(&home_dir).unwrap_or_else(|_| home_dir.clone());
+    let real_home_clean = strip_windows_verbatim_prefix(&real_home);
+    let real_bin = fs::canonicalize(&bin_dir).unwrap_or_else(|_| bin_dir.clone());
+    let real_bin_clean = strip_windows_verbatim_prefix(&real_bin);
+
+    // 1. Create / repoint `<AppData>/DevTools/env/<envId>` Junction (Windows) or Symlink (Unix)
+    let env_links_root = managed_env_links_root();
+    let _ = fs::create_dir_all(&env_links_root);
+    let junction_path = env_links_root.join(&env_id);
+    let active_entry_dir = match update_env_junction(&junction_path, &real_home_clean) {
+        Ok(()) => {
+            // Preserve relative bin/cmd subdir under the junction if bin_dir != home_dir
+            if let Ok(rel) = real_bin_clean.strip_prefix(&real_home_clean) {
+                if !rel.as_os_str().is_empty() && junction_path.join(rel).is_dir() {
+                    junction_path.join(rel)
+                } else {
+                    junction_path.clone()
+                }
+            } else {
+                junction_path.clone()
+            }
+        }
+        Err(_) => real_bin_clean.clone(),
+    };
+
     let home_var = env_home_var(&env_id);
     let env_root_v = managed_versions_root().join(&env_id);
     let env_root_l = legacy_runtimes_root().join(&env_id);
 
-    #[cfg(target_os = "windows")]
-    {
-        let root_v_low = env_root_v.to_string_lossy().replace('\'', "''").to_lowercase();
-        let root_l_low = env_root_l.to_string_lossy().replace('\'', "''").to_lowercase();
-        let bin_dir_str = bin_dir.to_string_lossy().replace('\'', "''");
-        let bin_dir_low = bin_dir_str.to_lowercase();
-        let home_dir_str = home_dir.to_string_lossy().replace('\'', "''");
-        let mut script = format!(
-            "$cur = [Environment]::GetEnvironmentVariable('Path', 'User'); \
-             $parts = @(); \
-             if ($cur) {{ $parts = $cur -split ';' | Where-Object {{ \
-                $x = $_.Trim().TrimEnd('\\').ToLower(); \
-                $x -ne '' -and $x -ne '{bin_low}' -and -not $x.StartsWith('{rv}') -and -not $x.StartsWith('{rl}') \
-             }} }}; \
-             $next = (@('{bin}') + $parts) -join ';'; \
-             [Environment]::SetEnvironmentVariable('Path', $next, 'User');",
-            bin_low = bin_dir_low.trim_end_matches('\\'),
-            rv = root_v_low,
-            rl = root_l_low,
-            bin = bin_dir_str
-        );
-        if let Some(hv) = home_var {
-            script.push_str(&format!(
-                " [Environment]::SetEnvironmentVariable('{hv}', '{home}', 'User');",
-                hv = hv,
-                home = home_dir_str
-            ));
-        }
-
-        let mut cmd = Command::new("powershell");
-        cmd.args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]);
-        cmd.creation_flags(CREATE_NO_WINDOW);
-        match cmd.output() {
-            Ok(o) if o.status.success() => {}
-            Ok(o) => {
-                let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
-                return format!(
-                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32004,\"message\":\"更新用户 PATH 失败: {}\"}}}}",
-                    escape_json(id),
-                    escape_json(&err)
-                );
-            }
-            Err(e) => {
-                return format!(
-                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32004,\"message\":\"调用 PowerShell 失败: {}\"}}}}",
-                    escape_json(id),
-                    escape_json(&e.to_string())
-                );
-            }
+    // Collect all currently discovered bin dirs for this env so old ones in User PATH get replaced cleanly
+    let mut old_env_bin_keys: HashSet<String> = HashSet::new();
+    let cur_path_dirs = get_live_path_dirs();
+    let live_path_env = build_live_path_env_string(&cur_path_dirs);
+    let custom_dirs = load_custom_scan_dirs();
+    let sibling_dirs = detect_sibling_app_dirs(&cur_path_dirs);
+    if let Some(probe) = RUNTIME_PROBES.iter().find(|p| p.id == env_id) {
+        for d in discover_versions_for_probe(probe, &cur_path_dirs, &live_path_env, &custom_dirs, &sibling_dirs) {
+            old_env_bin_keys.insert(normalize_path_key(&d.bin_dir.to_string_lossy()));
+            old_env_bin_keys.insert(canonical_key(&d.bin_dir));
         }
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "windows")]
     {
-        let current_link = env_root_v.join("current");
-        let _ = fs::create_dir_all(&env_root_v);
-        let _ = fs::remove_file(&current_link);
-        let _ = std::os::unix::fs::symlink(&bin_dir, &current_link);
+        let existing_user_path = read_win_reg_value(r"HKCU\Environment", "Path").unwrap_or_default();
+        let root_v_low = normalize_path_key(&env_root_v.to_string_lossy());
+        let root_l_low = normalize_path_key(&env_root_l.to_string_lossy());
+        let junc_low = normalize_path_key(&junction_path.to_string_lossy());
+        let active_str = active_entry_dir.to_string_lossy().to_string();
+        let active_low = normalize_path_key(&active_str);
+
+        let mut next_parts: Vec<String> = Vec::new();
+        next_parts.push(active_str.clone());
+        let mut seen: HashSet<String> = HashSet::new();
+        seen.insert(active_low.clone());
+
+        for raw in existing_user_path.split(';') {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let low = normalize_path_key(trimmed);
+            let expanded = expand_env_vars(trimmed);
+            let exp_low = normalize_path_key(&expanded);
+            let canon_low = canonical_key(Path::new(&expanded));
+            if low == active_low
+                || exp_low == active_low
+                || exp_low.starts_with(&root_v_low)
+                || exp_low.starts_with(&root_l_low)
+                || exp_low.starts_with(&junc_low)
+                || old_env_bin_keys.contains(&exp_low)
+                || old_env_bin_keys.contains(&canon_low)
+            {
+                continue;
+            }
+            if seen.insert(exp_low) {
+                next_parts.push(trimmed.to_string());
+            }
+        }
+
+        let next_path = next_parts.join(";");
+        if let Err(e) = write_win_reg_value(r"HKCU\Environment", "Path", "REG_EXPAND_SZ", &next_path) {
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32004,\"message\":\"写入用户 PATH 失败: {}\"}}}}",
+                escape_json(id),
+                escape_json(&e)
+            );
+        }
+        if let Some(hv) = home_var {
+            let home_val = if junction_path.is_dir() {
+                junction_path.to_string_lossy().to_string()
+            } else {
+                real_home_clean.to_string_lossy().to_string()
+            };
+            let _ = write_win_reg_value(r"HKCU\Environment", hv, "REG_SZ", &home_val);
+        }
+
+        // Detached async WM_SETTINGCHANGE broadcast (never blocks RPC!)
+        spawn_windows_env_broadcast();
     }
 
     write_active_version_marker(&env_id, &version);
 
     format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"binDir\":\"{}\",\"homeVar\":\"{}\",\"message\":\"已切换至 {} {}（用户 PATH 已更新，新开终端即生效）\"}}}}",
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"binDir\":\"{}\",\"homeVar\":\"{}\",\"message\":\"已切换至 {} {}\"}}}}",
         escape_json(id),
         escape_json(&env_id),
         escape_json(&version),
-        escape_json(&bin_dir.to_string_lossy()),
+        escape_json(&active_entry_dir.to_string_lossy()),
         escape_json(home_var.unwrap_or("")),
         escape_json(&env_id),
         escape_json(&version)
     )
+}
+
+fn strip_windows_verbatim_prefix(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        PathBuf::from(stripped)
+    } else {
+        p.to_path_buf()
+    }
+}
+
+fn update_env_junction(link_path: &Path, target_dir: &Path) -> Result<(), String> {
+    if let Ok(meta) = fs::symlink_metadata(link_path) {
+        if meta.file_type().is_symlink() || meta.is_dir() {
+            #[cfg(target_os = "windows")]
+            {
+                // `rmdir` removes a Windows Junction pointer safely without deleting target contents
+                let mut rm = Command::new("cmd");
+                rm.args(["/C", "rmdir", "/Q", &link_path.to_string_lossy()]);
+                rm.creation_flags(CREATE_NO_WINDOW);
+                let _ = rm.output();
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                let _ = fs::remove_file(link_path);
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut mk = Command::new("cmd");
+        mk.args([
+            "/C",
+            "mklink",
+            "/J",
+            &link_path.to_string_lossy(),
+            &target_dir.to_string_lossy(),
+        ]);
+        mk.creation_flags(CREATE_NO_WINDOW);
+        let out = mk.output().map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        std::os::unix::fs::symlink(target_dir, link_path).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn write_win_reg_value(key: &str, value_name: &str, reg_type: &str, data: &str) -> Result<(), String> {
+    let mut cmd = Command::new("reg");
+    cmd.args(["add", key, "/v", value_name, "/t", reg_type, "/d", data, "/f"]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        Err(if !err.is_empty() { err } else { stdout })
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_windows_env_broadcast() {
+    let script = r#"try { Add-Type -Namespace DtEnv -Name Native -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] public static extern System.IntPtr SendMessageTimeout(System.IntPtr hWnd, uint Msg, System.UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out System.UIntPtr lpdwResult);'; $r = [System.UIntPtr]::Zero; [DtEnv.Native]::SendMessageTimeout([System.IntPtr]0xffff, 0x001A, [System.UIntPtr]::Zero, 'Environment', 0x0002, 2000, [ref]$r) | Out-Null } catch {}"#;
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let _ = cmd.spawn();
 }
 
 fn handle_remove_version(id: &str, raw_json: &str) -> String {
