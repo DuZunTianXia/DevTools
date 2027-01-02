@@ -2913,11 +2913,11 @@
     $("scanDirsSaveBtn").onclick = () => void saveScanDirs();
 
     setRefreshLabel(false);
-    // 0ms immediate first paint: render full sidebar + all 19 environment cards right away (never blank!)
-    state.scanningRuntimes = true;
+    // 0ms immediate first paint: render full sidebar + all 19 environment cards right away
     render();
 
     (async function boot() {
+      let hasCachedRuntimes = false;
       try {
         const [settings, savedSources, scanSnap] = await Promise.all([
           window.DevToolsHost.settings.getAll().catch(() => ({})),
@@ -2935,12 +2935,12 @@
             state.activeSourceId = savedSources.activeSourceId;
           }
         }
-        // Hydrate last-known local versions immediately from disk cache (~10ms)
-        if (scanSnap?.runtimesData) {
+        // Use persisted local scan snapshot directly without re-scanning on every visit
+        if (scanSnap?.runtimesData && Array.isArray(scanSnap.runtimesData.runtimes)) {
           state.runtimesData = scanSnap.runtimesData;
           if (scanSnap.runtimesData.os) state.os = scanSnap.runtimesData.os;
           if (scanSnap.runtimesData.arch) state.arch = scanSnap.runtimesData.arch;
-          render();
+          hasCachedRuntimes = true;
         }
         if (window.DevToolsHost.onEvent) {
           window.DevToolsHost.onEvent((eventName, payload) => {
@@ -2955,8 +2955,11 @@
         }
       } catch (_) {}
       syncSourceSelectors();
-      // Background refresh live versions without blocking the already-rendered UI
-      await loadTab(state.tab);
+      if (state.tab === "runtimes" && hasCachedRuntimes) {
+        render();
+      } else {
+        await loadTab(state.tab);
+      }
     })();
   </script>
 </body>
