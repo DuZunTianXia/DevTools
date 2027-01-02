@@ -5,8 +5,9 @@ use std::io::{self, BufRead, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -157,6 +158,29 @@ const DEV_ENV_KEYS: &[&str] = &[
     "NO_PROXY",
 ];
 
+#[derive(Clone)]
+struct DownloadJob {
+    job_id: String,
+    env_id: String,
+    version: String,
+    file_name: String,
+    phase: String, // "connecting" | "downloading" | "extracting" | "done" | "error" | "cancelled"
+    downloaded_bytes: u64,
+    total_bytes: u64,
+    speed_bps: u64,
+    percent: i32, // 0..=100, or -1 if indeterminate
+    extracted: bool,
+    dir: String,
+    bin_dir: String,
+    error: String,
+    cancel_flag: Arc<AtomicBool>,
+}
+
+fn download_jobs() -> &'static Mutex<HashMap<String, DownloadJob>> {
+    static JOBS: OnceLock<Mutex<HashMap<String, DownloadJob>>> = OnceLock::new();
+    JOBS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 // In-process mtime cache for binary version probes (FlyEnv BinVersionCache style)
 fn bin_version_cache() -> &'static Mutex<HashMap<String, (u64, String)>> {
     static CACHE: OnceLock<Mutex<HashMap<String, (u64, String)>>> = OnceLock::new();
@@ -191,6 +215,9 @@ fn main() {
             "fetch_url" => handle_fetch_url(&id, trimmed),
             "list_managed_versions" => handle_list_managed_versions(&id, trimmed),
             "download_version" => handle_download_version(&id, trimmed),
+            "start_download" => handle_start_download(&id, trimmed),
+            "get_download_progress" => handle_get_download_progress(&id, trimmed),
+            "cancel_download" => handle_cancel_download(&id, trimmed),
             "activate_version" => handle_activate_version(&id, trimmed),
             "remove_version" => handle_remove_version(&id, trimmed),
             "open_version_dir" => handle_open_version_dir(&id, trimmed),
@@ -1112,6 +1139,436 @@ fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
         escape_json(&env_root.to_string_lossy()),
         escape_json(&active_version),
         items.join(",")
+    )
+}
+
+fn probe_remote_content_length(url: &str) -> u64 {
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-fsSLI",
+        "--connect-timeout",
+        "6",
+        "--max-time",
+        "10",
+        "-A",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.8",
+        url,
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let Ok(out) = cmd.output() else {
+        return 0;
+    };
+    if !out.status.success() {
+        return 0;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut last_len: u64 = 0;
+    for line in text.lines() {
+        let lower = line.to_ascii_lowercase();
+        if let Some(rest) = lower.strip_prefix("content-length:") {
+            if let Ok(n) = rest.trim().parse::<u64>() {
+                if n > 0 {
+                    last_len = n;
+                }
+            }
+        }
+    }
+    last_len
+}
+
+fn job_to_json(job: &DownloadJob) -> String {
+    format!(
+        "{{\"jobId\":\"{}\",\"envId\":\"{}\",\"version\":\"{}\",\"fileName\":\"{}\",\"phase\":\"{}\",\"downloadedBytes\":{},\"totalBytes\":{},\"speedBps\":{},\"percent\":{},\"extracted\":{},\"dir\":\"{}\",\"binDir\":\"{}\",\"error\":\"{}\"}}",
+        escape_json(&job.job_id),
+        escape_json(&job.env_id),
+        escape_json(&job.version),
+        escape_json(&job.file_name),
+        escape_json(&job.phase),
+        job.downloaded_bytes,
+        job.total_bytes,
+        job.speed_bps,
+        job.percent,
+        if job.extracted { "true" } else { "false" },
+        escape_json(&job.dir),
+        escape_json(&job.bin_dir),
+        escape_json(&job.error),
+    )
+}
+
+fn handle_start_download(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let env_id_raw = extract_json_str(&inner_input, "envId")
+        .or_else(|| extract_json_str(raw_json, "envId"))
+        .unwrap_or_default();
+    let version_raw = extract_json_str(&inner_input, "version")
+        .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+    let url = extract_json_str(&inner_input, "url")
+        .or_else(|| extract_json_str(raw_json, "url"))
+        .unwrap_or_default();
+    let source = extract_json_str(&inner_input, "source")
+        .or_else(|| extract_json_str(raw_json, "source"))
+        .unwrap_or_else(|| "官方源".to_string());
+    let req_filename = extract_json_str(&inner_input, "fileName")
+        .or_else(|| extract_json_str(raw_json, "fileName"))
+        .unwrap_or_default();
+    let expected_size: u64 = extract_json_str(&inner_input, "expectedSize")
+        .or_else(|| extract_json_str(raw_json, "expectedSize"))
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的 envId 或 version 参数\"}}}}",
+            escape_json(id)
+        );
+    };
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"无效的下载地址: {}\"}}}}",
+            escape_json(id),
+            escape_json(&url)
+        );
+    }
+
+    let file_name = if !req_filename.trim().is_empty() {
+        req_filename.trim().to_string()
+    } else {
+        url.split('?')
+            .next()
+            .unwrap_or(&url)
+            .rsplit('/')
+            .next()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("package.bin")
+            .to_string()
+    };
+
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let job_id = format!("dl_{}_{}_{}", env_id, version, now_ms);
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+
+    let init_job = DownloadJob {
+        job_id: job_id.clone(),
+        env_id: env_id.clone(),
+        version: version.clone(),
+        file_name: file_name.clone(),
+        phase: "connecting".to_string(),
+        downloaded_bytes: 0,
+        total_bytes: expected_size,
+        speed_bps: 0,
+        percent: if expected_size > 0 { 0 } else { -1 },
+        extracted: false,
+        dir: String::new(),
+        bin_dir: String::new(),
+        error: String::new(),
+        cancel_flag: Arc::clone(&cancel_flag),
+    };
+
+    if let Ok(mut map) = download_jobs().lock() {
+        map.insert(job_id.clone(), init_job.clone());
+    }
+
+    let jid = job_id.clone();
+    std::thread::spawn(move || {
+        let update_job = |f: &dyn Fn(&mut DownloadJob)| {
+            if let Ok(mut map) = download_jobs().lock() {
+                if let Some(j) = map.get_mut(&jid) {
+                    f(j);
+                }
+            }
+        };
+
+        let version_dir = managed_versions_root().join(&env_id).join(&version);
+        if let Err(e) = fs::create_dir_all(&version_dir) {
+            update_job(&|j| {
+                j.phase = "error".into();
+                j.error = format!("创建目标目录失败: {}", e);
+            });
+            return;
+        }
+
+        // Probe Content-Length if not already known
+        let total = if expected_size > 0 {
+            expected_size
+        } else {
+            probe_remote_content_length(&url)
+        };
+        if cancel_flag.load(Ordering::Relaxed) {
+            update_job(&|j| j.phase = "cancelled".into());
+            return;
+        }
+        update_job(&|j| {
+            j.total_bytes = total;
+            j.phase = "downloading".into();
+            j.percent = if total > 0 { 0 } else { -1 };
+        });
+
+        let dest_file = version_dir.join(&file_name);
+        let part_file = version_dir.join(format!("{}.part", &file_name));
+        let _ = fs::remove_file(&part_file);
+
+        let mut dl_cmd = Command::new("curl");
+        dl_cmd
+            .args([
+                "-fSL",
+                "--connect-timeout",
+                "15",
+                "--max-time",
+                "1800",
+                "-A",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.8",
+                "-o",
+                &part_file.to_string_lossy(),
+                &url,
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped());
+        #[cfg(target_os = "windows")]
+        {
+            dl_cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        let mut child = match dl_cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                update_job(&|j| {
+                    j.phase = "error".into();
+                    j.error = format!("启动下载进程失败: {}", e);
+                });
+                return;
+            }
+        };
+
+        let mut last_bytes: u64 = 0;
+        let mut last_tick = Instant::now();
+        let mut smooth_speed: f64 = 0.0;
+
+        loop {
+            if cancel_flag.load(Ordering::Relaxed) {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = fs::remove_file(&part_file);
+                update_job(&|j| {
+                    j.phase = "cancelled".into();
+                    j.speed_bps = 0;
+                });
+                return;
+            }
+
+            let cur_bytes = fs::metadata(&part_file).map(|m| m.len()).unwrap_or(last_bytes);
+            let elapsed = last_tick.elapsed().as_secs_f64();
+            if elapsed >= 0.2 {
+                let inst_speed = cur_bytes.saturating_sub(last_bytes) as f64 / elapsed;
+                smooth_speed = if smooth_speed <= 0.1 {
+                    inst_speed
+                } else {
+                    smooth_speed * 0.65 + inst_speed * 0.35
+                };
+                last_bytes = cur_bytes;
+                last_tick = Instant::now();
+                let pct = if total > 0 {
+                    ((cur_bytes.saturating_mul(100) / total).min(99)) as i32
+                } else {
+                    -1
+                };
+                let spd = smooth_speed.max(0.0) as u64;
+                update_job(&|j| {
+                    j.downloaded_bytes = cur_bytes;
+                    j.speed_bps = spd;
+                    j.percent = pct;
+                });
+            }
+
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) => std::thread::sleep(Duration::from_millis(200)),
+                Err(_) => break,
+            }
+        }
+
+        let output = match child.wait_with_output() {
+            Ok(o) => o,
+            Err(e) => {
+                let _ = fs::remove_file(&part_file);
+                update_job(&|j| {
+                    j.phase = "error".into();
+                    j.error = format!("等待下载进程异常: {}", e);
+                });
+                return;
+            }
+        };
+
+        if !output.status.success() {
+            let _ = fs::remove_file(&part_file);
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            update_job(&|j| {
+                j.phase = "error".into();
+                j.speed_bps = 0;
+                j.error = if stderr.is_empty() {
+                    format!("下载失败 ({})", url)
+                } else {
+                    stderr.clone()
+                };
+            });
+            return;
+        }
+
+        let final_size = fs::metadata(&part_file).map(|m| m.len()).unwrap_or(last_bytes);
+        let _ = fs::remove_file(&dest_file);
+        if let Err(e) = fs::rename(&part_file, &dest_file) {
+            let _ = fs::remove_file(&part_file);
+            update_job(&|j| {
+                j.phase = "error".into();
+                j.error = format!("保存下载文件失败: {}", e);
+            });
+            return;
+        }
+
+        let lower_name = file_name.to_ascii_lowercase();
+        let is_archive = lower_name.ends_with(".zip")
+            || lower_name.ends_with(".tar.gz")
+            || lower_name.ends_with(".tgz")
+            || lower_name.ends_with(".tar.xz");
+
+        update_job(&|j| {
+            j.downloaded_bytes = final_size;
+            if j.total_bytes < final_size {
+                j.total_bytes = final_size;
+            }
+            j.percent = 100;
+            j.speed_bps = 0;
+            if is_archive {
+                j.phase = "extracting".into();
+            }
+        });
+
+        let mut extracted = false;
+        if is_archive {
+            let mut tar_cmd = Command::new("tar");
+            tar_cmd.args([
+                "-xf",
+                &dest_file.to_string_lossy(),
+                "-C",
+                &version_dir.to_string_lossy(),
+            ]);
+            #[cfg(target_os = "windows")]
+            {
+                tar_cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            if let Ok(o) = tar_cmd.output() {
+                if o.status.success() {
+                    extracted = true;
+                    let _ = fs::remove_file(&dest_file);
+                }
+            }
+        } else if env_id == "minio" && cfg!(target_os = "windows") && !lower_name.ends_with(".exe") {
+            let minio_exe = version_dir.join("minio.exe");
+            let _ = fs::rename(&dest_file, &minio_exe);
+        }
+
+        let (home_dir, bin_dir) = find_inner_root_and_bin(&version_dir);
+        let done_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let meta = format!(
+            "{{\"envId\":\"{}\",\"version\":\"{}\",\"source\":\"{}\",\"url\":\"{}\",\"fileName\":\"{}\",\"extracted\":{},\"homeDir\":\"{}\",\"binDir\":\"{}\",\"downloadedAtMs\":{}}}",
+            escape_json(&env_id),
+            escape_json(&version),
+            escape_json(&source),
+            escape_json(&url),
+            escape_json(&file_name),
+            if extracted { "true" } else { "false" },
+            escape_json(&home_dir.to_string_lossy()),
+            escape_json(&bin_dir.to_string_lossy()),
+            done_ms
+        );
+        let _ = fs::write(home_dir.join(".devtools-meta.json"), &meta);
+        let _ = fs::write(version_dir.join(".devtools-meta.json"), &meta);
+
+        let dir_s = version_dir.to_string_lossy().to_string();
+        let bin_s = bin_dir.to_string_lossy().to_string();
+        update_job(&|j| {
+            j.phase = "done".into();
+            j.extracted = extracted;
+            j.dir = dir_s.clone();
+            j.bin_dir = bin_s.clone();
+            j.percent = 100;
+            j.speed_bps = 0;
+        });
+    });
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{}}}",
+        escape_json(id),
+        job_to_json(&init_job)
+    )
+}
+
+fn handle_get_download_progress(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let job_id = extract_json_str(&inner_input, "jobId")
+        .or_else(|| extract_json_str(raw_json, "jobId"))
+        .unwrap_or_default();
+
+    if let Ok(map) = download_jobs().lock() {
+        if !job_id.is_empty() {
+            if let Some(job) = map.get(&job_id) {
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{}}}",
+                    escape_json(id),
+                    job_to_json(job)
+                );
+            }
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32006,\"message\":\"未找到下载任务: {}\"}}}}",
+                escape_json(id),
+                escape_json(&job_id)
+            );
+        }
+        let all: Vec<String> = map.values().map(job_to_json).collect();
+        return format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"jobs\":[{}]}}}}",
+            escape_json(id),
+            all.join(",")
+        );
+    }
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32006,\"message\":\"读取下载进度失败\"}}}}",
+        escape_json(id)
+    )
+}
+
+fn handle_cancel_download(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let job_id = extract_json_str(&inner_input, "jobId")
+        .or_else(|| extract_json_str(raw_json, "jobId"))
+        .unwrap_or_default();
+
+    if let Ok(mut map) = download_jobs().lock() {
+        if let Some(job) = map.get_mut(&job_id) {
+            job.cancel_flag.store(true, Ordering::Relaxed);
+            job.phase = "cancelled".into();
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"jobId\":\"{}\"}}}}",
+                escape_json(id),
+                escape_json(&job_id)
+            );
+        }
+    }
+
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":false,\"jobId\":\"{}\"}}}}",
+        escape_json(id),
+        escape_json(&job_id)
     )
 }
 

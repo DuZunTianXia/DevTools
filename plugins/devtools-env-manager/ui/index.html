@@ -625,12 +625,86 @@
       padding: 12px 14px;
       background: var(--dt-surface-soft, #F8FAFC);
       display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .dl-item.downloading {
+      border-color: var(--dt-primary, #2563EB);
+      background: var(--dt-surface, #FFFFFF);
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--dt-primary, #2563EB) 10%, transparent);
+    }
+    .dl-item-top {
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
     .dl-item:hover { border-color: var(--dt-primary, #2563EB); background: var(--dt-surface, #FFFFFF); }
+    .dl-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 2px;
+    }
+    .dl-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--dt-primary, #2563EB) 12%, var(--dt-border, #E2E8F0));
+      overflow: hidden;
+      position: relative;
+    }
+    .dl-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--dt-primary, #2563EB), #3B82F6);
+      transition: width 0.25s ease;
+    }
+    .dl-progress-fill.extracting {
+      background: linear-gradient(90deg, #059669, #10B981);
+    }
+    .dl-progress-fill.indeterminate {
+      width: 38% !important;
+      position: absolute;
+      animation: indeterminateSlide 1.2s ease-in-out infinite;
+    }
+    @keyframes indeterminateSlide {
+      0% { left: -38%; }
+      100% { left: 100%; }
+    }
+    .dl-progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--dt-muted, #64748B);
+      font-variant-numeric: tabular-nums;
+    }
+    .dl-progress-pct {
+      font-weight: 700;
+      color: var(--dt-primary, #2563EB);
+    }
+    .active-dl-card {
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid color-mix(in srgb, var(--dt-primary, #2563EB) 45%, var(--dt-border, #E2E8F0));
+      background: var(--dt-primary-soft, #EFF6FF);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .active-dl-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--dt-text, #0F172A);
+    }
     .dl-info { min-width: 0; flex: 1; }
     .dl-ver {
       font-size: 13.5px;
@@ -1210,6 +1284,7 @@
       drawerVersions: [],
       drawerSourceProvider: "",
       downloadingKey: null,
+      activeDownload: null, // { jobId, envId, envName, version, phase, percent, downloadedBytes, totalBytes, speedBps, fileName }
       runtimesData: null,
       servicesData: null,
       scanningRuntimes: false,
@@ -1515,6 +1590,7 @@
               note: [fmtSize(pkg.size), pkg.name].filter(Boolean).join(" · "),
               url: applySourceProxy(pkg.link, src),
               fileName: pkg.name || ("temurin-" + ver + (isWin ? ".zip" : ".tar.gz")),
+              sizeBytes: Number(pkg.size) || 0,
             });
           }
         }
@@ -1640,6 +1716,7 @@
             note: [fmtSize(file.size), file.filename].filter(Boolean).join(" · "),
             url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
             fileName: file.filename,
+            sizeBytes: Number(file.size) || 0,
           });
           if (items.length >= 16) break;
         }
@@ -1715,6 +1792,7 @@
             note: [fmtSize(asset.size), asset.name].filter(Boolean).join(" · "),
             url,
             fileName: asset.name,
+            sizeBytes: Number(asset.size) || 0,
           });
           if (items.length >= 12) break;
         }
@@ -1990,6 +2068,7 @@
             note: [fmtSize(asset?.size), fileName].filter(Boolean).join(" · "),
             url: applySourceProxy(rawUrl, src),
             fileName,
+            sizeBytes: Number(asset?.size) || 0,
           });
           if (items.length >= 12) break;
         }
@@ -2012,6 +2091,7 @@
             note: [fmtSize(asset.size), asset.name].filter(Boolean).join(" · "),
             url: applySourceProxy(asset.browser_download_url, src),
             fileName: asset.name,
+            sizeBytes: Number(asset.size) || 0,
           });
           if (items.length >= 12) break;
         }
@@ -2463,6 +2543,56 @@
       }
     }
 
+    function formatSpeed(bps) {
+      const n = Number(bps);
+      if (!n || n <= 0) return "";
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " MB/s";
+      if (n >= 1024) return (n / 1024).toFixed(0) + " KB/s";
+      return n + " B/s";
+    }
+
+    function renderDownloadProgressBlock(job) {
+      if (!job) return "";
+      const isConnecting = job.phase === "connecting";
+      const isExtracting = job.phase === "extracting";
+      const hasPct = typeof job.percent === "number" && job.percent >= 0;
+      const pctNum = isExtracting ? 100 : (hasPct ? Math.min(100, Math.max(0, job.percent)) : 0);
+      const fillCls = isExtracting
+        ? "dl-progress-fill extracting"
+        : (isConnecting || !hasPct ? "dl-progress-fill indeterminate" : "dl-progress-fill");
+      const widthStyle = isExtracting ? "100%" : (hasPct ? pctNum + "%" : "38%");
+
+      let leftText = "正在连接下载源...";
+      if (isExtracting) {
+        leftText = "下载完成 (" + (fmtSize(job.downloadedBytes) || "-") + ")，正在自动解压安装...";
+      } else if (job.phase === "downloading") {
+        const dl = fmtSize(job.downloadedBytes) || "0 KB";
+        const tot = job.totalBytes > 0 ? (" / " + fmtSize(job.totalBytes)) : "";
+        const spd = formatSpeed(job.speedBps);
+        leftText = dl + tot + (spd ? " · " + spd : "");
+      }
+
+      const rightText = isExtracting
+        ? "解压中..."
+        : isConnecting
+        ? "连接中"
+        : hasPct
+        ? pctNum + "%"
+        : "下载中";
+
+      return (
+        '<div class="dl-progress-wrap">' +
+          '<div class="dl-progress-track">' +
+            '<div class="' + fillCls + '" style="width:' + widthStyle + ';"></div>' +
+          '</div>' +
+          '<div class="dl-progress-meta">' +
+            '<span>' + esc(leftText) + '</span>' +
+            '<span class="dl-progress-pct">' + esc(rightText) + '</span>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     function renderDrawerBody(rt) {
       const body = $("drawerBody");
       const src = getActiveSource();
@@ -2503,23 +2633,27 @@
         .map((item, idx) => {
           const dlKey = rt.id + "@" + item.version;
           const isBusy = state.downloadingKey === dlKey;
+          const activeJob = isBusy ? state.activeDownload : null;
           const alreadyLocal = installedSet.has(item.version);
           return (
-            '<div class="dl-item">' +
-              '<div class="dl-info">' +
-                '<div class="dl-ver">' +
-                  '<span>' + esc(item.version) + '</span>' +
-                  (item.tag ? '<span class="badge ' + (/LTS|推荐|Stable|Latest/i.test(item.tag) ? "ok" : "run") + '">' + esc(item.tag) + '</span>' : '') +
-                  (alreadyLocal ? '<span class="badge run">已下载</span>' : '') +
+            '<div class="dl-item ' + (isBusy ? "downloading" : "") + '">' +
+              '<div class="dl-item-top">' +
+                '<div class="dl-info">' +
+                  '<div class="dl-ver">' +
+                    '<span>' + esc(item.version) + '</span>' +
+                    (item.tag ? '<span class="badge ' + (/LTS|推荐|Stable|Latest/i.test(item.tag) ? "ok" : "run") + '">' + esc(item.tag) + '</span>' : '') +
+                    (alreadyLocal && !isBusy ? '<span class="badge run">已下载</span>' : '') +
+                  '</div>' +
+                  '<div class="dl-meta" title="' + esc(item.url) + '">' + esc(item.note || item.fileName) + '</div>' +
                 '</div>' +
-                '<div class="dl-meta" title="' + esc(item.url) + '">' + esc(item.note || item.fileName) + '</div>' +
+                '<div class="dl-actions">' +
+                  '<button class="btn btn-sm btn-icon" data-ext-idx="' + idx + '" title="在浏览器中打开下载地址" type="button">' + SVG_UI.external + '</button>' +
+                  (isBusy
+                    ? '<button class="btn btn-sm btn-danger" data-cancel-dl="1" type="button">取消</button>'
+                    : '<button class="btn btn-sm btn-primary" data-dl-idx="' + idx + '" ' + (state.downloadingKey ? "disabled" : "") + ' type="button">' + (alreadyLocal ? "重下" : "下载") + '</button>') +
+                '</div>' +
               '</div>' +
-              '<div class="dl-actions">' +
-                '<button class="btn btn-sm btn-icon" data-ext-idx="' + idx + '" title="在浏览器中打开下载地址" type="button">' + SVG_UI.external + '</button>' +
-                '<button class="btn btn-sm btn-primary" data-dl-idx="' + idx + '" ' + (state.downloadingKey ? "disabled" : "") + ' type="button">' +
-                  (isBusy ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>下载中...</span>' : (alreadyLocal ? "重下" : "下载")) +
-                '</button>' +
-              '</div>' +
+              (isBusy && activeJob ? renderDownloadProgressBlock(activeJob) : '') +
             '</div>'
           );
         })
@@ -2537,32 +2671,160 @@
           if (item) void handleDownloadVersion(rt, item);
         };
       });
+      body.querySelectorAll("[data-cancel-dl]").forEach((btn) => {
+        btn.onclick = () => void handleCancelDownload();
+      });
+    }
+
+    let downloadPollTimer = null;
+    function stopDownloadPoll() {
+      if (downloadPollTimer) {
+        clearInterval(downloadPollTimer);
+        downloadPollTimer = null;
+      }
+    }
+
+    async function handleCancelDownload() {
+      const job = state.activeDownload;
+      if (!job?.jobId) return;
+      stopDownloadPoll();
+      try {
+        await callRust("cancel_download", { jobId: job.jobId });
+      } catch (_) {}
+      state.downloadingKey = null;
+      state.activeDownload = null;
+      toast("已取消下载任务");
+      const rt = getMergedEnvs().find((r) => r.id === state.managingRuntimeId);
+      if (state.drawerOpen && rt) renderDrawerBody(rt);
+      render();
     }
 
     async function handleDownloadVersion(rt, item) {
       const src = getActiveSource();
       const dlKey = rt.id + "@" + item.version;
       state.downloadingKey = dlKey;
+      state.activeDownload = {
+        jobId: "",
+        envId: rt.id,
+        envName: rt.name,
+        version: item.version,
+        fileName: item.fileName || "",
+        phase: "connecting",
+        percent: item.sizeBytes > 0 ? 0 : -1,
+        downloadedBytes: 0,
+        totalBytes: item.sizeBytes || 0,
+        speedBps: 0,
+      };
       renderDrawerBody(rt);
-      toast("开始从「" + src.name + "」下载 " + rt.name + " " + item.version + "...");
+      render();
+      toast("开始从「" + src.name + "」下载 " + rt.name + " " + item.version);
+
       try {
-        const res = await callRust("download_version", {
+        const started = await callRust("start_download", {
           envId: rt.id,
           version: item.version,
           url: item.url,
           fileName: item.fileName || "",
           source: src.name,
+          expectedSize: String(item.sizeBytes || 0),
         });
-        await loadManagedVersions(rt.id);
-        toast(rt.name + " " + item.version + (res?.extracted ? " 已下载并自动解压完成！" : " 已下载到本地目录！"));
+        const jobId = started?.jobId;
+        if (!jobId) throw new Error("后端未返回下载任务 ID");
+        state.activeDownload = { ...state.activeDownload, ...started, envName: rt.name };
+        renderDrawerBody(rt);
         render();
+
+        stopDownloadPoll();
+        let polling = false;
+        downloadPollTimer = setInterval(async () => {
+          if (polling) return;
+          polling = true;
+          try {
+            const prog = await callRust("get_download_progress", { jobId });
+            if (!state.activeDownload || state.activeDownload.jobId !== jobId) {
+              stopDownloadPoll();
+              return;
+            }
+            state.activeDownload = { ...state.activeDownload, ...prog, envName: rt.name };
+
+            if (prog.phase === "done") {
+              stopDownloadPoll();
+              state.downloadingKey = null;
+              state.activeDownload = null;
+              await loadManagedVersions(rt.id);
+              toast(rt.name + " " + item.version + (prog.extracted ? " 已下载并自动解压完成！" : " 已下载到本地目录！"));
+              if (state.drawerOpen && state.managingRuntimeId === rt.id) {
+                const freshRt = getMergedEnvs().find((r) => r.id === rt.id) || rt;
+                renderDrawerBody(freshRt);
+              }
+              render();
+              return;
+            }
+
+            if (prog.phase === "error") {
+              stopDownloadPoll();
+              state.downloadingKey = null;
+              state.activeDownload = null;
+              showBanner("下载失败：" + (prog.error || "未知错误"), "err");
+              toast("下载失败，可在右上角切换其他下载源重试");
+              if (state.drawerOpen && state.managingRuntimeId === rt.id) {
+                renderDrawerBody(rt);
+              }
+              render();
+              return;
+            }
+
+            if (prog.phase === "cancelled") {
+              stopDownloadPoll();
+              state.downloadingKey = null;
+              state.activeDownload = null;
+              if (state.drawerOpen && state.managingRuntimeId === rt.id) {
+                renderDrawerBody(rt);
+              }
+              render();
+              return;
+            }
+
+            // Live progress repaint
+            if (state.drawerOpen && state.managingRuntimeId === rt.id) {
+              renderDrawerBody(rt);
+            }
+            if (state.managingRuntimeId === rt.id) {
+              const liveSlot = document.getElementById("detailActiveDownloadSlot");
+              if (liveSlot) {
+                liveSlot.innerHTML = renderActiveDownloadCard(state.activeDownload);
+                const cBtn = liveSlot.querySelector("[data-cancel-dl]");
+                if (cBtn) cBtn.onclick = () => void handleCancelDownload();
+              }
+            }
+          } catch (_) {
+            // Transient poll error; keep polling
+          } finally {
+            polling = false;
+          }
+        }, 300);
       } catch (e) {
-        showBanner("下载失败：" + (e?.message || e), "err");
-        toast("下载失败，可在右上角切换其他下载源重试");
-      } finally {
+        stopDownloadPoll();
         state.downloadingKey = null;
+        state.activeDownload = null;
+        showBanner("启动下载失败：" + (e?.message || e), "err");
+        toast("启动下载失败，请先热重载插件以启用最新后端");
         if (state.drawerOpen) renderDrawerBody(rt);
+        render();
       }
+    }
+
+    function renderActiveDownloadCard(job) {
+      if (!job) return "";
+      return (
+        '<div class="active-dl-card">' +
+          '<div class="active-dl-top">' +
+            '<span>正在下载 ' + esc(job.envName || job.envId) + ' ' + esc(job.version) + '</span>' +
+            '<button class="btn btn-sm btn-danger" data-cancel-dl="1" type="button">取消下载</button>' +
+          '</div>' +
+          renderDownloadProgressBlock(job) +
+        '</div>'
+      );
     }
 
     async function handleActivateVersion(rt, vObj) {
@@ -2772,6 +3034,11 @@
                 '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
               '</div>' +
             '</div>' +
+            '<div id="detailActiveDownloadSlot">' +
+              (state.activeDownload && state.activeDownload.envId === rt.id
+                ? renderActiveDownloadCard(state.activeDownload)
+                : '') +
+            '</div>' +
             '<div class="ver-card">' +
               '<div class="ver-card-head">' +
                 '<span style="display:inline-flex;align-items:center;gap:8px;">' +
@@ -2817,6 +3084,9 @@
 
         $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "", "");
         $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
+        panel.querySelectorAll("[data-cancel-dl]").forEach((b) => {
+          b.onclick = () => void handleCancelDownload();
+        });
         panel.querySelectorAll("[data-act-idx]").forEach((b) => {
           b.onclick = () => {
             const vObj = rows[Number(b.dataset.actIdx)];

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "devtools.env-manager",
   "name": "软件环境管理",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理：支持官方源与多个命名第三方镜像/加速代理源管理、动态拉取在线版本清单、真实下载解压安装与多版本切换。",
   "author": "DevTools Official",
   "category": "核心环境",
@@ -78,6 +78,24 @@
       "name": "下载并安装版本",
       "description": "从官方源或第三方镜像源下载指定版本并自动解压到托管目录",
       "inputPlaceholder": "{\"envId\":\"nodejs\",\"version\":\"22.14.0\",\"url\":\"https://...\"}"
+    },
+    {
+      "id": "start_download",
+      "name": "启动异步下载任务",
+      "description": "后台启动下载任务并返回 jobId 以支持实时进度条与速度监控",
+      "inputPlaceholder": "{\"envId\":\"nodejs\",\"version\":\"22.14.0\",\"url\":\"https://...\"}"
+    },
+    {
+      "id": "get_download_progress",
+      "name": "查询下载进度",
+      "description": "按 jobId 查询实时下载百分比、已下载字节数与实时网速",
+      "inputPlaceholder": "{\"jobId\":\"dl_...\"}"
+    },
+    {
+      "id": "cancel_download",
+      "name": "取消下载任务",
+      "description": "终止进行中的下载进程并清理临时文件",
+      "inputPlaceholder": "{\"jobId\":\"dl_...\"}"
     },
     {
       "id": "activate_version",
