@@ -1202,6 +1202,8 @@
       arch: "x86_64",
       managingRuntimeId: null,
       managedVersions: null,
+      managedVersionsCache: {},
+      scanningSingleEnv: false,
       drawerOpen: false,
       drawerLoading: false,
       drawerError: "",
@@ -1215,6 +1217,7 @@
     };
 
     const SCAN_CACHE_KEY = "env_local_scan_snapshot_v1";
+    const DETAIL_CACHE_KEY = "env_detail_versions_cache_v1";
     const CACHE_STORAGE_KEY = "env_remote_versions_cache_v1";
     const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours persistent disk cache
     const MAX_CACHE_ENTRIES = 80;
@@ -2309,20 +2312,78 @@
       render();
     }
 
-    async function loadManagedVersions(envId) {
-      try {
-        state.managedVersions = await callRust("list_managed_versions", { envId });
-      } catch (_) {
-        state.managedVersions = { envId, versions: [], activeVersion: "" };
+    function syncSingleEnvIntoMainCache(envId, detailRes) {
+      if (!detailRes || !Array.isArray(detailRes.versions)) return;
+      const list = detailRes.versions;
+      const primary = list.find((v) => v.active) || list[0] || null;
+      const nextVer = primary ? (sanitizeVersion(primary.version) || primary.version) : "";
+      const nextCount = list.length;
+
+      if (!state.runtimesData) {
+        state.runtimesData = { os: state.os, arch: state.arch, runtimes: [] };
       }
+      const runtimes = Array.isArray(state.runtimesData.runtimes) ? [...state.runtimesData.runtimes] : [];
+      const idx = runtimes.findIndex((r) => String(r.id || "").toLowerCase() === envId);
+      const def = ENV_CATALOG.find((e) => e.id === envId);
+      const updatedRec = {
+        id: envId,
+        name: def?.name || envId,
+        category: def?.category || "",
+        installed: Boolean(nextVer),
+        version: nextVer,
+        binPath: primary?.binPath || "",
+        versionCount: nextCount,
+      };
+      if (idx >= 0) runtimes[idx] = { ...runtimes[idx], ...updatedRec };
+      else runtimes.push(updatedRec);
+      state.runtimesData = { ...state.runtimesData, runtimes };
+
+      state.managedVersionsCache[envId] = {
+        ...detailRes,
+        cachedAtMs: Date.now(),
+      };
+      try {
+        void window.DevToolsHost.storage?.set(DETAIL_CACHE_KEY, state.managedVersionsCache);
+        void window.DevToolsHost.storage?.set(SCAN_CACHE_KEY, {
+          runtimesData: state.runtimesData,
+          savedAtMs: Date.now(),
+        });
+      } catch (_) {}
+    }
+
+    async function loadManagedVersions(envId) {
+      const fresh = await callRust("list_managed_versions", { envId });
+      syncSingleEnvIntoMainCache(envId, fresh);
+      if (state.managingRuntimeId === envId) {
+        state.managedVersions = fresh;
+      }
+      return fresh;
     }
 
     async function openManageView(envId) {
       state.managingRuntimeId = envId;
-      state.managedVersions = null;
+      // 1. Immediately display cached detail versions (0ms, no blank screen)
+      const cachedDetail = state.managedVersionsCache[envId] || null;
+      state.managedVersions = cachedDetail;
+      state.scanningSingleEnv = true;
       render();
-      await loadManagedVersions(envId);
-      render();
+
+      // 2. Background targeted scan ONLY for this single env, then replace & re-render
+      try {
+        const fresh = await loadManagedVersions(envId);
+        if (state.managingRuntimeId === envId) {
+          state.managedVersions = fresh;
+        }
+      } catch (_) {
+        if (state.managingRuntimeId === envId && !state.managedVersions) {
+          state.managedVersions = { envId, versions: [], activeVersion: "" };
+        }
+      } finally {
+        if (state.managingRuntimeId === envId) {
+          state.scanningSingleEnv = false;
+          render();
+        }
+      }
     }
 
     function selectCategory(cat) {
@@ -2513,9 +2574,14 @@
           dir: vObj.dir || "",
         });
         toast(res?.message || ("已切换至 " + rt.name + " " + vObj.version));
-        await loadTab("runtimes");
+        state.scanningSingleEnv = true;
+        render();
+        await loadManagedVersions(rt.id);
       } catch (e) {
         showBanner("切换版本失败：" + (e?.message || e), "err");
+      } finally {
+        state.scanningSingleEnv = false;
+        render();
       }
     }
 
@@ -2527,10 +2593,14 @@
           dir: vObj.dir || "",
         });
         toast("已删除 " + rt.name + " " + vObj.version);
+        state.scanningSingleEnv = true;
+        render();
         await loadManagedVersions(rt.id);
-        await loadTab("runtimes");
       } catch (e) {
         showBanner("删除版本失败：" + (e?.message || e), "err");
+      } finally {
+        state.scanningSingleEnv = false;
+        render();
       }
     }
 
@@ -2704,7 +2774,12 @@
             '</div>' +
             '<div class="ver-card">' +
               '<div class="ver-card-head">' +
-                '<span>本地已发现版本</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:8px;">' +
+                  '<span>本地已发现版本</span>' +
+                  (state.scanningSingleEnv
+                    ? '<span class="badge run" style="font-weight:500;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>后台刷新中</span>'
+                    : '') +
+                '</span>' +
                 '<span style="color:var(--dt-muted);font-weight:500;">共 ' + rows.length + ' 个版本</span>' +
               '</div>' +
               (rows.length
@@ -2889,7 +2964,13 @@
 
     $("servicesNavBtn").onclick = () => selectServices();
     $("searchInput").oninput = (e) => { state.query = e.target.value; render(); };
-    $("refreshBtn").onclick = () => void loadTab(state.tab);
+    $("refreshBtn").onclick = () => {
+      if (state.tab === "runtimes" && state.managingRuntimeId) {
+        void openManageView(state.managingRuntimeId);
+      } else {
+        void loadTab(state.tab);
+      }
+    };
     $("drawerCloseBtn").onclick = closeDrawer;
     $("drawerBackdrop").onclick = (e) => { if (e.target === $("drawerBackdrop")) closeDrawer(); };
     $("drawerReloadBtn").onclick = () => {
@@ -2919,12 +3000,16 @@
     (async function boot() {
       let hasCachedRuntimes = false;
       try {
-        const [settings, savedSources, scanSnap] = await Promise.all([
+        const [settings, savedSources, scanSnap, detailCache] = await Promise.all([
           window.DevToolsHost.settings.getAll().catch(() => ({})),
           window.DevToolsHost.storage?.get("env_download_sources_v1").catch(() => null),
           window.DevToolsHost.storage?.get(SCAN_CACHE_KEY).catch(() => null),
+          window.DevToolsHost.storage?.get(DETAIL_CACHE_KEY).catch(() => null),
           loadPersistentCache(),
         ]);
+        if (detailCache && typeof detailCache === "object" && !Array.isArray(detailCache)) {
+          state.managedVersionsCache = detailCache;
+        }
         if (settings?.defaultTab === "services") state.tab = "services";
         if (savedSources && Array.isArray(savedSources.sources) && savedSources.sources.length > 0) {
           const hasOfficial = savedSources.sources.some((s) => s.id === "official");
