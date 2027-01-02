@@ -1170,8 +1170,63 @@
       servicesData: null,
     };
 
+    const CACHE_STORAGE_KEY = "env_remote_versions_cache_v1";
+    const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours persistent disk cache
+    const MAX_CACHE_ENTRIES = 80;
     const remoteCache = new Map();
     const $ = (id) => document.getElementById(id);
+
+    function formatCacheAge(tsMs) {
+      if (!tsMs) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - tsMs) / 1000));
+      if (diffSec < 60) return "刚刚缓存";
+      if (diffSec < 3600) return Math.floor(diffSec / 60) + " 分钟前缓存";
+      return Math.floor(diffSec / 3600) + " 小时前缓存";
+    }
+
+    async function loadPersistentCache() {
+      try {
+        const saved = await window.DevToolsHost.storage?.get(CACHE_STORAGE_KEY);
+        if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+          const now = Date.now();
+          for (const [k, v] of Object.entries(saved)) {
+            if (v && Array.isArray(v.items) && v.cachedAtMs && now - v.cachedAtMs < CACHE_TTL_MS * 4) {
+              remoteCache.set(k, v);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function savePersistentCache() {
+      try {
+        if (remoteCache.size > MAX_CACHE_ENTRIES) {
+          const sorted = Array.from(remoteCache.entries()).sort(
+            (a, b) => (a[1]?.cachedAtMs || 0) - (b[1]?.cachedAtMs || 0)
+          );
+          const toDrop = sorted.length - MAX_CACHE_ENTRIES;
+          for (let i = 0; i < toDrop; i++) {
+            remoteCache.delete(sorted[i][0]);
+          }
+        }
+        const obj = {};
+        for (const [k, v] of remoteCache.entries()) {
+          obj[k] = v;
+        }
+        await window.DevToolsHost.storage?.set(CACHE_STORAGE_KEY, obj);
+      } catch (_) {}
+    }
+
+    async function invalidateSourceCache(sourceId) {
+      let changed = false;
+      for (const key of Array.from(remoteCache.keys())) {
+        if (!sourceId || key.includes("::" + sourceId + "::")) {
+          remoteCache.delete(key);
+          changed = true;
+        }
+      }
+      if (changed) await savePersistentCache();
+    }
 
     function esc(str) {
       return String(str ?? "")
@@ -2096,7 +2151,7 @@
           if (state.activeSourceId === id) {
             state.activeSourceId = state.sources[0]?.id || "official";
           }
-          remoteCache.clear();
+          await invalidateSourceCache(id);
           syncSourceSelectors();
           await persistSources();
           renderSourceModalList();
@@ -2125,7 +2180,7 @@
             ? { ...s, name, url, kind, preset: s.url === url ? s.preset : "custom" }
             : s
         );
-        remoteCache.clear();
+        await invalidateSourceCache(state.editingSourceId);
         syncSourceSelectors();
         await persistSources();
         toast("已更新第三方源「" + name + "」");
@@ -2146,7 +2201,6 @@
           builtin: false,
         });
         state.activeSourceId = newId;
-        remoteCache.clear();
         syncSourceSelectors();
         await persistSources();
         toast("已添加并启用第三方源「" + name + "」");
@@ -2162,7 +2216,7 @@
     async function handleResetDefaultSources() {
       state.sources = DEFAULT_DOWNLOAD_SOURCES.map((s) => ({ ...s }));
       state.activeSourceId = "huaweicloud";
-      remoteCache.clear();
+      await invalidateSourceCache(null);
       syncSourceSelectors();
       await persistSources();
       resetSourceForm();
@@ -2237,30 +2291,56 @@
       $("drawerSourceNote").textContent = "来源：" + src.name;
       $("drawerReloadBtn").innerHTML = SVG_UI.refresh + "<span>刷新</span>";
 
-      if (!forceRefresh && remoteCache.has(cacheKey)) {
-        const cached = remoteCache.get(cacheKey);
+      const cached = remoteCache.get(cacheKey);
+      const isFresh = cached && cached.cachedAtMs && (Date.now() - cached.cachedAtMs < CACHE_TTL_MS);
+
+      if (!forceRefresh && isFresh) {
         state.drawerLoading = false;
         state.drawerVersions = cached.items;
-        state.drawerSourceProvider = cached.provider;
+        state.drawerSourceProvider = (cached.provider || src.name) + " · " + formatCacheAge(cached.cachedAtMs);
         renderDrawerBody(rt);
         return;
       }
 
-      state.drawerLoading = true;
-      state.drawerVersions = [];
-      renderDrawerBody(rt);
+      // Stale-while-revalidate: show stale local cache immediately while updating in background
+      if (!forceRefresh && cached && Array.isArray(cached.items) && cached.items.length > 0) {
+        state.drawerLoading = false;
+        state.drawerVersions = cached.items;
+        state.drawerSourceProvider = (cached.provider || src.name) + " · 正在更新缓存...";
+        renderDrawerBody(rt);
+      } else {
+        state.drawerLoading = true;
+        state.drawerVersions = [];
+        renderDrawerBody(rt);
+      }
 
       try {
         const res = await fetchLiveVersions(rt.id, src);
-        remoteCache.set(cacheKey, res);
-        state.drawerVersions = res.items || [];
-        state.drawerSourceProvider = res.provider || src.name;
-        $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
+        const entry = {
+          items: res.items || [],
+          provider: res.provider || src.name,
+          cachedAtMs: Date.now(),
+        };
+        remoteCache.set(cacheKey, entry);
+        void savePersistentCache();
+        if (state.drawerOpen && state.managingRuntimeId === rt.id && getActiveSource().id === src.id) {
+          state.drawerVersions = entry.items;
+          state.drawerSourceProvider = entry.provider + " · 刚刚更新";
+          $("drawerSourceNote").textContent = "来源：" + state.drawerSourceProvider;
+          state.drawerLoading = false;
+          renderDrawerBody(rt);
+        }
       } catch (e) {
-        state.drawerError = e?.message || String(e);
-      } finally {
-        state.drawerLoading = false;
-        renderDrawerBody(rt);
+        if (state.drawerOpen && state.managingRuntimeId === rt.id && getActiveSource().id === src.id) {
+          if (!forceRefresh && cached && cached.items?.length) {
+            state.drawerSourceProvider = (cached.provider || src.name) + " · 离线缓存 (" + formatCacheAge(cached.cachedAtMs) + ")";
+            toast("在线刷新失败，已展示本地缓存列表");
+          } else {
+            state.drawerError = e?.message || String(e);
+          }
+          state.drawerLoading = false;
+          renderDrawerBody(rt);
+        }
       }
     }
 
@@ -2730,6 +2810,7 @@
         const [settings, savedSources] = await Promise.all([
           window.DevToolsHost.settings.getAll().catch(() => ({})),
           window.DevToolsHost.storage?.get("env_download_sources_v1").catch(() => null),
+          loadPersistentCache(),
         ]);
         if (settings?.defaultTab === "services") state.tab = "services";
         if (savedSources && Array.isArray(savedSources.sources) && savedSources.sources.length > 0) {
