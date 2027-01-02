@@ -1210,8 +1210,11 @@
       downloadingKey: null,
       runtimesData: null,
       servicesData: null,
+      scanningRuntimes: false,
+      scanningServices: false,
     };
 
+    const SCAN_CACHE_KEY = "env_local_scan_snapshot_v1";
     const CACHE_STORAGE_KEY = "env_remote_versions_cache_v1";
     const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours persistent disk cache
     const MAX_CACHE_ENTRIES = 80;
@@ -2275,16 +2278,21 @@
     async function loadTab(tab) {
       showBanner("");
       setRefreshLabel(true);
+      if (tab === "runtimes") state.scanningRuntimes = true;
+      if (tab === "services") state.scanningServices = true;
+      render();
       try {
         if (tab === "runtimes") {
-          const [rt, sv] = await Promise.all([
-            callRust("scan_runtimes"),
-            callRust("list_services").catch(() => null),
-          ]);
+          const rt = await callRust("scan_runtimes");
           state.runtimesData = rt;
           if (rt?.os) state.os = rt.os;
           if (rt?.arch) state.arch = rt.arch;
-          if (sv) state.servicesData = sv;
+          try {
+            void window.DevToolsHost.storage?.set(SCAN_CACHE_KEY, {
+              runtimesData: rt,
+              savedAtMs: Date.now(),
+            });
+          } catch (_) {}
           if (state.managingRuntimeId) {
             await loadManagedVersions(state.managingRuntimeId);
           }
@@ -2294,6 +2302,8 @@
       } catch (e) {
         showBanner("插件后端调用失败: " + (e?.message || e), "err");
       } finally {
+        state.scanningRuntimes = false;
+        state.scanningServices = false;
         setRefreshLabel(false);
       }
       render();
@@ -2613,6 +2623,7 @@
     }
 
     function renderEnvCard(r) {
+      const pendingFirstScan = !state.runtimesData && state.scanningRuntimes;
       return (
         '<div class="env-card" data-manage="' + esc(r.id) + '" role="button" tabindex="0">' +
           '<div class="logo-tile">' + logoImg(r.id, r.name) + '</div>' +
@@ -2623,7 +2634,7 @@
                   '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>' +
                   (r.versionCount > 1 ? '<span style="font-size:11px;color:var(--dt-subtle);white-space:nowrap;">+' + (r.versionCount - 1) + '</span>' : '') +
                 '</div>'
-              : '<div class="ver-none">暂无版本</div>') +
+              : '<div class="ver-none">' + (pendingFirstScan ? '检测中...' : '暂无版本') + '</div>') +
           '</div>' +
           '<button class="manage-btn" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.chevronRight + '</button>' +
         '</div>'
@@ -2756,11 +2767,6 @@
 
       if (state.tab === "runtimes") {
         const titleText = state.selectedCat === "全部" ? "全部环境" : state.selectedCat;
-        if (!state.runtimesData) {
-          $("topbarLeft").innerHTML = '<h1 class="topbar-title">' + esc(titleText) + '</h1>';
-          panel.innerHTML = '<div class="empty">正在检测当前环境版本...</div>';
-          return;
-        }
         const all = getMergedEnvs();
         const list = all.filter((r) => {
           if (state.selectedCat !== "全部" && r.category !== state.selectedCat) return false;
@@ -2774,7 +2780,8 @@
         });
         $("topbarLeft").innerHTML =
           '<h1 class="topbar-title">' + esc(titleText) + '</h1>' +
-          '<span class="topbar-pill">' + list.length + ' 项</span>';
+          '<span class="topbar-pill">' + list.length + ' 项</span>' +
+          (state.scanningRuntimes ? '<span class="topbar-pill" style="color:var(--dt-primary);display:inline-flex;align-items:center;gap:5px;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>同步本机版本</span>' : '');
 
         if (!list.length) {
           panel.innerHTML = '<div class="empty">暂无匹配的软件环境</div>';
@@ -2906,11 +2913,16 @@
     $("scanDirsSaveBtn").onclick = () => void saveScanDirs();
 
     setRefreshLabel(false);
+    // 0ms immediate first paint: render full sidebar + all 19 environment cards right away (never blank!)
+    state.scanningRuntimes = true;
+    render();
+
     (async function boot() {
       try {
-        const [settings, savedSources] = await Promise.all([
+        const [settings, savedSources, scanSnap] = await Promise.all([
           window.DevToolsHost.settings.getAll().catch(() => ({})),
           window.DevToolsHost.storage?.get("env_download_sources_v1").catch(() => null),
+          window.DevToolsHost.storage?.get(SCAN_CACHE_KEY).catch(() => null),
           loadPersistentCache(),
         ]);
         if (settings?.defaultTab === "services") state.tab = "services";
@@ -2922,6 +2934,13 @@
           if (savedSources.activeSourceId && state.sources.some((s) => s.id === savedSources.activeSourceId)) {
             state.activeSourceId = savedSources.activeSourceId;
           }
+        }
+        // Hydrate last-known local versions immediately from disk cache (~10ms)
+        if (scanSnap?.runtimesData) {
+          state.runtimesData = scanSnap.runtimesData;
+          if (scanSnap.runtimesData.os) state.os = scanSnap.runtimesData.os;
+          if (scanSnap.runtimesData.arch) state.arch = scanSnap.runtimesData.arch;
+          render();
         }
         if (window.DevToolsHost.onEvent) {
           window.DevToolsHost.onEvent((eventName, payload) => {
@@ -2936,6 +2955,7 @@
         }
       } catch (_) {}
       syncSourceSelectors();
+      // Background refresh live versions without blocking the already-rendered UI
       await loadTab(state.tab);
     })();
   </script>

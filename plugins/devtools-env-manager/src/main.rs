@@ -1528,36 +1528,58 @@ fn handle_scan_runtimes(id: &str) -> String {
     let custom_dirs = load_custom_scan_dirs();
     let sibling_dirs = detect_sibling_app_dirs(&path_dirs);
 
-    let mut items = Vec::with_capacity(RUNTIME_PROBES.len());
-    for probe in RUNTIME_PROBES {
-        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &sibling_dirs);
-        let primary = discovered
+    // Parallel probe all 19 environments concurrently using std::thread::scope
+    let items: Vec<String> = std::thread::scope(|s| {
+        let handles: Vec<_> = RUNTIME_PROBES
             .iter()
-            .find(|d| d.active_in_path)
-            .or_else(|| discovered.first());
+            .map(|probe| {
+                let path_dirs = &path_dirs;
+                let live_path_env = &live_path_env;
+                let custom_dirs = &custom_dirs;
+                let sibling_dirs = &sibling_dirs;
+                s.spawn(move || {
+                    let discovered = discover_versions_for_probe(
+                        probe,
+                        path_dirs,
+                        live_path_env,
+                        custom_dirs,
+                        sibling_dirs,
+                    );
+                    let primary = discovered
+                        .iter()
+                        .find(|d| d.active_in_path)
+                        .or_else(|| discovered.first());
 
-        let (installed, version, bin_path, count) = if let Some(p) = primary {
-            (
-                true,
-                p.version.clone(),
-                p.bin_path.to_string_lossy().to_string(),
-                discovered.len(),
-            )
-        } else {
-            (false, String::new(), String::new(), 0)
-        };
+                    let (installed, version, bin_path, count) = if let Some(p) = primary {
+                        (
+                            true,
+                            p.version.clone(),
+                            p.bin_path.to_string_lossy().to_string(),
+                            discovered.len(),
+                        )
+                    } else {
+                        (false, String::new(), String::new(), 0)
+                    };
 
-        items.push(format!(
-            "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"installed\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"versionCount\":{}}}",
-            escape_json(probe.id),
-            escape_json(probe.name),
-            escape_json(probe.category),
-            if installed { "true" } else { "false" },
-            escape_json(&version),
-            escape_json(&bin_path),
-            count,
-        ));
-    }
+                    format!(
+                        "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"installed\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"versionCount\":{}}}",
+                        escape_json(probe.id),
+                        escape_json(probe.name),
+                        escape_json(probe.category),
+                        if installed { "true" } else { "false" },
+                        escape_json(&version),
+                        escape_json(&bin_path),
+                        count,
+                    )
+                })
+            })
+            .collect();
+
+        handles
+            .into_iter()
+            .filter_map(|h| h.join().ok())
+            .collect()
+    });
 
     format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"os\":\"{}\",\"arch\":\"{}\",\"scannedAtMs\":{},\"runtimes\":[{}]}}}}",
@@ -1575,39 +1597,61 @@ fn handle_list_services(id: &str) -> String {
     let custom_dirs = load_custom_scan_dirs();
     let sibling_dirs = detect_sibling_app_dirs(&path_dirs);
 
-    let mut items = Vec::with_capacity(SERVICE_PROBES.len());
-    for probe in SERVICE_PROBES {
-        let running = is_local_port_open(probe.default_port);
-        let rt_probe = RUNTIME_PROBES.iter().find(|r| r.id == probe.id);
-        let discovered = if let Some(rp) = rt_probe {
-            discover_versions_for_probe(rp, &path_dirs, &live_path_env, &custom_dirs, &sibling_dirs)
-        } else {
-            Vec::new()
-        };
-        let primary = discovered
+    // Parallel probe all 9 local services + TCP ports concurrently
+    let items: Vec<String> = std::thread::scope(|s| {
+        let handles: Vec<_> = SERVICE_PROBES
             .iter()
-            .find(|d| d.active_in_path)
-            .or_else(|| discovered.first());
-        let (installed, version, bin_path) = if let Some(p) = primary {
-            (true, p.version.clone(), p.bin_path.to_string_lossy().to_string())
-        } else {
-            (running, String::new(), String::new())
-        };
-        let service_name = probe.service_names.first().copied().unwrap_or(probe.id);
+            .map(|probe| {
+                let path_dirs = &path_dirs;
+                let live_path_env = &live_path_env;
+                let custom_dirs = &custom_dirs;
+                let sibling_dirs = &sibling_dirs;
+                s.spawn(move || {
+                    let running = is_local_port_open(probe.default_port);
+                    let rt_probe = RUNTIME_PROBES.iter().find(|r| r.id == probe.id);
+                    let discovered = if let Some(rp) = rt_probe {
+                        discover_versions_for_probe(
+                            rp,
+                            path_dirs,
+                            live_path_env,
+                            custom_dirs,
+                            sibling_dirs,
+                        )
+                    } else {
+                        Vec::new()
+                    };
+                    let primary = discovered
+                        .iter()
+                        .find(|d| d.active_in_path)
+                        .or_else(|| discovered.first());
+                    let (installed, version, bin_path) = if let Some(p) = primary {
+                        (true, p.version.clone(), p.bin_path.to_string_lossy().to_string())
+                    } else {
+                        (running, String::new(), String::new())
+                    };
+                    let service_name = probe.service_names.first().copied().unwrap_or(probe.id);
 
-        items.push(format!(
-            "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"port\":{},\"installed\":{},\"running\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"serviceName\":\"{}\"}}",
-            escape_json(probe.id),
-            escape_json(probe.name),
-            escape_json(probe.category),
-            probe.default_port,
-            if installed { "true" } else { "false" },
-            if running { "true" } else { "false" },
-            escape_json(&version),
-            escape_json(&bin_path),
-            escape_json(service_name),
-        ));
-    }
+                    format!(
+                        "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"port\":{},\"installed\":{},\"running\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"serviceName\":\"{}\"}}",
+                        escape_json(probe.id),
+                        escape_json(probe.name),
+                        escape_json(probe.category),
+                        probe.default_port,
+                        if installed { "true" } else { "false" },
+                        if running { "true" } else { "false" },
+                        escape_json(&version),
+                        escape_json(&bin_path),
+                        escape_json(service_name),
+                    )
+                })
+            })
+            .collect();
+
+        handles
+            .into_iter()
+            .filter_map(|h| h.join().ok())
+            .collect()
+    });
 
     format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"services\":[{}]}}}}",
