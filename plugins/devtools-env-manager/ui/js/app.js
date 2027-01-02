@@ -175,28 +175,85 @@ async function handleOpenVersionDir(envId, version = "", dir = "") {
   }
 }
 
-async function openScanDirsModal() {
-  $("scanDirsModalBackdrop").classList.add("open");
+function syncDownloadDirUi() {
+  const cur = state.downloadDir || state.defaultDownloadDir || "默认目录";
+  const pathEl = $("drawerPathText");
+  if (pathEl) {
+    pathEl.textContent = cur;
+    pathEl.title = "下载保存路径：" + cur;
+  }
+}
+
+async function refreshDirSettings() {
   try {
     const res = await callRust("get_scan_dirs");
-    $("scanDirsTextarea").value = (res?.dirs || []).join("\n");
+    state.downloadDir = res?.downloadDir || res?.versionsRoot || "";
+    state.defaultDownloadDir = res?.defaultDownloadDir || "";
+    syncDownloadDirUi();
+    return res;
   } catch (_) {
-    $("scanDirsTextarea").value = "";
+    return null;
   }
+}
+
+async function openScanDirsModal() {
+  $("scanDirsModalBackdrop").classList.add("open");
+  const res = await refreshDirSettings();
+  $("downloadDirInput").value = res?.downloadDir || state.downloadDir || "";
+  $("downloadDirInput").placeholder = res?.defaultDownloadDir
+    ? ("默认：" + res.defaultDownloadDir)
+    : "例如：D:\\DevEnv\\versions（留空则使用默认路径）";
+  $("scanDirsTextarea").value = (res?.dirs || []).join("\n");
 }
 
 function closeScanDirsModal() {
   $("scanDirsModalBackdrop").classList.remove("open");
 }
 
-async function saveScanDirs() {
+async function handlePickDownloadDir() {
+  const btn = $("pickDownloadDirBtn");
+  btn.disabled = true;
+  btn.textContent = "选择中...";
   try {
-    await callRust("save_scan_dirs", { dirsText: $("scanDirsTextarea").value || "" });
-    closeScanDirsModal();
-    toast("已保存自定义扫描目录，正在重新检测本机环境...");
-    await loadTab(state.tab);
+    const initialDir = $("downloadDirInput").value.trim() || state.downloadDir || "";
+    const res = await callRust("pick_directory", { initialDir });
+    if (res && !res.cancelled && res.path) {
+      $("downloadDirInput").value = res.path;
+    }
   } catch (e) {
-    showBanner("保存扫描目录失败：" + (e?.message || e), "err");
+    showBanner("打开文件夹选择器失败：" + (e?.message || e), "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "选择文件夹";
+  }
+}
+
+function handleResetDownloadDir() {
+  $("downloadDirInput").value = state.defaultDownloadDir || "";
+  toast("已恢复默认下载路径，点击「保存设置」生效");
+}
+
+async function handleOpenDownloadDir() {
+  const dir = $("downloadDirInput").value.trim() || state.downloadDir || "";
+  await handleOpenVersionDir("", "", dir);
+}
+
+async function saveScanDirs() {
+  const downloadDir = $("downloadDirInput").value.trim();
+  const dirsText = $("scanDirsTextarea").value || "";
+  try {
+    const res = await callRust("save_scan_dirs", { downloadDir, dirsText });
+    state.downloadDir = res?.downloadDir || downloadDir || state.defaultDownloadDir;
+    syncDownloadDirUi();
+    closeScanDirsModal();
+    toast("目录设置已保存，正在刷新本地版本...");
+    if (state.tab === "runtimes" && state.managingRuntimeId) {
+      await openManageView(state.managingRuntimeId);
+    } else {
+      await loadTab(state.tab);
+    }
+  } catch (e) {
+    showBanner("保存目录设置失败：" + (e?.message || e), "err");
   }
 }
 
@@ -236,6 +293,10 @@ $("srcSaveBtn").onclick = () => void handleSaveSourceForm();
 $("srcCancelEditBtn").onclick = resetSourceForm;
 $("srcResetBtn").onclick = () => void handleResetDefaultSources();
 $("scanDirsBtn").onclick = () => void openScanDirsModal();
+$("drawerChangePathBtn").onclick = () => void openScanDirsModal();
+$("pickDownloadDirBtn").onclick = () => void handlePickDownloadDir();
+$("openDownloadDirBtn").onclick = () => void handleOpenDownloadDir();
+$("resetDownloadDirBtn").onclick = handleResetDownloadDir;
 $("scanDirsCloseBtn").onclick = closeScanDirsModal;
 $("scanDirsCancelBtn").onclick = closeScanDirsModal;
 $("scanDirsModalBackdrop").onclick = (e) => { if (e.target === $("scanDirsModalBackdrop")) closeScanDirsModal(); };
@@ -288,6 +349,7 @@ render();
     }
   } catch (_) {}
   syncSourceSelectors();
+  void refreshDirSettings();
   if (state.tab === "runtimes" && hasCachedRuntimes) {
     render();
   } else {

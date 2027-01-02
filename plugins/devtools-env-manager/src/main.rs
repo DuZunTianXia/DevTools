@@ -224,6 +224,7 @@ fn main() {
             "open_version_dir" => handle_open_version_dir(&id, trimmed),
             "get_scan_dirs" => handle_get_scan_dirs(&id),
             "save_scan_dirs" => handle_save_scan_dirs(&id, trimmed),
+            "pick_directory" => handle_pick_directory(&id, trimmed),
             _ => format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32601,\"message\":\"未知动作: {}\"}}}}",
                 escape_json(&id),
@@ -262,14 +263,54 @@ fn managed_env_links_root() -> PathBuf {
     app_devtools_dir().join("env")
 }
 
-/// Primary unified managed versions root (`<AppData>/DevTools/versions/`).
-fn managed_versions_root() -> PathBuf {
+/// Default managed versions root (`<AppData>/DevTools/versions/`).
+fn default_managed_versions_root() -> PathBuf {
     app_devtools_dir().join("versions")
+}
+
+fn download_dir_config_file() -> PathBuf {
+    app_devtools_dir().join("env_download_dir.txt")
+}
+
+fn load_custom_download_dir() -> Option<PathBuf> {
+    let raw = fs::read_to_string(download_dir_config_file()).ok()?;
+    let trimmed = raw.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let p = PathBuf::from(trimmed);
+    if p.is_absolute() {
+        Some(p)
+    } else {
+        None
+    }
+}
+
+/// Active managed versions root: user-configured download path if set, otherwise `<AppData>/DevTools/versions/`.
+fn managed_versions_root() -> PathBuf {
+    load_custom_download_dir().unwrap_or_else(default_managed_versions_root)
 }
 
 /// Secondary legacy managed root (`<AppData>/DevTools/env_runtimes/`) also scanned for backwards compatibility.
 fn legacy_runtimes_root() -> PathBuf {
     app_devtools_dir().join("env_runtimes")
+}
+
+/// All managed roots (active custom path + default versions path + legacy path), deduplicated.
+fn all_managed_versions_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let mut seen = HashSet::new();
+    for p in [
+        managed_versions_root(),
+        default_managed_versions_root(),
+        legacy_runtimes_root(),
+    ] {
+        let key = normalize_path_key(&p.to_string_lossy());
+        if !key.is_empty() && seen.insert(key) {
+            roots.push(p);
+        }
+    }
+    roots
 }
 
 fn scan_dirs_config_file() -> PathBuf {
@@ -292,11 +333,17 @@ fn handle_get_scan_dirs(id: &str) -> String {
         .into_iter()
         .map(|p| format!("\"{}\"", escape_json(&p.to_string_lossy())))
         .collect();
+    let default_root = default_managed_versions_root();
+    let custom_dir = load_custom_download_dir();
+    let active_root = custom_dir.clone().unwrap_or_else(|| default_root.clone());
     format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"dirs\":[{}],\"versionsRoot\":\"{}\"}}}}",
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"dirs\":[{}],\"versionsRoot\":\"{}\",\"downloadDir\":\"{}\",\"defaultDownloadDir\":\"{}\",\"isCustomDownloadDir\":{}}}}}",
         escape_json(id),
         dirs.join(","),
-        escape_json(&managed_versions_root().to_string_lossy())
+        escape_json(&active_root.to_string_lossy()),
+        escape_json(&active_root.to_string_lossy()),
+        escape_json(&default_root.to_string_lossy()),
+        custom_dir.is_some()
     )
 }
 
@@ -305,6 +352,45 @@ fn handle_save_scan_dirs(id: &str, raw_json: &str) -> String {
     let dirs_text = extract_json_str(&inner_input, "dirsText")
         .or_else(|| extract_json_str(raw_json, "dirsText"))
         .unwrap_or_default();
+    let download_dir_opt = extract_json_str(&inner_input, "downloadDir")
+        .or_else(|| extract_json_str(raw_json, "downloadDir"));
+
+    if let Some(dl_raw) = download_dir_opt {
+        let trimmed = dl_raw.trim().trim_matches('"');
+        let cfg = download_dir_config_file();
+        if let Some(parent) = cfg.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let default_root = default_managed_versions_root();
+        let is_same_as_default = !trimmed.is_empty()
+            && normalize_path_key(trimmed) == normalize_path_key(&default_root.to_string_lossy());
+        if trimmed.is_empty() || is_same_as_default {
+            let _ = fs::remove_file(&cfg);
+        } else {
+            let p = PathBuf::from(trimmed);
+            if !p.is_absolute() {
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32602,\"message\":\"下载路径必须是有效的绝对路径（例如 D:\\\\DevEnv\\\\versions）\"}}}}",
+                    escape_json(id)
+                );
+            }
+            if let Err(e) = fs::create_dir_all(&p) {
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"无法创建或访问下载目录 ({}): {}\"}}}}",
+                    escape_json(id),
+                    escape_json(&p.to_string_lossy()),
+                    escape_json(&e.to_string())
+                );
+            }
+            if let Err(e) = fs::write(&cfg, p.to_string_lossy().as_bytes()) {
+                return format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"保存下载路径配置失败: {}\"}}}}",
+                    escape_json(id),
+                    escape_json(&e.to_string())
+                );
+            }
+        }
+    }
 
     let mut clean: Vec<String> = Vec::new();
     let mut seen = HashSet::new();
@@ -324,11 +410,105 @@ fn handle_save_scan_dirs(id: &str, raw_json: &str) -> String {
         .iter()
         .map(|d| format!("\"{}\"", escape_json(d)))
         .collect();
+    let active_root = managed_versions_root();
     format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"dirs\":[{}]}}}}",
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"dirs\":[{}],\"downloadDir\":\"{}\"}}}}",
         escape_json(id),
-        json_dirs.join(",")
+        json_dirs.join(","),
+        escape_json(&active_root.to_string_lossy())
     )
+}
+
+fn handle_pick_directory(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let initial_dir = extract_json_str(&inner_input, "initialDir")
+        .or_else(|| extract_json_str(raw_json, "initialDir"))
+        .unwrap_or_default();
+
+    #[cfg(target_os = "windows")]
+    {
+        let init_escaped = initial_dir.replace('\'', "''");
+        let ps = format!(
+            concat!(
+                "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;",
+                "Add-Type -AssemblyName System.Windows.Forms;",
+                "$f = New-Object System.Windows.Forms.Form;",
+                "$f.TopMost = $true; $f.StartPosition = 'CenterScreen'; $f.Opacity = 0; $f.ShowInTaskbar = $false;",
+                "$d = New-Object System.Windows.Forms.FolderBrowserDialog;",
+                "$d.Description = '选择软件环境下载保存目录';",
+                "$d.ShowNewFolderButton = $true;",
+                "if ('{0}' -ne '' -and (Test-Path '{0}')) {{ $d.SelectedPath = '{0}' }};",
+                "$res = $d.ShowDialog($f);",
+                "$f.Dispose();",
+                "if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"
+            ),
+            init_escaped
+        );
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-STA", "-Command", &ps]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        match cmd.output() {
+            Ok(out) => {
+                let picked = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                let cancelled = picked.is_empty();
+                format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"path\":\"{}\",\"cancelled\":{}}}}}",
+                    escape_json(id),
+                    escape_json(&picked),
+                    cancelled
+                )
+            }
+            Err(e) => format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"打开目录选择器失败: {}\"}}}}",
+                escape_json(id),
+                escape_json(&e.to_string())
+            ),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = initial_dir;
+        match Command::new("osascript")
+            .args(["-e", "POSIX path of (choose folder with prompt \"选择软件环境下载保存目录\")"])
+            .output()
+        {
+            Ok(out) if out.status.success() => {
+                let picked = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"path\":\"{}\",\"cancelled\":false}}}}",
+                    escape_json(id),
+                    escape_json(&picked)
+                )
+            }
+            _ => format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"path\":\"\",\"cancelled\":true}}}}",
+                escape_json(id)
+            ),
+        }
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = initial_dir;
+        match Command::new("zenity")
+            .args(["--file-selection", "--directory", "--title=选择软件环境下载保存目录"])
+            .output()
+        {
+            Ok(out) if out.status.success() => {
+                let picked = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                format!(
+                    "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"path\":\"{}\",\"cancelled\":false}}}}",
+                    escape_json(id),
+                    escape_json(&picked)
+                )
+            }
+            _ => format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"path\":\"\",\"cancelled\":true}}}}",
+                escape_json(id)
+            ),
+        }
+    }
 }
 
 /// Read fresh merged User + Machine PATH from Windows Registry (like FlyEnv EnvSync),
@@ -841,7 +1021,7 @@ fn discover_versions_for_probe(
     custom_dirs: &[PathBuf],
     sibling_dirs: &[PathBuf],
 ) -> Vec<DiscoveredVersion> {
-    let managed_roots = vec![managed_versions_root(), legacy_runtimes_root()];
+    let managed_roots = all_managed_versions_roots();
     let mut candidate_bins: Vec<(PathBuf, bool)> = Vec::new(); // (bin_path, from_path)
 
     // 1. Live PATH directories in exact priority order
@@ -982,7 +1162,7 @@ fn env_home_var(env_id: &str) -> Option<&'static str> {
 }
 
 fn read_active_version_marker(env_id: &str) -> String {
-    for root in [managed_versions_root(), legacy_runtimes_root()] {
+    for root in all_managed_versions_roots() {
         let p = root.join(env_id).join(".active_version");
         if let Ok(s) = fs::read_to_string(p) {
             let t = s.trim().to_string();
@@ -1779,13 +1959,11 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
         };
         (h, b)
     } else {
-        let cand_v = managed_versions_root().join(&env_id).join(&version);
-        let cand_l = legacy_runtimes_root().join(&env_id).join(&version);
-        let vdir = if cand_v.is_dir() {
-            cand_v
-        } else if cand_l.is_dir() {
-            cand_l
-        } else {
+        let vdir_opt = all_managed_versions_roots()
+            .into_iter()
+            .map(|r| r.join(&env_id).join(&version))
+            .find(|p| p.is_dir());
+        let Some(vdir) = vdir_opt else {
             return format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32003,\"message\":\"本地未找到该版本目录\"}}}}",
                 escape_json(id)
@@ -2008,10 +2186,10 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
         );
     };
 
-    let allowed_roots = [
-        managed_versions_root().join(&env_id),
-        legacy_runtimes_root().join(&env_id),
-    ];
+    let allowed_roots: Vec<PathBuf> = all_managed_versions_roots()
+        .into_iter()
+        .map(|r| r.join(&env_id))
+        .collect();
 
     let target = if !target_dir_raw.trim().is_empty() {
         let p = PathBuf::from(&target_dir_raw);
@@ -2024,12 +2202,11 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
             );
         }
     } else {
-        let cand_v = managed_versions_root().join(&env_id).join(&version);
-        if cand_v.is_dir() {
-            cand_v
-        } else {
-            legacy_runtimes_root().join(&env_id).join(&version)
-        }
+        all_managed_versions_roots()
+            .into_iter()
+            .map(|r| r.join(&env_id).join(&version))
+            .find(|p| p.is_dir())
+            .unwrap_or_else(|| managed_versions_root().join(&env_id).join(&version))
     };
 
     if target.is_dir() {
@@ -2042,7 +2219,9 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
         }
     }
     if read_active_version_marker(&env_id) == version {
-        let _ = fs::remove_file(managed_versions_root().join(&env_id).join(".active_version"));
+        for root in all_managed_versions_roots() {
+            let _ = fs::remove_file(root.join(&env_id).join(".active_version"));
+        }
     }
 
     format!(

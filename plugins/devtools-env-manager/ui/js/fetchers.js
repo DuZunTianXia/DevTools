@@ -533,30 +533,55 @@ async function fetchLiveVersions(envId, src) {
 
   if (envId === "mongodb") {
     const data = await fetchRemoteJson("https://downloads.mongodb.org/current.json");
-    const targetPlat = isWin ? "windows" : isMac ? "osx" : "linux";
     const items = [];
+    const seen = new Set();
     for (const v of data.versions || []) {
-      if (v.release_candidate) continue;
-      const dl = (v.downloads || []).find(
-        (d) =>
-          d.edition === "targeted" &&
-          d.arch === (isArm && isMac ? "arm64" : "x86_64") &&
-          String(d.target || "").toLowerCase().includes(targetPlat) &&
-          d.archive?.url
-      );
+      if (v.release_candidate || !v.version || seen.has(v.version)) continue;
+      const dl = (v.downloads || []).find((d) => {
+        if (!d.archive?.url) return false;
+        const ed = String(d.edition || "").toLowerCase();
+        if (ed === "enterprise" || ed === "source") return false;
+        const target = String(d.target || "").toLowerCase();
+        const urlLower = String(d.archive.url || "").toLowerCase();
+        if (isWin) {
+          return (
+            (ed === "base" || ed === "targeted" || !ed) &&
+            d.arch === "x86_64" &&
+            (target.includes("win") || urlLower.includes("/windows/")) &&
+            urlLower.endsWith(".zip")
+          );
+        }
+        if (isMac) {
+          const wantArch = isArm ? "arm64" : "x86_64";
+          return (
+            (ed === "base" || ed === "targeted" || !ed) &&
+            d.arch === wantArch &&
+            (target.includes("mac") || target.includes("osx") || urlLower.includes("/osx/"))
+          );
+        }
+        const wantArch = isArm ? "aarch64" : "x86_64";
+        return (
+          (ed === "targeted" || ed === "base" || !ed) &&
+          d.arch === wantArch &&
+          (urlLower.includes("/linux/") || target.includes("ubuntu") || target.includes("debian"))
+        );
+      });
       if (!dl) continue;
+      seen.add(v.version);
       const rawUrl = dl.archive.url;
-      const fileName = rawUrl.split("/").pop() || ("mongodb-" + v.version + ".zip");
+      const fileName = rawUrl.split("/").pop() || ("mongodb-" + v.version + (isWin ? ".zip" : ".tgz"));
+      const majorMinor = String(v.version).split(".").slice(0, 2).join(".");
       items.push({
         version: v.version,
-        tag: items.length === 0 ? "Latest" : "Community",
-        note: [v.date, fileName].filter(Boolean).join(" · "),
+        tag: items.length === 0 ? "Latest" : ("MongoDB " + majorMinor),
+        note: [v.date, fmtSize(dl.archive?.size), fileName].filter(Boolean).join(" · "),
         url: isProxy ? applySourceProxy(rawUrl, src) : rawUrl,
         fileName,
+        sizeBytes: Number(dl.archive?.size) || 0,
       });
-      if (items.length >= 12) break;
+      if (items.length >= 14) break;
     }
-    return { provider: isOfficial ? "MongoDB 官方发行库" : (src.name + " · MongoDB 官方"), items };
+    return { provider: isOfficial ? "MongoDB 官方发行库 (fastdl.mongodb.org)" : (src.name + " · MongoDB 官方 CDN"), items };
   }
 
   if (envId === "redis") {

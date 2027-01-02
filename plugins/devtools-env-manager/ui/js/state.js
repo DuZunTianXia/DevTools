@@ -23,6 +23,8 @@ const state = {
   servicesData: null,
   scanningRuntimes: false,
   scanningServices: false,
+  downloadDir: "",
+  defaultDownloadDir: "",
 };
 
 const SCAN_CACHE_KEY = "env_local_scan_snapshot_v1";
@@ -47,7 +49,7 @@ async function loadPersistentCache() {
     if (saved && typeof saved === "object" && !Array.isArray(saved)) {
       const now = Date.now();
       for (const [k, v] of Object.entries(saved)) {
-        if (v && Array.isArray(v.items) && v.cachedAtMs && now - v.cachedAtMs < CACHE_TTL_MS * 4) {
+        if (v && Array.isArray(v.items) && v.items.length > 0 && v.cachedAtMs && now - v.cachedAtMs < CACHE_TTL_MS * 4) {
           remoteCache.set(k, v);
         }
       }

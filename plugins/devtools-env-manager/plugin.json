@@ -117,15 +117,21 @@
     },
     {
       "id": "get_scan_dirs",
-      "name": "读取自定义扫描目录",
-      "description": "获取用户配置的额外本机环境扫描目录列表",
+      "name": "读取目录与路径配置",
+      "description": "获取软件下载保存路径与额外的本机环境扫描目录列表",
       "inputPlaceholder": "{}"
     },
     {
       "id": "save_scan_dirs",
-      "name": "保存自定义扫描目录",
-      "description": "保存额外的本机环境扫描目录并重新发现本地版本",
-      "inputPlaceholder": "{\"dirsText\":\"D:\\\\SoftWare\"}"
+      "name": "保存目录与路径配置",
+      "description": "保存自定义软件下载路径与额外本机扫描目录",
+      "inputPlaceholder": "{\"downloadDir\":\"D:\\\\DevEnv\\\\versions\",\"dirsText\":\"D:\\\\SoftWare\"}"
+    },
+    {
+      "id": "pick_directory",
+      "name": "选择本地文件夹",
+      "description": "调起系统原生文件夹选择对话框并返回选中路径",
+      "inputPlaceholder": "{}"
     }
   ]
 }

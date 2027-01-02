@@ -74,12 +74,12 @@
             </span>
             <input id="searchInput" class="search-input" placeholder="搜索技术名称或版本..." />
           </div>
-          <button id="scanDirsBtn" class="btn" type="button" title="配置额外的本机软件扫描目录（如 D:\SoftWare）">
+          <button id="scanDirsBtn" class="btn" type="button" title="设置软件下载保存路径与本机额外扫描目录">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
               <circle cx="12" cy="13" r="2.2"/><path d="m14.8 15.8-1.2-1.2"/>
             </svg>
-            <span>扫描目录</span>
+            <span>目录设置</span>
           </button>
           <button id="refreshBtn" class="btn" type="button"></button>
         </div>
@@ -113,6 +113,12 @@
           <select id="drawerSourceSelect" class="source-select" style="flex:1;" aria-label="切换下载源"></select>
           <button id="drawerManageSourceBtn" class="btn btn-sm" type="button">管理源</button>
           <button id="drawerReloadBtn" class="btn btn-sm" type="button"></button>
+        </div>
+
+        <div class="drawer-path-bar">
+          <span class="drawer-path-label">保存至</span>
+          <span id="drawerPathText" class="drawer-path-val" title="">默认目录</span>
+          <button id="drawerChangePathBtn" class="link-btn" type="button">修改路径</button>
         </div>
       </div>
 
@@ -177,9 +183,9 @@
     </div>
   </div>
 
-  <!-- Custom Local Scan Directories Modal -->
+  <!-- Download Path & Local Scan Directories Modal -->
   <div id="scanDirsModalBackdrop" class="modal-backdrop">
-    <div class="modal" style="width:540px;" role="dialog" aria-modal="true">
+    <div class="modal" style="width:580px;" role="dialog" aria-modal="true">
       <div class="modal-head">
         <div class="modal-head-left">
           <div class="modal-icon" aria-hidden="true">
@@ -188,8 +194,8 @@
             </svg>
           </div>
           <div>
-            <div class="modal-title">自定义扫描目录</div>
-            <div class="modal-sub">除注册表 PATH、托管目录与常见安装路径外，额外递归扫描这些目录</div>
+            <div class="modal-title">目录与路径设置</div>
+            <div class="modal-sub">自定义软件环境下载保存路径，以及额外的本机扫描目录</div>
           </div>
         </div>
         <button id="scanDirsCloseBtn" class="icon-close" type="button" aria-label="关闭">
@@ -200,14 +206,27 @@
       </div>
       <div class="modal-body">
         <div class="src-form">
-          <div class="src-form-title">每行填写一个目录绝对路径</div>
-          <textarea id="scanDirsTextarea" rows="5" class="field-input" style="height:auto;padding:10px;font-family:ui-monospace,monospace;line-height:1.55;resize:vertical;" placeholder="例如：&#10;D:\SoftWare&#10;D:\DevEnv\Java&#10;E:\Tools"></textarea>
-          <div class="src-form-hint" id="scanDirsBuiltinHint">默认已自动扫描：系统注册表 User/Machine PATH、DevTools/versions 及常见系统安装目录。</div>
+          <div class="path-section-head">
+            <div class="src-form-title">软件下载保存路径</div>
+            <button id="resetDownloadDirBtn" class="link-btn" type="button">恢复默认路径</button>
+          </div>
+          <div class="path-input-row">
+            <input id="downloadDirInput" class="field-input" style="font-family:ui-monospace,monospace;" placeholder="例如：D:\DevEnv\versions（留空则使用默认路径）" />
+            <button id="pickDownloadDirBtn" class="btn btn-sm" type="button">选择文件夹</button>
+            <button id="openDownloadDirBtn" class="btn btn-sm" type="button">打开</button>
+          </div>
+          <div class="src-form-hint" id="downloadDirHint">下载的环境将按「下载路径\环境名\版本号」结构保存；切换目录后，旧目录中已安装的版本仍会被自动识别。</div>
+        </div>
+
+        <div class="src-form">
+          <div class="src-form-title">额外本机扫描目录（每行一个绝对路径）</div>
+          <textarea id="scanDirsTextarea" rows="4" class="field-input" style="height:auto;padding:10px;font-family:ui-monospace,monospace;line-height:1.55;resize:vertical;" placeholder="例如：&#10;D:\SoftWare&#10;D:\DevEnv\Java&#10;E:\Tools"></textarea>
+          <div class="src-form-hint" id="scanDirsBuiltinHint">默认已自动扫描：系统注册表 User/Machine PATH、下载保存目录及常见系统安装目录。</div>
         </div>
       </div>
       <div class="modal-foot">
         <button id="scanDirsCancelBtn" class="btn btn-sm" type="button">取消</button>
-        <button id="scanDirsSaveBtn" class="btn btn-sm btn-primary" type="button">保存并重新扫描</button>
+        <button id="scanDirsSaveBtn" class="btn btn-sm btn-primary" type="button">保存设置</button>
       </div>
     </div>
   </div>

@@ -6,7 +6,12 @@ async function loadDrawerVersions(rt, forceRefresh = false) {
   $("drawerReloadBtn").innerHTML = SVG_UI.refresh + "<span>刷新</span>";
 
   const cached = remoteCache.get(cacheKey);
-  const isFresh = cached && cached.cachedAtMs && (Date.now() - cached.cachedAtMs < CACHE_TTL_MS);
+  const isFresh =
+    cached &&
+    Array.isArray(cached.items) &&
+    cached.items.length > 0 &&
+    cached.cachedAtMs &&
+    Date.now() - cached.cachedAtMs < CACHE_TTL_MS;
 
   if (!forceRefresh && isFresh) {
     state.drawerLoading = false;
@@ -35,8 +40,10 @@ async function loadDrawerVersions(rt, forceRefresh = false) {
       provider: res.provider || src.name,
       cachedAtMs: Date.now(),
     };
-    remoteCache.set(cacheKey, entry);
-    void savePersistentCache();
+    if (entry.items.length > 0) {
+      remoteCache.set(cacheKey, entry);
+      void savePersistentCache();
+    }
     if (state.drawerOpen && state.managingRuntimeId === rt.id && getActiveSource().id === src.id) {
       state.drawerVersions = entry.items;
       state.drawerSourceProvider = entry.provider + " · 刚刚更新";
@@ -390,6 +397,7 @@ function openDownloadDrawer(rt) {
   $("drawerTitle").textContent = "下载 " + rt.name + " 新版本";
   $("drawerSub").textContent = "当前版本：" + (rt.version || "暂无");
   syncSourceSelectors();
+  if (typeof syncDownloadDirUi === "function") syncDownloadDirUi();
   $("drawerBackdrop").classList.add("open");
   void loadDrawerVersions(rt, false);
 }
