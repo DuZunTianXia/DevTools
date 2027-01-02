@@ -209,9 +209,7 @@ pub fn render_default_native_config(cfg: &ServiceSettings, home_dir: Option<&Pat
                 "character-set-server={}\n",
                 if cfg.charset.is_empty() { "utf8mb4" } else { &cfg.charset }
             ));
-            s.push_str("default-storage-engine=INNODB\n");
-            s.push_str("max_connections=200\n");
-            s.push_str("sql_mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION\n\n");
+            s.push_str("max_connections=200\n\n");
             s.push_str("[client]\n");
             s.push_str(&format!("port={}\n", cfg.port));
             s.push_str(&format!(
@@ -346,6 +344,36 @@ fn find_primary_service_bin(svc_id: &str) -> Option<PrimaryServiceBin> {
         bin_dir: primary.bin_dir.clone(),
         home_dir: primary.home_dir.clone(),
     })
+}
+
+fn find_tool_in_service(bin: &PrimaryServiceBin, names: &[&str]) -> Option<PathBuf> {
+    let dirs = [
+        bin.bin_dir.clone(),
+        bin.home_dir.join("bin"),
+        bin.home_dir.join("sbin"),
+        bin.home_dir.clone(),
+    ];
+    for d in &dirs {
+        if let Some(found) = find_tool_in_bin_dir(d, names) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn last_non_empty_log_hint(svc_id: &str) -> String {
+    let tail = read_log_tail(svc_id, 12);
+    let lines: Vec<&str> = tail
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty() && !l.starts_with("[DevTools]"))
+        .collect();
+    if lines.is_empty() {
+        String::new()
+    } else {
+        let pick = lines[lines.len().saturating_sub(2)..].join(" | ");
+        format!("（日志：{}）", pick.chars().take(180).collect::<String>())
+    }
 }
 
 fn find_tool_in_bin_dir(bin_dir: &Path, names: &[&str]) -> Option<PathBuf> {
@@ -630,8 +658,8 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
 
     match cfg.service_id.as_str() {
         "mysql" => {
-            let mysqld = find_tool_in_bin_dir(&bin.bin_dir, &["mysqld"])
-                .ok_or_else(|| "未找到 mysqld 可执行文件".to_string())?;
+            let mysqld = find_tool_in_service(&bin, &["mysqld"])
+                .ok_or_else(|| "当前 MySQL 版本目录中未找到 mysqld 可执行文件（可能仅安装了客户端）".to_string())?;
             append_log_line(
                 "mysql",
                 &format!("启动 MySQL ({}) 端口 {}", bin.version, cfg.port),
@@ -649,17 +677,21 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             let child = cmd.spawn().map_err(|e| format!("启动 mysqld 失败: {e}"))?;
             let _ = fs::write(service_pid_file("mysql"), child.id().to_string());
 
-            if wait_for_port(cfg.port, true, 6000) {
+            if wait_for_port(cfg.port, true, 10000) {
                 if freshly_initialized && !cfg.password.is_empty() {
                     let _ = apply_mysql_root_password_live(&bin, cfg.port, "", &cfg.password);
                 }
                 Ok(format!("MySQL {} 已在端口 {} 启动", bin.version, cfg.port))
             } else {
-                Err("MySQL 进程已启动但端口暂未就绪，请点击「运行日志」查看详情".to_string())
+                let hint = last_non_empty_log_hint("mysql");
+                Err(format!(
+                    "MySQL 启动超时或异常退出，请查看「运行日志」{}",
+                    hint
+                ))
             }
         }
         "pgsql" => {
-            let pg_ctl = find_tool_in_bin_dir(&bin.bin_dir, &["pg_ctl"])
+            let pg_ctl = find_tool_in_service(&bin, &["pg_ctl"])
                 .ok_or_else(|| "未找到 pg_ctl 可执行文件".to_string())?;
             append_log_line(
                 "pgsql",
@@ -683,14 +715,14 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                 append_log_line("pgsql", &err);
                 return Err(format!("启动 PostgreSQL 失败: {}", err));
             }
-            if wait_for_port(cfg.port, true, 5000) {
+            if wait_for_port(cfg.port, true, 6000) {
                 Ok(format!("PostgreSQL {} 已在端口 {} 启动", bin.version, cfg.port))
             } else {
                 Ok("PostgreSQL 启动命令已发送，请稍候查看日志".to_string())
             }
         }
         "redis" => {
-            let redis_bin = find_tool_in_bin_dir(&bin.bin_dir, &["redis-server"])
+            let redis_bin = find_tool_in_service(&bin, &["redis-server"])
                 .ok_or_else(|| "未找到 redis-server 可执行文件".to_string())?;
             append_log_line(
                 "redis",
@@ -708,14 +740,15 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             }
             let child = cmd.spawn().map_err(|e| format!("启动 redis-server 失败: {e}"))?;
             let _ = fs::write(service_pid_file("redis"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 3500) {
+            if wait_for_port(cfg.port, true, 4000) {
                 Ok(format!("Redis {} 已在端口 {} 启动", bin.version, cfg.port))
             } else {
-                Err("Redis 启动失败或端口未响应，请查看运行日志".to_string())
+                let hint = last_non_empty_log_hint("redis");
+                Err(format!("Redis 启动失败或端口未响应，请查看运行日志{}", hint))
             }
         }
         "mongodb" => {
-            let mongod = find_tool_in_bin_dir(&bin.bin_dir, &["mongod"])
+            let mongod = find_tool_in_service(&bin, &["mongod"])
                 .ok_or_else(|| "未找到 mongod 可执行文件".to_string())?;
             append_log_line(
                 "mongodb",
@@ -733,14 +766,15 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             }
             let child = cmd.spawn().map_err(|e| format!("启动 mongod 失败: {e}"))?;
             let _ = fs::write(service_pid_file("mongodb"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 5000) {
+            if wait_for_port(cfg.port, true, 6000) {
                 Ok(format!("MongoDB {} 已在端口 {} 启动", bin.version, cfg.port))
             } else {
-                Err("MongoDB 进程已启动但端口未就绪，请查看运行日志".to_string())
+                let hint = last_non_empty_log_hint("mongodb");
+                Err(format!("MongoDB 进程已启动但端口未就绪，请查看运行日志{}", hint))
             }
         }
         "minio" => {
-            let minio_bin = find_tool_in_bin_dir(&bin.bin_dir, &["minio"])
+            let minio_bin = find_tool_in_service(&bin, &["minio"])
                 .unwrap_or_else(|| bin.bin_path.clone());
             let cport = if cfg.console_port == 0 { 9001 } else { cfg.console_port };
             append_log_line(
@@ -774,14 +808,15 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
             }
             let child = cmd.spawn().map_err(|e| format!("启动 MinIO 失败: {e}"))?;
             let _ = fs::write(service_pid_file("minio"), child.id().to_string());
-            if wait_for_port(cfg.port, true, 4000) {
+            if wait_for_port(cfg.port, true, 5000) {
                 Ok(format!("MinIO 已启动（API :{} / Console :{}）", cfg.port, cport))
             } else {
-                Err("MinIO 启动失败，请查看运行日志".to_string())
+                let hint = last_non_empty_log_hint("minio");
+                Err(format!("MinIO 启动失败，请查看运行日志{}", hint))
             }
         }
         "rabbitmq" => {
-            if let Some(rmq) = find_tool_in_bin_dir(&bin.bin_dir, &["rabbitmq-server"]) {
+            if let Some(rmq) = find_tool_in_service(&bin, &["rabbitmq-server"]) {
                 append_log_line("rabbitmq", &format!("启动 RabbitMQ 端口 {}", cfg.port));
                 let out_f = open_log()?;
                 let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
@@ -801,8 +836,8 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                 }
                 let child = cmd.spawn().map_err(|e| format!("启动 RabbitMQ 失败: {e}"))?;
                 let _ = fs::write(service_pid_file("rabbitmq"), child.id().to_string());
-                let _ = wait_for_port(cfg.port, true, 5000);
-                return Ok("RabbitMQ 已启动".to_string());
+                let _ = wait_for_port(cfg.port, true, 6000);
+                return Ok("RabbitMQ 启动命令已发送（首次启动需数秒，请查看运行日志）".to_string());
             }
             if let Some(probe) = SERVICE_PROBES.iter().find(|p| p.id == "rabbitmq") {
                 for name in probe.service_names {
@@ -811,22 +846,111 @@ fn start_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                     }
                 }
             }
-            Err("未找到 RabbitMQ 启动程序或系统服务".to_string())
+            Err("未找到 RabbitMQ 启动程序（rabbitmq-server），请确认已安装完整 RabbitMQ 与 Erlang 环境".to_string())
         }
-        _ => {
-            // HBase / Spark / Hadoop: try OS service fallback
-            if let Some(probe) = SERVICE_PROBES.iter().find(|p| p.id == cfg.service_id) {
-                let mut last_err = String::new();
-                for name in probe.service_names {
-                    match run_os_service_op(name, "start") {
-                        Ok(msg) => return Ok(msg),
-                        Err(e) => last_err = e,
-                    }
+        "spark" => {
+            if let Some(spark_cls) = find_tool_in_service(&bin, &["spark-class", "spark-class2"]) {
+                let web_port = if cfg.console_port > 0 { cfg.console_port } else { cfg.port };
+                append_log_line("spark", &format!("启动 Spark Master Web UI :{}", web_port));
+                let out_f = open_log()?;
+                let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
+                let mut cmd = if cfg!(target_os = "windows") {
+                    let mut c = Command::new("cmd");
+                    c.args([
+                        "/C",
+                        &spark_cls.to_string_lossy(),
+                        "org.apache.spark.deploy.master.Master",
+                        "--host",
+                        &cfg.bind_host,
+                        "--webui-port",
+                        &web_port.to_string(),
+                    ]);
+                    c
+                } else {
+                    let mut c = Command::new(&spark_cls);
+                    c.args([
+                        "org.apache.spark.deploy.master.Master",
+                        "--host",
+                        &cfg.bind_host,
+                        "--webui-port",
+                        &web_port.to_string(),
+                    ]);
+                    c
+                };
+                cmd.env("SPARK_HOME", &bin.home_dir)
+                    .stdout(Stdio::from(out_f))
+                    .stderr(Stdio::from(err_f));
+                #[cfg(target_os = "windows")]
+                {
+                    cmd.creation_flags(CREATE_NO_WINDOW);
                 }
-                return Err(format!("启动 {} 失败（请确认已注册服务或使用其专属启动脚本）: {}", cfg.service_id, last_err));
+                let child = cmd.spawn().map_err(|e| format!("启动 Spark Master 失败: {e}"))?;
+                let _ = fs::write(service_pid_file("spark"), child.id().to_string());
+                if wait_for_port(web_port, true, 6000) {
+                    return Ok(format!("Spark Master 已在端口 {} 启动", web_port));
+                }
+                let hint = last_non_empty_log_hint("spark");
+                return Err(format!("Spark Master 启动未就绪（请确认已配置 Java 环境）{}", hint));
             }
-            Err(format!("暂不支持直接托管启动 {}", cfg.service_id))
+            Err("未找到 Spark 启动脚本（bin/spark-class），请先在「版本管理」中下载安装".to_string())
         }
+        "hbase" => {
+            if let Some(hbase_bin) = find_tool_in_service(&bin, &["hbase"]) {
+                append_log_line("hbase", "启动 HBase Master");
+                let out_f = open_log()?;
+                let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
+                let mut cmd = if cfg!(target_os = "windows") {
+                    let mut c = Command::new("cmd");
+                    c.args(["/C", &hbase_bin.to_string_lossy(), "master", "start"]);
+                    c
+                } else {
+                    let mut c = Command::new(&hbase_bin);
+                    c.args(["master", "start"]);
+                    c
+                };
+                cmd.env("HBASE_HOME", &bin.home_dir)
+                    .stdout(Stdio::from(out_f))
+                    .stderr(Stdio::from(err_f));
+                #[cfg(target_os = "windows")]
+                {
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let child = cmd.spawn().map_err(|e| format!("启动 HBase 失败: {e}"))?;
+                let _ = fs::write(service_pid_file("hbase"), child.id().to_string());
+                let _ = wait_for_port(cfg.port, true, 5000);
+                return Ok("HBase Master 启动指令已发送，请在「运行日志」查看启动状态".to_string());
+            }
+            Err("未找到 HBase 启动程序（bin/hbase），请先在「版本管理」中下载安装".to_string())
+        }
+        "hadoop" => {
+            if let Some(hdfs_bin) = find_tool_in_service(&bin, &["hdfs", "hadoop"]) {
+                append_log_line("hadoop", "启动 Hadoop NameNode");
+                let out_f = open_log()?;
+                let err_f = out_f.try_clone().map_err(|e| e.to_string())?;
+                let mut cmd = if cfg!(target_os = "windows") {
+                    let mut c = Command::new("cmd");
+                    c.args(["/C", &hdfs_bin.to_string_lossy(), "namenode"]);
+                    c
+                } else {
+                    let mut c = Command::new(&hdfs_bin);
+                    c.arg("namenode");
+                    c
+                };
+                cmd.env("HADOOP_HOME", &bin.home_dir)
+                    .stdout(Stdio::from(out_f))
+                    .stderr(Stdio::from(err_f));
+                #[cfg(target_os = "windows")]
+                {
+                    cmd.creation_flags(CREATE_NO_WINDOW);
+                }
+                let child = cmd.spawn().map_err(|e| format!("启动 Hadoop NameNode 失败: {e}"))?;
+                let _ = fs::write(service_pid_file("hadoop"), child.id().to_string());
+                let _ = wait_for_port(cfg.port, true, 5000);
+                return Ok("Hadoop NameNode 启动指令已发送，请在「运行日志」查看状态".to_string());
+            }
+            Err("未找到 Hadoop 启动程序（bin/hdfs），请先在「版本管理」中下载安装".to_string())
+        }
+        _ => Err(format!("暂不支持托管启动 {}", cfg.service_id)),
     }
 }
 
@@ -871,7 +995,7 @@ fn stop_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
 
     // Still open -> try OS service stop fallback
     if let Some(probe) = SERVICE_PROBES.iter().find(|p| p.id == cfg.service_id) {
-        let mut last_err = String::new();
+        let mut non_missing_err = String::new();
         for name in probe.service_names {
             match run_os_service_op(name, "stop") {
                 Ok(msg) => {
@@ -882,12 +1006,16 @@ fn stop_managed_service(cfg: &ServiceSettings) -> Result<String, String> {
                         msg
                     });
                 }
-                Err(e) => last_err = e,
+                Err(e) if e == "SERVICE_NOT_FOUND" => {}
+                Err(e) => non_missing_err = e,
             }
         }
+        if !non_missing_err.is_empty() {
+            return Err(non_missing_err);
+        }
         return Err(format!(
-            "停止 {} 失败（端口 {} 仍被外部进程占用，可能需要管理员权限）: {}",
-            cfg.service_id, cfg.port, last_err
+            "端口 {} 由外部进程占用（非本工具启动），可在「端口检测」插件中查看或终止该进程",
+            cfg.port
         ));
     }
 

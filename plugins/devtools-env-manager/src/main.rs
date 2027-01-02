@@ -2480,28 +2480,45 @@ fn handle_control_service(id: &str, raw_json: &str) -> String {
 
 pub(crate) fn run_os_service_op(service_name: &str, op: &str) -> Result<String, String> {
     if cfg!(target_os = "windows") {
-        let run_net = |verb: &str| -> Result<String, String> {
-            let mut cmd = Command::new("net");
-            cmd.args([verb, service_name]);
-            #[cfg(target_os = "windows")]
-            {
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
-            let out = cmd.output().map_err(|e| e.to_string())?;
-            if out.status.success() {
-                Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-            } else {
-                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-            }
+        let escaped = service_name.replace('\'', "''");
+        let ps_action = match op {
+            "start" => "Start-Service -Name $s.Name -ErrorAction Stop",
+            "stop" => "Stop-Service -Name $s.Name -Force -ErrorAction Stop",
+            "restart" => "Restart-Service -Name $s.Name -Force -ErrorAction Stop",
+            _ => return Err(format!("不支持的操作: {}", op)),
         };
-        match op {
-            "start" => run_net("start"),
-            "stop" => run_net("stop"),
-            "restart" => {
-                let _ = run_net("stop");
-                run_net("start")
-            }
-            _ => Err(format!("不支持的操作: {}", op)),
+        let ps = format!(
+            "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; \
+             $s = Get-Service -Name '{}' -ErrorAction SilentlyContinue; \
+             if (-not $s) {{ [Console]::Error.WriteLine('SERVICE_NOT_FOUND'); exit 44 }}; \
+             try {{ {}; Write-Output ('已执行系统服务 ' + $s.Name) }} \
+             catch {{ [Console]::Error.WriteLine($_.Exception.Message); exit 1 }}",
+            escaped, ps_action
+        );
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-Command", &ps]);
+        #[cfg(target_os = "windows")]
+        {
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let out = cmd.output().map_err(|e| e.to_string())?;
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        if out.status.success() {
+            Ok(stdout)
+        } else if stderr.contains("SERVICE_NOT_FOUND") {
+            Err("SERVICE_NOT_FOUND".to_string())
+        } else if stderr.to_lowercase().contains("access")
+            || stderr.contains("拒绝访问")
+            || stderr.contains("权限")
+        {
+            Err(format!("需要管理员权限控制系统服务「{}」: {}", service_name, stderr))
+        } else {
+            Err(if stderr.is_empty() {
+                format!("控制系统服务「{}」失败", service_name)
+            } else {
+                stderr
+            })
         }
     } else if cfg!(target_os = "macos") {
         let out = Command::new("brew")

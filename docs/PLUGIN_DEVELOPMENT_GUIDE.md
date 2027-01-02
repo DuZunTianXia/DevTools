@@ -169,7 +169,7 @@ my-plugin/
 | `window:open` | 弹出独立插件窗口或置顶无边框悬浮窗（如流量监控球） | `DevToolsHost.window.open(opts)` / `close(label)` |
 | `rpc:stdio` | 声明提供 Stdio JSON-RPC 后端 | `DevToolsHost.invokeBackend()` / 运行台 / 跨插件调用 |
 
-> **免权基础能力**：读取/保存自身配置（`DevToolsHost.settings.*`）、写入剪贴板（`DevToolsHost.copyText()`）、读取自身上下文（`DevToolsHost.getContext()`）无需额外声明权限。
+> **免权基础能力**：应用内官方统一消息提示（`DevToolsHost.ui.toast` / `DevToolsHost.toast`）、读取/保存自身配置（`DevToolsHost.settings.*`）、写入剪贴板（`DevToolsHost.copyText()`）、读取自身上下文（`DevToolsHost.getContext()`）无需额外声明权限。
 
 ## 5. 插件配置页（`settingsSchema`）
 
@@ -250,6 +250,20 @@ window.DevToolsHost.onEvent((eventName, payload) => {
 - `DevToolsHost.fs.readText(path) / writeText(path, content) / listDir(path) / exists(path)`：通用本地文件读写与目录列举（需 `fs:read` / `fs:write`）。
 - `DevToolsHost.plugins.list() / invoke(pluginId, actionId, input) / open(pluginId, params)`：跨插件联动。
 - `DevToolsHost.events.emit(eventName, payload)` & `DevToolsHost.onEvent((eventName, payload) => ...)`：跨窗口全局事件总线（需 `events:bus`；Tauri 模式下会通过全局 `plugin-bus-event` 同步广播至主窗口与所有已打开的插件独立窗口）。
+- **`DevToolsHost.ui.toast` / `DevToolsHost.toast`**（官方统一消息提示，**免权、强烈推荐**）：
+  - 插件应统一调用宿主提供的官方 Toast 组件展示应用内轻提示，避免各插件自行实现样式和位置不一的消息气泡。
+  - 支持四种语义类型：`success`、`error`、`warning`、`info`，可选 `title` 与 `durationMs`（1200–10000ms）：
+    ```js
+    // 语义化快捷调用（推荐）
+    DevToolsHost.ui.toast.success("配置已保存并生效");
+    DevToolsHost.ui.toast.error("启动服务失败：端口 3306 已被占用", "启动失败");
+    DevToolsHost.ui.toast.warning("请先选择下载目录");
+    DevToolsHost.ui.toast.info("正在后台刷新本地版本...");
+
+    // 通用调用形式（DevToolsHost.toast 为同义简写）
+    DevToolsHost.toast("下载完成", "success", { title: "软件环境", durationMs: 3500 });
+    ```
+  - 与 `DevToolsHost.notify(title, body)` 的区别：`ui.toast` 用于应用内操作反馈（免权、统一顶部悬浮样式）；`notify` 用于操作系统的桌面级系统通知（需声明 `notify:send`）。
 - `DevToolsHost.ui.getTheme() / applyTheme(tokens) / resetTheme()`：主题换肤（需 `ui:theme`）。允许安全修改白名单 CSS 变量：`bg`、`surface`、`surface-soft`、`border`、`border-strong`、`primary`、`primary-hover`、`primary-soft`、`text`、`muted`、`subtle`、`titlebar-bg`、`modal-bg`、`radius`；宿主会自动广播 `theme_changed` 事件到所有插件。
 - `DevToolsHost.tray.setItems([{ id, label }])`：动态注册/替换当前插件在系统托盘右键菜单中的子项（需 `tray:menu`；传空数组可清空）；点击菜单项时插件通过 `onEvent("tray_menu_click", { itemId })` 接收。
 - `DevToolsHost.system.info() / getAutostart() / setAutostart(enabled)`：读取系统信息（需 `system:info`）或查询/设置工具箱开机自动启动（需 `system:autostart`）。

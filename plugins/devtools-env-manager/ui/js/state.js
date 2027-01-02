@@ -169,8 +169,14 @@ function setRefreshLabel(busy) {
 }
 
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, tone = "success", title) {
+  if (!msg) return;
+  if (window.DevToolsHost?.ui?.toast) {
+    void window.DevToolsHost.ui.toast(msg, tone, title ? { title } : undefined);
+    return;
+  }
   const el = $("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
@@ -179,9 +185,20 @@ function toast(msg) {
 
 function showBanner(msg, type = "ok") {
   const el = $("banner");
-  if (!msg) { el.className = "banner"; el.textContent = ""; return; }
-  el.className = "banner " + type;
-  el.textContent = msg;
+  if (!msg) {
+    if (el) { el.className = "banner"; el.textContent = ""; }
+    return;
+  }
+  if (window.DevToolsHost?.ui?.toast) {
+    const tone = type === "err" ? "error" : type === "warn" ? "warning" : "success";
+    void window.DevToolsHost.ui.toast(msg, tone);
+    if (el) { el.className = "banner"; el.textContent = ""; }
+    return;
+  }
+  if (el) {
+    el.className = "banner " + type;
+    el.textContent = msg;
+  }
 }
 
 async function callRust(action, payload = {}) {

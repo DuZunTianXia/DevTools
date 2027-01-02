@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { PluginRecord } from "../types/domain";
 import { apiBridge } from "../services/bridge";
+import { ToastTone, useToast } from "./Toast";
 
 export interface PluginContainerViewProps {
   plugin: PluginRecord;
@@ -102,6 +103,29 @@ function buildInjectedHead(
     });
   }
 
+  function sendToast(message, toneOrOpts, extraOpts) {
+    var payload = { message: String(message == null ? "" : message), tone: "info" };
+    if (typeof toneOrOpts === "string") {
+      payload.tone = toneOrOpts;
+      if (extraOpts && typeof extraOpts === "object") {
+        if (extraOpts.title) payload.title = String(extraOpts.title);
+        if (typeof extraOpts.durationMs === "number") payload.durationMs = extraOpts.durationMs;
+      } else if (typeof extraOpts === "string") {
+        payload.title = extraOpts;
+      }
+    } else if (toneOrOpts && typeof toneOrOpts === "object") {
+      if (toneOrOpts.tone) payload.tone = String(toneOrOpts.tone);
+      if (toneOrOpts.type) payload.tone = String(toneOrOpts.type);
+      if (toneOrOpts.title) payload.title = String(toneOrOpts.title);
+      if (typeof toneOrOpts.durationMs === "number") payload.durationMs = toneOrOpts.durationMs;
+    }
+    return sendRequest("host_call", "ui.toast", payload);
+  }
+  sendToast.success = function(message, titleOrOpts) { return sendToast(message, "success", titleOrOpts); };
+  sendToast.error = function(message, titleOrOpts) { return sendToast(message, "error", titleOrOpts); };
+  sendToast.warning = function(message, titleOrOpts) { return sendToast(message, "warning", titleOrOpts); };
+  sendToast.info = function(message, titleOrOpts) { return sendToast(message, "info", titleOrOpts); };
+
   window.DevToolsHost = {
     getContext: function() { return context; },
     call: function(method, params) {
@@ -162,10 +186,12 @@ function buildInjectedHead(
       close: function(label) { return sendRequest("host_call", "window.close", { label: String(label || "") }); }
     },
     ui: {
+      toast: sendToast,
       getTheme: function() { return sendRequest("host_call", "ui.getTheme", {}); },
       applyTheme: function(tokens) { return sendRequest("host_call", "ui.applyTheme", { tokens: tokens || {} }); },
       resetTheme: function() { return sendRequest("host_call", "ui.resetTheme", {}); }
     },
+    toast: sendToast,
     notify: function(title, body) {
       return sendRequest("host_call", "notify.send", { title: String(title || ""), body: String(body || "") });
     },
@@ -209,6 +235,7 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
   onOpenServiceDetail,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const hostToast = useToast();
   const [rawHtml, setRawHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -456,6 +483,31 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
             return;
           }
 
+          if (method === "ui.toast") {
+            const rawMsg = String(params.message ?? "").trim();
+            if (!rawMsg) {
+              reply(false, null, "缺少 message 参数");
+              return;
+            }
+            const rawTone = String(params.tone ?? params.type ?? "info").toLowerCase();
+            const tone: ToastTone =
+              rawTone === "success" || rawTone === "error" || rawTone === "warning" || rawTone === "info"
+                ? rawTone
+                : "info";
+            const title =
+              typeof params.title === "string" && params.title.trim()
+                ? params.title.trim().slice(0, 80)
+                : undefined;
+            const rawDuration = typeof params.durationMs === "number" ? params.durationMs : undefined;
+            const durationMs =
+              rawDuration !== undefined
+                ? Math.min(10000, Math.max(1200, rawDuration))
+                : undefined;
+            hostToast.push(tone, rawMsg.slice(0, 400), title, durationMs);
+            reply(true, { shown: true, tone });
+            return;
+          }
+
           if (method === "ui.getTheme") {
             try {
               const saved = localStorage.getItem("devtools_host_theme");
@@ -571,7 +623,7 @@ export const PluginContainerView: React.FC<PluginContainerViewProps> = ({
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [plugin.id, plugin.permissions, onOpenPlugin, onOpenServiceDetail]);
+  }, [plugin.id, plugin.permissions, onOpenPlugin, onOpenServiceDetail, hostToast]);
 
   if (loading) {
     return (
