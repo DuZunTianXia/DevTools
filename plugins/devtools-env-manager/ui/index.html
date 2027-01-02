@@ -454,80 +454,405 @@
     .svc-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     /* Version Management Detail Page */
-    .detail-wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .detail-breadcrumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      margin-left: 4px;
+    }
+    .detail-crumb-root {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--dt-muted, #64748B);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.14s ease;
+    }
+    .detail-crumb-root:hover { color: var(--dt-primary, #2563EB); }
+    .detail-crumb-sep {
+      color: var(--dt-subtle, #94A3B8);
+      display: inline-flex;
+      opacity: 0.7;
+    }
+    .detail-wrap {
+      max-width: 1080px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    #detailActiveDownloadSlot:empty { display: none; }
+
     .detail-hero {
-      padding: 18px 20px;
-      border-radius: 16px;
+      position: relative;
+      padding: 22px 26px;
+      border-radius: 18px;
       border: 1px solid var(--dt-border, #E2E8F0);
-      background: var(--dt-surface-soft, #F8FAFC);
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--dt-primary, #2563EB) 6%, var(--dt-surface, #FFFFFF)) 0%,
+        var(--dt-surface, #FFFFFF) 54%,
+        color-mix(in srgb, #10B981 5%, var(--dt-surface, #FFFFFF)) 100%
+      );
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 20px;
       flex-wrap: wrap;
+      overflow: hidden;
     }
-    .detail-hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    .detail-hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .detail-title {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--dt-text, #0F172A);
+    .detail-hero::after {
+      content: "";
+      position: absolute;
+      top: -48px;
+      right: -40px;
+      width: 200px;
+      height: 200px;
+      border-radius: 999px;
+      background: radial-gradient(circle, color-mix(in srgb, var(--dt-primary, #2563EB) 10%, transparent) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .detail-hero-left {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 16px;
+      min-width: 0;
+      flex: 1;
+    }
+    .logo-tile-xl {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    }
+    .detail-hero-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .detail-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .detail-title {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--dt-text, #0F172A);
+      line-height: 1.15;
     }
     .detail-cat {
       font-size: 11px;
       font-weight: 600;
       color: var(--dt-muted, #64748B);
-      background: var(--dt-surface, #FFFFFF);
+      background: var(--dt-surface-soft, #F8FAFC);
       border: 1px solid var(--dt-border, #E2E8F0);
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
     }
-    .detail-sub {
+    .detail-metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
       font-size: 12.5px;
       color: var(--dt-muted, #64748B);
-      margin-top: 4px;
+    }
+    .detail-metric-sep {
+      width: 3px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--dt-border-strong, #CBD5E1);
+    }
+    .detail-count-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--dt-muted, #64748B);
+      font-variant-numeric: tabular-nums;
+    }
+    .detail-hero-actions {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .btn-cta {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 11px;
+      font-size: 13px;
+    }
+    .btn-hero-sec {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      background: var(--dt-surface, #FFFFFF);
     }
 
-    .ver-card {
-      border-radius: 16px;
-      border: 1px solid var(--dt-border, #E2E8F0);
-      background: var(--dt-surface, #FFFFFF);
-      overflow: hidden;
-    }
-    .ver-card-head {
-      padding: 13px 18px;
-      border-bottom: 1px solid var(--dt-border, #E2E8F0);
-      background: var(--dt-surface-soft, #F8FAFC);
+    .ver-section {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--dt-text, #0F172A);
+      flex-direction: column;
+      gap: 13px;
     }
-    .ver-row {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--dt-border, #E2E8F0);
+    .ver-section-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      padding: 0 2px;
       flex-wrap: wrap;
     }
-    .ver-row:last-child { border-bottom: none; }
-    .ver-row-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-    .ver-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .ver-section-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ver-section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--dt-text, #0F172A);
+      letter-spacing: -0.01em;
+    }
+    .ver-section-count {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--dt-muted, #64748B);
+      background: var(--dt-surface-soft, #F8FAFC);
+      border: 1px solid var(--dt-border, #E2E8F0);
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+    .ver-section-hint {
+      font-size: 12px;
+      color: var(--dt-subtle, #94A3B8);
+    }
+
+    .ver-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 12px;
+    }
+    .ver-item {
+      position: relative;
+      padding: 16px 18px;
+      border-radius: 15px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface, #FFFFFF);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .ver-item:hover {
+      border-color: color-mix(in srgb, var(--dt-primary, #2563EB) 42%, var(--dt-border, #E2E8F0));
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      transform: translateY(-1px);
+    }
+    .ver-item.is-active {
+      border-color: color-mix(in srgb, #10B981 44%, var(--dt-border, #E2E8F0));
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, #10B981 7%, var(--dt-surface, #FFFFFF)) 0%,
+        var(--dt-surface, #FFFFFF) 62%
+      );
+      box-shadow: 0 4px 18px color-mix(in srgb, #10B981 10%, transparent);
+    }
+    .ver-item.is-active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 14px;
+      bottom: 14px;
+      width: 3.5px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, #10B981, #059669);
+    }
+    .ver-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ver-item-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .ver-status-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--dt-surface-soft, #F8FAFC);
+      border: 1px solid var(--dt-border, #E2E8F0);
+      color: var(--dt-subtle, #94A3B8);
+      transition: all 0.16s ease;
+    }
+    .ver-item.is-active .ver-status-icon {
+      background: color-mix(in srgb, #10B981 14%, var(--dt-surface, #FFFFFF));
+      border-color: color-mix(in srgb, #10B981 30%, transparent);
+      color: #059669;
+    }
+    .ver-meta-col {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ver-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .ver-num {
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      color: var(--dt-text, #0F172A);
+    }
+    .ver-item-foot {
+      padding-top: 10px;
+      border-top: 1px solid color-mix(in srgb, var(--dt-border, #E2E8F0) 68%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ver-path-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      font-size: 11.5px;
+      color: var(--dt-subtle, #94A3B8);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      cursor: pointer;
+      transition: color 0.14s ease;
+    }
+    .ver-path-row svg { flex-shrink: 0; }
+    .ver-path-row:hover {
+      color: var(--dt-primary, #2563EB);
+    }
+    .ver-path-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ver-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-switch {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 9px;
+      border: 1px solid color-mix(in srgb, var(--dt-primary, #2563EB) 28%, transparent);
+      background: color-mix(in srgb, var(--dt-primary, #2563EB) 9%, var(--dt-surface, #FFFFFF));
+      color: var(--dt-primary, #2563EB);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-switch:hover:not(:disabled) {
+      background: var(--dt-primary, #2563EB);
+      border-color: var(--dt-primary, #2563EB);
+      color: #FFFFFF;
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--dt-primary, #2563EB) 28%, transparent);
+    }
+    .btn-switch:disabled { opacity: 0.55; cursor: not-allowed; }
+    .icon-act {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--dt-border, #E2E8F0);
+      background: var(--dt-surface, #FFFFFF);
+      color: var(--dt-muted, #64748B);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .icon-act:hover {
+      border-color: var(--dt-border-strong, #CBD5E1);
+      background: var(--dt-surface-soft, #F8FAFC);
+      color: var(--dt-text, #0F172A);
+    }
+    .icon-act.danger:hover {
+      border-color: #FECACA;
+      background: #FEF2F2;
+      color: #DC2626;
+    }
+    .ver-empty {
+      padding: 54px 24px;
+      border-radius: 16px;
+      border: 1px dashed var(--dt-border-strong, #CBD5E1);
+      background: var(--dt-surface-soft, #F8FAFC);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .ver-empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--dt-surface, #FFFFFF);
+      border: 1px solid var(--dt-border, #E2E8F0);
+      color: var(--dt-subtle, #94A3B8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      margin-bottom: 4px;
+    }
+    .ver-empty-title {
       font-size: 14.5px;
       font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: var(--dt-text, #0F172A);
+    }
+    .ver-empty-desc {
+      font-size: 12.5px;
+      color: var(--dt-muted, #64748B);
+      max-width: 380px;
+      line-height: 1.5;
+    }
+    .ver-empty-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
     }
 
     .badge {
@@ -688,22 +1013,33 @@
       color: var(--dt-primary, #2563EB);
     }
     .active-dl-card {
-      padding: 13px 16px;
+      padding: 15px 18px;
       border-radius: 14px;
-      border: 1px solid color-mix(in srgb, var(--dt-primary, #2563EB) 45%, var(--dt-border, #E2E8F0));
-      background: var(--dt-primary-soft, #EFF6FF);
+      border: 1px solid color-mix(in srgb, var(--dt-primary, #2563EB) 34%, var(--dt-border, #E2E8F0));
+      background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--dt-primary, #2563EB) 7%, var(--dt-surface, #FFFFFF)) 0%,
+        var(--dt-surface, #FFFFFF) 65%
+      );
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--dt-primary, #2563EB) 8%, transparent);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
     .active-dl-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 700;
       color: var(--dt-text, #0F172A);
+    }
+    .active-dl-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--dt-primary, #2563EB);
     }
     .dl-info { min-width: 0; flex: 1; }
     .dl-ver {
@@ -1254,6 +1590,9 @@
       trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
       external: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
       check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      checkCircle: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+      pkg: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+      folderSm: '<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
       edit: '<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     };
 
@@ -2866,7 +3205,7 @@
       return (
         '<div class="active-dl-card">' +
           '<div class="active-dl-top">' +
-            '<span>正在下载 ' + esc(job.envName || job.envId) + ' ' + esc(job.version) + '</span>' +
+            '<span class="active-dl-title">' + SVG_UI.download + '<span>正在下载 ' + esc(job.envName || job.envId) + ' ' + esc(job.version) + '</span></span>' +
             '<button class="btn btn-sm btn-danger" data-cancel-dl="1" type="button">取消下载</button>' +
           '</div>' +
           renderDownloadProgressBlock(job) +
@@ -3037,12 +3376,18 @@
         searchBox.style.display = "none";
         $("topbarLeft").innerHTML =
           '<button id="backToListBtn" class="btn btn-sm" type="button">' + SVG_UI.arrowLeft + '<span>返回</span></button>' +
-          '<h1 class="topbar-title">' + esc(rt.name) + ' 版本管理</h1>';
-        $("backToListBtn").onclick = () => {
+          '<div class="detail-breadcrumb">' +
+            '<span id="crumbRootBtn" class="detail-crumb-root">' + esc(rt.category) + '</span>' +
+            '<span class="detail-crumb-sep">' + SVG_UI.chevronRight + '</span>' +
+            '<h1 class="topbar-title">' + esc(rt.name) + '</h1>' +
+          '</div>';
+        const goBackToList = () => {
           state.managingRuntimeId = null;
           closeDrawer();
           render();
         };
+        $("backToListBtn").onclick = goBackToList;
+        $("crumbRootBtn").onclick = goBackToList;
 
         const managedList = state.managedVersions?.versions || [];
         const hasSystemOnly = rt.version && !managedList.some((m) => sanitizeVersion(m.version) === rt.version);
@@ -3057,83 +3402,118 @@
             binDir: m.binDir || "",
           })),
           ...(hasSystemOnly ? [{ version: rt.version, rawVersion: rt.version, active: true, managed: false, source: "系统 PATH", dir: "", binDir: "" }] : []),
-        ];
+        ].sort((a, b) => {
+          if (a.active !== b.active) return a.active ? -1 : 1;
+          return compareSemverDesc(a.version, b.version);
+        });
+
+        const activeVerText = rows.find((r) => r.active)?.version || rt.version || "";
 
         panel.innerHTML =
           '<div class="detail-wrap">' +
-            '<div class="detail-hero">' +
+            '<section class="detail-hero">' +
               '<div class="detail-hero-left">' +
-                '<div class="logo-tile logo-tile-lg">' + logoImg(rt.id, rt.name) + '</div>' +
-                '<div>' +
-                  '<div class="detail-title">' +
-                    '<span>' + esc(rt.name) + '</span>' +
+                '<div class="logo-tile logo-tile-xl">' + logoImg(rt.id, rt.name) + '</div>' +
+                '<div class="detail-hero-info">' +
+                  '<div class="detail-title-row">' +
+                    '<span class="detail-title">' + esc(rt.name) + '</span>' +
                     '<span class="detail-cat">' + esc(rt.category) + '</span>' +
                   '</div>' +
-                  '<div class="detail-sub">' +
-                    '<span>当前版本</span>' +
-                    (rt.version
-                      ? '<span class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(rt.version) + '</span></span>'
-                      : '<span class="ver-none">暂无版本</span>') +
+                  '<div class="detail-metrics">' +
+                    (activeVerText
+                      ? '<span class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">当前 ' + esc(activeVerText) + '</span></span>'
+                      : '<span class="ver-none">暂未激活版本</span>') +
+                    '<span class="detail-metric-sep"></span>' +
+                    '<span class="detail-count-text">已安装 ' + rows.length + ' 个版本</span>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
               '<div class="detail-hero-actions">' +
-                '<button id="openEnvRootDirBtn" class="btn" type="button">' + SVG_UI.folder + '<span>托管目录</span></button>' +
-                '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
+                '<button id="openEnvRootDirBtn" class="btn btn-hero-sec" type="button">' + SVG_UI.folder + '<span>托管目录</span></button>' +
+                '<button id="openDownloadDrawerBtn" class="btn btn-primary btn-cta" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
               '</div>' +
-            '</div>' +
+            '</section>' +
             '<div id="detailActiveDownloadSlot">' +
               (state.activeDownload && state.activeDownload.envId === rt.id
                 ? renderActiveDownloadCard(state.activeDownload)
                 : '') +
             '</div>' +
-            '<div class="ver-card">' +
-              '<div class="ver-card-head">' +
-                '<span style="display:inline-flex;align-items:center;gap:8px;">' +
-                  '<span>本地已发现版本</span>' +
+            '<section class="ver-section">' +
+              '<div class="ver-section-head">' +
+                '<div class="ver-section-left">' +
+                  '<span class="ver-section-title">本地版本列表</span>' +
+                  '<span class="ver-section-count">' + rows.length + '</span>' +
                   (state.scanningSingleEnv
-                    ? '<span class="badge run" style="font-weight:500;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>后台刷新中</span>'
+                    ? '<span class="badge run" style="font-weight:500;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>同步中</span>'
                     : '') +
-                '</span>' +
-                '<span style="color:var(--dt-muted);font-weight:500;">共 ' + rows.length + ' 个版本</span>' +
+                '</div>' +
+                (rows.length > 1
+                  ? '<span class="ver-section-hint">点击「设为当前」可一键切换全局默认版本</span>'
+                  : '') +
               '</div>' +
               (rows.length
-                ? rows
-                    .map((v, idx) => {
-                      const swKey = rt.id + "@" + v.rawVersion + "@" + (v.binDir || "");
-                      const isSwitching = state.switchingVerKey === swKey;
-                      return (
-                        '<div class="ver-row">' +
-                          '<div style="min-width:0;flex:1;">' +
-                            '<div class="ver-row-left">' +
-                              '<span class="ver-num">' + esc(v.version) + '</span>' +
-                              (v.active ? '<span class="badge ok"><span class="dot"></span>当前生效</span>' : '') +
+                ? '<div class="ver-list">' +
+                    rows
+                      .map((v, idx) => {
+                        const swKey = rt.id + "@" + v.rawVersion + "@" + (v.binDir || "");
+                        const isSwitching = state.switchingVerKey === swKey;
+                        return (
+                          '<div class="ver-item ' + (v.active ? 'is-active' : '') + '">' +
+                            '<div class="ver-item-top">' +
+                              '<div class="ver-item-main">' +
+                                '<div class="ver-status-icon" aria-hidden="true">' + (v.active ? SVG_UI.checkCircle : SVG_UI.pkg) + '</div>' +
+                                '<div class="ver-meta-col">' +
+                                  '<div class="ver-title-row">' +
+                                    '<span class="ver-num">' + esc(v.version) + '</span>' +
+                                    (v.active ? '<span class="badge ok"><span class="dot pulse"></span>当前生效</span>' : '') +
+                                  '</div>' +
+                                '</div>' +
+                              '</div>' +
+                              '<div class="ver-item-actions">' +
+                                (!v.active && (v.binDir || v.managed)
+                                  ? '<button class="btn-switch" data-act-idx="' + idx + '" ' + (state.switchingVerKey ? 'disabled' : '') + ' type="button">' +
+                                      (isSwitching
+                                        ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>切换中...</span>'
+                                        : (SVG_UI.check + '<span>设为当前</span>')) +
+                                    '</button>'
+                                  : '') +
+                                (v.dir
+                                  ? '<button class="icon-act" data-dir-idx="' + idx + '" title="打开安装目录" aria-label="打开安装目录" type="button">' + SVG_UI.folder + '</button>'
+                                  : '') +
+                                (v.managed
+                                  ? '<button class="icon-act danger" data-rm-idx="' + idx + '" title="删除此版本" aria-label="删除此版本" type="button">' + SVG_UI.trash + '</button>'
+                                  : '') +
+                              '</div>' +
                             '</div>' +
-                            (v.dir ? '<div style="font-size:11px;color:var(--dt-subtle);font-family:ui-monospace,monospace;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(v.dir) + '">' + esc(v.dir) + '</div>' : '') +
-                          '</div>' +
-                          '<div class="ver-row-actions">' +
-                            (!v.active && (v.binDir || v.managed)
-                              ? '<button class="btn btn-sm btn-primary" data-act-idx="' + idx + '" ' + (state.switchingVerKey ? 'disabled' : '') + ' type="button">' +
-                                  (isSwitching ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>切换中...</span>' : (SVG_UI.check + '<span>设为当前</span>')) +
-                                '</button>'
-                              : '') +
                             (v.dir
-                              ? '<button class="btn btn-sm" data-dir-idx="' + idx + '" type="button">' + SVG_UI.folder + '<span>目录</span></button>'
+                              ? '<div class="ver-item-foot">' +
+                                  '<div class="ver-path-row" data-dir-idx="' + idx + '" title="点击打开目录：' + esc(v.dir) + '">' +
+                                    SVG_UI.folderSm +
+                                    '<span class="ver-path-text">' + esc(v.dir) + '</span>' +
+                                  '</div>' +
+                                '</div>'
                               : '') +
-                            (v.managed
-                              ? '<button class="btn btn-sm btn-danger" data-rm-idx="' + idx + '" type="button">' + SVG_UI.trash + '<span>删除</span></button>'
-                              : '') +
-                          '</div>' +
-                        '</div>'
-                      );
-                    })
-                    .join("")
-                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">本机暂未检测到该环境版本，点击右上角「下载新版本」下载或配置「扫描目录」</div>') +
-            '</div>' +
+                          '</div>'
+                        );
+                      })
+                      .join("") +
+                  '</div>'
+                : '<div class="ver-empty">' +
+                    '<div class="ver-empty-icon">' + SVG_UI.pkg + '</div>' +
+                    '<div class="ver-empty-title">暂未检测到本地 ' + esc(rt.name) + ' 版本</div>' +
+                    '<div class="ver-empty-desc">可直接从镜像源一键下载并自动解压，或添加已有软件所在目录进行扫描</div>' +
+                    '<div class="ver-empty-actions">' +
+                      '<button id="emptyDownloadBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
+                      '<button id="emptyScanDirsBtn" class="btn" type="button">' + SVG_UI.folder + '<span>配置扫描目录</span></button>' +
+                    '</div>' +
+                  '</div>') +
+            '</section>' +
           '</div>';
 
         $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "", "");
         $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
+        if ($("emptyDownloadBtn")) $("emptyDownloadBtn").onclick = () => openDownloadDrawer(rt);
+        if ($("emptyScanDirsBtn")) $("emptyScanDirsBtn").onclick = () => void openScanDirsModal();
         panel.querySelectorAll("[data-cancel-dl]").forEach((b) => {
           b.onclick = () => void handleCancelDownload();
         });
