@@ -25,9 +25,16 @@ const state = {
   scanningServices: false,
   downloadDir: "",
   defaultDownloadDir: "",
+  // Service dedicated management state
+  detailSubTab: "overview", // "overview" | "versions" | "config" | "logs"
+  serviceDetailsCache: {},
+  togglingServices: {},
+  serviceBusyOp: "",
+  pwdVisible: false,
 };
 
 const SCAN_CACHE_KEY = "env_local_scan_snapshot_v1";
+const SERVICES_CACHE_KEY = "env_services_snapshot_v1";
 const DETAIL_CACHE_KEY = "env_detail_versions_cache_v1";
 const CACHE_STORAGE_KEY = "env_remote_versions_cache_v1";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours persistent disk cache

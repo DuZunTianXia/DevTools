@@ -9,41 +9,43 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod service_mgr;
+
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-struct RuntimeProbe {
-    id: &'static str,
-    name: &'static str,
-    category: &'static str,
-    binaries: &'static [&'static str],
-    version_args: &'static [&'static str],
+pub(crate) struct RuntimeProbe {
+    pub(crate) id: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) category: &'static str,
+    pub(crate) binaries: &'static [&'static str],
+    pub(crate) version_args: &'static [&'static str],
 }
 
-struct ServiceProbe {
-    id: &'static str,
-    name: &'static str,
-    category: &'static str,
-    default_port: u16,
-    service_names: &'static [&'static str],
+pub(crate) struct ServiceProbe {
+    pub(crate) id: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) category: &'static str,
+    pub(crate) default_port: u16,
+    pub(crate) service_names: &'static [&'static str],
 }
 
 #[derive(Clone)]
-struct DiscoveredVersion {
-    version: String,
-    meta_version: String,
-    bin_path: PathBuf,
-    home_dir: PathBuf,
-    bin_dir: PathBuf,
-    source_tag: String,
-    managed: bool,
-    active_in_path: bool,
+pub(crate) struct DiscoveredVersion {
+    pub(crate) version: String,
+    pub(crate) meta_version: String,
+    pub(crate) bin_path: PathBuf,
+    pub(crate) home_dir: PathBuf,
+    pub(crate) bin_dir: PathBuf,
+    pub(crate) source_tag: String,
+    pub(crate) managed: bool,
+    pub(crate) active_in_path: bool,
 }
 
-const RUNTIME_PROBES: &[RuntimeProbe] = &[
+pub(crate) const RUNTIME_PROBES: &[RuntimeProbe] = &[
     // 语言&运行时
     RuntimeProbe { id: "java", name: "Java", category: "语言&运行时", binaries: &["java"], version_args: &["-version"] },
     RuntimeProbe { id: "nodejs", name: "Node.js", category: "语言&运行时", binaries: &["node"], version_args: &["-v"] },
@@ -69,7 +71,7 @@ const RUNTIME_PROBES: &[RuntimeProbe] = &[
     RuntimeProbe { id: "minio", name: "MinIO", category: "对象存储", binaries: &["minio"], version_args: &["--version"] },
 ];
 
-const SERVICE_PROBES: &[ServiceProbe] = &[
+pub(crate) const SERVICE_PROBES: &[ServiceProbe] = &[
     ServiceProbe {
         id: "mysql",
         name: "MySQL",
@@ -210,7 +212,14 @@ fn main() {
         let response = match action.as_str() {
             "scan_runtimes" => handle_scan_runtimes(&id),
             "list_services" => handle_list_services(&id),
-            "control_service" => handle_control_service(&id, trimmed),
+            "control_service" => service_mgr::handle_control_service_smart(&id, trimmed),
+            "get_service_detail" => service_mgr::handle_get_service_detail(&id, trimmed),
+            "save_service_config" => service_mgr::handle_save_service_config(&id, trimmed),
+            "save_service_raw_config" => service_mgr::handle_save_service_raw_config(&id, trimmed),
+            "set_service_password" => service_mgr::handle_set_service_password(&id, trimmed),
+            "init_service_data" => service_mgr::handle_init_service_data(&id, trimmed),
+            "get_service_logs" => service_mgr::handle_get_service_logs(&id, trimmed),
+            "clear_service_logs" => service_mgr::handle_clear_service_logs(&id, trimmed),
             "check_path_entries" => handle_check_path_entries(&id),
             "get_env_vars" => handle_get_env_vars(&id),
             "fetch_url" => handle_fetch_url(&id, trimmed),
@@ -237,7 +246,7 @@ fn main() {
     }
 }
 
-fn app_devtools_dir() -> PathBuf {
+pub(crate) fn app_devtools_dir() -> PathBuf {
     if cfg!(target_os = "windows") {
         if let Ok(local) = env::var("LOCALAPPDATA") {
             return PathBuf::from(local).join("DevTools");
@@ -317,7 +326,7 @@ fn scan_dirs_config_file() -> PathBuf {
     app_devtools_dir().join("env_scan_dirs.txt")
 }
 
-fn load_custom_scan_dirs() -> Vec<PathBuf> {
+pub(crate) fn load_custom_scan_dirs() -> Vec<PathBuf> {
     let Ok(raw) = fs::read_to_string(scan_dirs_config_file()) else {
         return Vec::new();
     };
@@ -513,7 +522,7 @@ fn handle_pick_directory(id: &str, raw_json: &str) -> String {
 
 /// Read fresh merged User + Machine PATH from Windows Registry (like FlyEnv EnvSync),
 /// falling back to / merging with process PATH so newly installed or PATH-updated runtimes are always found.
-fn get_live_path_dirs() -> Vec<PathBuf> {
+pub(crate) fn get_live_path_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
 
@@ -621,7 +630,7 @@ fn canonical_key(p: &Path) -> String {
     normalize_path_key(&canon.to_string_lossy())
 }
 
-fn build_live_path_env_string(path_dirs: &[PathBuf]) -> String {
+pub(crate) fn build_live_path_env_string(path_dirs: &[PathBuf]) -> String {
     let sep = if cfg!(target_os = "windows") { ";" } else { ":" };
     path_dirs
         .iter()
@@ -631,7 +640,7 @@ fn build_live_path_env_string(path_dirs: &[PathBuf]) -> String {
 }
 
 /// Auto-detect sibling version-manager app directories referenced on PATH (generic `.../env/<tool>` -> `.../app`).
-fn detect_sibling_app_dirs(path_dirs: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn detect_sibling_app_dirs(path_dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut seen = HashSet::new();
     for dir in path_dirs {
@@ -1014,7 +1023,7 @@ fn probe_bin_version_cached(
 /// 2) Managed DevTools/versions/<id> and DevTools/env_runtimes/<id>
 /// 3) Well-known OS / version manager / sibling app directories
 /// 4) User-configured custom scan directories
-fn discover_versions_for_probe(
+pub(crate) fn discover_versions_for_probe(
     probe: &RuntimeProbe,
     path_dirs: &[PathBuf],
     live_path_env: &str,
@@ -1130,7 +1139,7 @@ fn discover_versions_for_probe(
     discovered
 }
 
-fn sanitize_segment(raw: &str) -> Option<String> {
+pub(crate) fn sanitize_segment(raw: &str) -> Option<String> {
     let clean: String = raw
         .trim()
         .chars()
@@ -2365,7 +2374,9 @@ fn handle_list_services(id: &str) -> String {
                 let custom_dirs = &custom_dirs;
                 let sibling_dirs = &sibling_dirs;
                 s.spawn(move || {
-                    let running = is_local_port_open(probe.default_port);
+                    let svc_cfg = service_mgr::load_service_settings(probe.id);
+                    let port = svc_cfg.port;
+                    let running = is_local_port_open(port);
                     let rt_probe = RUNTIME_PROBES.iter().find(|r| r.id == probe.id);
                     let discovered = if let Some(rp) = rt_probe {
                         discover_versions_for_probe(
@@ -2390,11 +2401,12 @@ fn handle_list_services(id: &str) -> String {
                     let service_name = probe.service_names.first().copied().unwrap_or(probe.id);
 
                     format!(
-                        "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"port\":{},\"installed\":{},\"running\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"serviceName\":\"{}\"}}",
+                        "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"port\":{},\"consolePort\":{},\"installed\":{},\"running\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"serviceName\":\"{}\"}}",
                         escape_json(probe.id),
                         escape_json(probe.name),
                         escape_json(probe.category),
-                        probe.default_port,
+                        port,
+                        svc_cfg.console_port,
                         if installed { "true" } else { "false" },
                         if running { "true" } else { "false" },
                         escape_json(&version),
@@ -2418,6 +2430,7 @@ fn handle_list_services(id: &str) -> String {
     )
 }
 
+#[allow(dead_code)]
 fn handle_control_service(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
     let svc_id = extract_json_str(&inner_input, "serviceId")
@@ -2465,7 +2478,7 @@ fn handle_control_service(id: &str, raw_json: &str) -> String {
     )
 }
 
-fn run_os_service_op(service_name: &str, op: &str) -> Result<String, String> {
+pub(crate) fn run_os_service_op(service_name: &str, op: &str) -> Result<String, String> {
     if cfg!(target_os = "windows") {
         let run_net = |verb: &str| -> Result<String, String> {
             let mut cmd = Command::new("net");
@@ -2563,7 +2576,7 @@ fn handle_get_env_vars(id: &str) -> String {
     )
 }
 
-fn is_local_port_open(port: u16) -> bool {
+pub(crate) fn is_local_port_open(port: u16) -> bool {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok()
 }
@@ -2695,7 +2708,7 @@ fn find_semver_token(line: &str) -> Option<String> {
     None
 }
 
-fn extract_json_str(json: &str, key: &str) -> Option<String> {
+pub(crate) fn extract_json_str(json: &str, key: &str) -> Option<String> {
     let needle = format!("\"{}\"", key);
     let idx = json.find(&needle)?;
     let rest = &json[idx + needle.len()..];
@@ -2735,7 +2748,7 @@ fn extract_json_str(json: &str, key: &str) -> Option<String> {
     }
 }
 
-fn escape_json(s: &str) -> String {
+pub(crate) fn escape_json(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for ch in s.chars() {
         match ch {

@@ -30,20 +30,110 @@ function renderSidebar() {
 
 function renderEnvCard(r) {
   const pendingFirstScan = !state.runtimesData && state.scanningRuntimes;
+  const isSvc = SERVICE_IDS.has(r.id);
+  const svcInfo = isSvc ? getServiceInfo(r.id) : null;
+  const isRunning = Boolean(svcInfo?.running);
+  const isToggling = Boolean(state.togglingServices[r.id]);
+
   return (
-    '<div class="env-card" data-manage="' + esc(r.id) + '" role="button" tabindex="0">' +
+    '<div class="env-card ' + (isRunning ? 'is-running' : '') + '" data-manage="' + esc(r.id) + '" role="button" tabindex="0">' +
       '<div class="logo-tile">' + logoImg(r.id, r.name) + '</div>' +
       '<div class="env-info">' +
-        '<div class="env-name">' + esc(r.name) + '</div>' +
-        (r.version
-          ? '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
-              '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>' +
-              (r.versionCount > 1 ? '<span style="font-size:11px;color:var(--dt-subtle);white-space:nowrap;">+' + (r.versionCount - 1) + '</span>' : '') +
-            '</div>'
-          : '<div class="ver-none">' + (pendingFirstScan ? '检测中...' : '暂无版本') + '</div>') +
+        '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+          '<div class="env-name">' + esc(r.name) + '</div>' +
+          (isSvc && isRunning && svcInfo.port
+            ? '<span class="port-tag">:' + esc(svcInfo.port) + '</span>'
+            : '') +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+          (r.version
+            ? '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>' +
+              (r.versionCount > 1 ? '<span style="font-size:11px;color:var(--dt-subtle);white-space:nowrap;">+' + (r.versionCount - 1) + '</span>' : '')
+            : '<div class="ver-none">' + (pendingFirstScan ? '检测中...' : '暂无版本') + '</div>') +
+        '</div>' +
       '</div>' +
-      '<button class="manage-btn" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.chevronRight + '</button>' +
+      '<div class="env-card-right">' +
+        (isSvc
+          ? '<button class="svc-switch ' + (isRunning ? 'on' : '') + (isToggling ? ' busy' : '') + '" data-toggle-svc="' + esc(r.id) + '" role="switch" aria-checked="' + (isRunning ? 'true' : 'false') + '" title="' + (isRunning ? '点击停止 ' : '点击启动 ') + esc(r.name) + '" ' + (isToggling ? 'disabled' : '') + ' type="button"></button>'
+          : '') +
+        '<button class="manage-btn" data-manage="' + esc(r.id) + '" type="button"><span>' + (isSvc ? '管理' : '管理版本') + '</span>' + SVG_UI.chevronRight + '</button>' +
+      '</div>' +
     '</div>'
+  );
+}
+
+function renderVersionsSectionHtml(rt, rows) {
+  return (
+    '<section class="ver-section">' +
+      '<div class="ver-section-head">' +
+        '<div class="ver-section-left">' +
+          '<span class="ver-section-title">本地版本列表</span>' +
+          '<span class="ver-section-count">' + rows.length + '</span>' +
+          (state.scanningSingleEnv
+            ? '<span class="badge run" style="font-weight:500;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>同步中</span>'
+            : '') +
+        '</div>' +
+        (rows.length > 1
+          ? '<span class="ver-section-hint">点击「设为当前」可一键切换全局默认版本</span>'
+          : '') +
+      '</div>' +
+      (rows.length
+        ? '<div class="ver-list">' +
+            rows
+              .map((v, idx) => {
+                const swKey = rt.id + "@" + v.rawVersion + "@" + (v.binDir || "");
+                const isSwitching = state.switchingVerKey === swKey;
+                return (
+                  '<div class="ver-item ' + (v.active ? 'is-active' : '') + '">' +
+                    '<div class="ver-item-top">' +
+                      '<div class="ver-item-main">' +
+                        '<div class="ver-status-icon" aria-hidden="true">' + (v.active ? SVG_UI.checkCircle : SVG_UI.pkg) + '</div>' +
+                        '<div class="ver-meta-col">' +
+                          '<div class="ver-title-row">' +
+                            '<span class="ver-num">' + esc(v.version) + '</span>' +
+                            (v.active ? '<span class="badge ok"><span class="dot pulse"></span>当前生效</span>' : '') +
+                          '</div>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="ver-item-actions">' +
+                        (!v.active && (v.binDir || v.managed)
+                          ? '<button class="btn-switch" data-act-idx="' + idx + '" ' + (state.switchingVerKey ? 'disabled' : '') + ' type="button">' +
+                              (isSwitching
+                                ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>切换中...</span>'
+                                : (SVG_UI.check + '<span>设为当前</span>')) +
+                            '</button>'
+                          : '') +
+                        (v.dir
+                          ? '<button class="icon-act" data-dir-idx="' + idx + '" title="打开安装目录" aria-label="打开安装目录" type="button">' + SVG_UI.folder + '</button>'
+                          : '') +
+                        (v.managed
+                          ? '<button class="icon-act danger" data-rm-idx="' + idx + '" title="删除此版本" aria-label="删除此版本" type="button">' + SVG_UI.trash + '</button>'
+                          : '') +
+                      '</div>' +
+                    '</div>' +
+                    (v.dir
+                      ? '<div class="ver-item-foot">' +
+                          '<div class="ver-path-row" data-dir-idx="' + idx + '" title="点击打开目录：' + esc(v.dir) + '">' +
+                            SVG_UI.folderSm +
+                            '<span class="ver-path-text">' + esc(v.dir) + '</span>' +
+                          '</div>' +
+                        '</div>'
+                      : '') +
+                  '</div>'
+                );
+              })
+              .join("") +
+          '</div>'
+        : '<div class="ver-empty">' +
+            '<div class="ver-empty-icon">' + SVG_UI.pkg + '</div>' +
+            '<div class="ver-empty-title">暂未检测到本地 ' + esc(rt.name) + ' 版本</div>' +
+            '<div class="ver-empty-desc">可直接从镜像源一键下载并自动解压，或添加已有软件所在目录进行扫描</div>' +
+            '<div class="ver-empty-actions">' +
+              '<button id="emptyDownloadBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
+              '<button id="emptyScanDirsBtn" class="btn" type="button">' + SVG_UI.folder + '<span>配置目录设置</span></button>' +
+            '</div>' +
+          '</div>') +
+    '</section>'
   );
 }
 
@@ -95,6 +185,46 @@ function render() {
     });
 
     const activeVerText = rows.find((r) => r.active)?.version || rt.version || "";
+    const isSvc = SERVICE_IDS.has(rt.id);
+    const svcDetail = isSvc ? (state.serviceDetailsCache[rt.id] || null) : null;
+    const svcInfo = isSvc ? getServiceInfo(rt.id) : null;
+    const svcRunning = isSvc ? Boolean(svcDetail ? svcDetail.running : svcInfo?.running) : false;
+    const svcPort = isSvc ? (svcDetail?.port || svcInfo?.port || 0) : 0;
+    const svcBusy = Boolean(state.togglingServices[rt.id] || state.serviceBusyOp);
+    const svcMeta = isSvc ? (SERVICE_PANEL_META[rt.id] || {}) : null;
+    const activeSubTab = isSvc ? (state.detailSubTab || "overview") : "versions";
+
+    const heroActionsHtml = isSvc
+      ? (svcRunning
+          ? '<button id="svcHeroRestartBtn" class="btn btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.refresh + '<span>重启</span></button>' +
+            '<button id="svcHeroStopBtn" class="btn btn-danger btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.stop + '<span>停止</span></button>'
+          : '<button id="svcHeroStartBtn" class="btn btn-ok btn-hero-sec" ' + (svcBusy ? 'disabled' : '') + ' type="button">' + SVG_UI.play + '<span>' + (svcBusy ? '启动中...' : '启动服务') + '</span></button>') +
+        (svcMeta?.hasConsolePort
+          ? '<button id="svcHeroConsoleBtn" class="btn btn-hero-sec" type="button">' + SVG_UI.globe + '<span>控制台</span></button>'
+          : '') +
+        '<button id="openDownloadDrawerBtn" class="btn btn-primary btn-cta" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>'
+      : '<button id="openEnvRootDirBtn" class="btn btn-hero-sec" type="button">' + SVG_UI.folder + '<span>托管目录</span></button>' +
+        '<button id="openDownloadDrawerBtn" class="btn btn-primary btn-cta" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>';
+
+    const subTabsHtml = isSvc
+      ? '<div class="detail-tabs" role="tablist">' +
+          '<button class="detail-tab ' + (activeSubTab === "overview" ? "active" : "") + '" data-detail-tab="overview" type="button">' + SVG_UI.sliders + '<span>服务配置</span></button>' +
+          '<button class="detail-tab ' + (activeSubTab === "versions" ? "active" : "") + '" data-detail-tab="versions" type="button">' + SVG_UI.pkg + '<span>版本管理</span><span class="detail-tab-badge">' + rows.length + '</span></button>' +
+          '<button class="detail-tab ' + (activeSubTab === "config" ? "active" : "") + '" data-detail-tab="config" type="button">' + SVG_UI.fileCode + '<span>' + esc(svcMeta?.configFile || "配置文件") + '</span></button>' +
+          '<button class="detail-tab ' + (activeSubTab === "logs" ? "active" : "") + '" data-detail-tab="logs" type="button">' + SVG_UI.terminal + '<span>运行日志</span></button>' +
+        '</div>'
+      : '';
+
+    let bodySectionHtml = "";
+    if (!isSvc || activeSubTab === "versions") {
+      bodySectionHtml = renderVersionsSectionHtml(rt, rows);
+    } else if (activeSubTab === "overview") {
+      bodySectionHtml = renderServiceOverviewTab(rt, svcDetail);
+    } else if (activeSubTab === "config") {
+      bodySectionHtml = renderServiceConfigTab(rt, svcDetail);
+    } else if (activeSubTab === "logs") {
+      bodySectionHtml = renderServiceLogsTab(rt, svcDetail);
+    }
 
     panel.innerHTML =
       '<div class="detail-wrap">' +
@@ -105,6 +235,9 @@ function render() {
               '<div class="detail-title-row">' +
                 '<span class="detail-title">' + esc(rt.name) + '</span>' +
                 '<span class="detail-cat">' + esc(rt.category) + '</span>' +
+                (isSvc
+                  ? '<span class="badge ' + (svcRunning ? 'ok' : 'off') + '"><span class="dot ' + (svcRunning ? 'pulse' : '') + '"></span>' + (svcRunning ? ('运行中 :' + svcPort) : '未运行') + '</span>'
+                  : '') +
               '</div>' +
               '<div class="detail-metrics">' +
                 (activeVerText
@@ -115,90 +248,19 @@ function render() {
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="detail-hero-actions">' +
-            '<button id="openEnvRootDirBtn" class="btn btn-hero-sec" type="button">' + SVG_UI.folder + '<span>托管目录</span></button>' +
-            '<button id="openDownloadDrawerBtn" class="btn btn-primary btn-cta" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
-          '</div>' +
+          '<div class="detail-hero-actions">' + heroActionsHtml + '</div>' +
         '</section>' +
         '<div id="detailActiveDownloadSlot">' +
           (state.activeDownload && state.activeDownload.envId === rt.id
             ? renderActiveDownloadCard(state.activeDownload)
             : '') +
         '</div>' +
-        '<section class="ver-section">' +
-          '<div class="ver-section-head">' +
-            '<div class="ver-section-left">' +
-              '<span class="ver-section-title">本地版本列表</span>' +
-              '<span class="ver-section-count">' + rows.length + '</span>' +
-              (state.scanningSingleEnv
-                ? '<span class="badge run" style="font-weight:500;"><span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span>同步中</span>'
-                : '') +
-            '</div>' +
-            (rows.length > 1
-              ? '<span class="ver-section-hint">点击「设为当前」可一键切换全局默认版本</span>'
-              : '') +
-          '</div>' +
-          (rows.length
-            ? '<div class="ver-list">' +
-                rows
-                  .map((v, idx) => {
-                    const swKey = rt.id + "@" + v.rawVersion + "@" + (v.binDir || "");
-                    const isSwitching = state.switchingVerKey === swKey;
-                    return (
-                      '<div class="ver-item ' + (v.active ? 'is-active' : '') + '">' +
-                        '<div class="ver-item-top">' +
-                          '<div class="ver-item-main">' +
-                            '<div class="ver-status-icon" aria-hidden="true">' + (v.active ? SVG_UI.checkCircle : SVG_UI.pkg) + '</div>' +
-                            '<div class="ver-meta-col">' +
-                              '<div class="ver-title-row">' +
-                                '<span class="ver-num">' + esc(v.version) + '</span>' +
-                                (v.active ? '<span class="badge ok"><span class="dot pulse"></span>当前生效</span>' : '') +
-                              '</div>' +
-                            '</div>' +
-                          '</div>' +
-                          '<div class="ver-item-actions">' +
-                            (!v.active && (v.binDir || v.managed)
-                              ? '<button class="btn-switch" data-act-idx="' + idx + '" ' + (state.switchingVerKey ? 'disabled' : '') + ' type="button">' +
-                                  (isSwitching
-                                    ? '<span class="spin" style="display:inline-flex;">' + SVG_UI.refresh + '</span><span>切换中...</span>'
-                                    : (SVG_UI.check + '<span>设为当前</span>')) +
-                                '</button>'
-                              : '') +
-                            (v.dir
-                              ? '<button class="icon-act" data-dir-idx="' + idx + '" title="打开安装目录" aria-label="打开安装目录" type="button">' + SVG_UI.folder + '</button>'
-                              : '') +
-                            (v.managed
-                              ? '<button class="icon-act danger" data-rm-idx="' + idx + '" title="删除此版本" aria-label="删除此版本" type="button">' + SVG_UI.trash + '</button>'
-                              : '') +
-                          '</div>' +
-                        '</div>' +
-                        (v.dir
-                          ? '<div class="ver-item-foot">' +
-                              '<div class="ver-path-row" data-dir-idx="' + idx + '" title="点击打开目录：' + esc(v.dir) + '">' +
-                                SVG_UI.folderSm +
-                                '<span class="ver-path-text">' + esc(v.dir) + '</span>' +
-                              '</div>' +
-                            '</div>'
-                          : '') +
-                      '</div>'
-                    );
-                  })
-                  .join("") +
-              '</div>'
-            : '<div class="ver-empty">' +
-                '<div class="ver-empty-icon">' + SVG_UI.pkg + '</div>' +
-                '<div class="ver-empty-title">暂未检测到本地 ' + esc(rt.name) + ' 版本</div>' +
-                '<div class="ver-empty-desc">可直接从镜像源一键下载并自动解压，或添加已有软件所在目录进行扫描</div>' +
-                '<div class="ver-empty-actions">' +
-                  '<button id="emptyDownloadBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
-                  '<button id="emptyScanDirsBtn" class="btn" type="button">' + SVG_UI.folder + '<span>配置扫描目录</span></button>' +
-                '</div>' +
-              '</div>') +
-        '</section>' +
+        subTabsHtml +
+        bodySectionHtml +
       '</div>';
 
-    $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "", "");
-    $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
+    if ($("openEnvRootDirBtn")) $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "", "");
+    if ($("openDownloadDrawerBtn")) $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
     if ($("emptyDownloadBtn")) $("emptyDownloadBtn").onclick = () => openDownloadDrawer(rt);
     if ($("emptyScanDirsBtn")) $("emptyScanDirsBtn").onclick = () => void openScanDirsModal();
     panel.querySelectorAll("[data-cancel-dl]").forEach((b) => {
@@ -222,6 +284,9 @@ function render() {
         if (vObj) void handleRemoveVersion(rt, vObj);
       };
     });
+    if (isSvc) {
+      bindServiceWorkspaceEvents(panel, rt, svcDetail);
+    }
     return;
   }
 
@@ -268,6 +333,14 @@ function render() {
       panel.innerHTML = '<div class="grid">' + list.map(renderEnvCard).join("") + '</div>';
     }
 
+    panel.querySelectorAll("[data-toggle-svc]").forEach((sw) => {
+      sw.onclick = (e) => {
+        e.stopPropagation();
+        const svcId = sw.dataset.toggleSvc;
+        const curOn = sw.getAttribute("aria-checked") === "true";
+        void handleToggleServiceCard(svcId, !curOn);
+      };
+    });
     panel.querySelectorAll("[data-manage]").forEach((el) => {
       el.onclick = (e) => {
         e.stopPropagation();
@@ -332,6 +405,7 @@ function render() {
                   ? '<button class="btn btn-sm btn-danger" data-op="stop" data-id="' + esc(s.id) + '" type="button">停止</button>' +
                     '<button class="btn btn-sm" data-op="restart" data-id="' + esc(s.id) + '" type="button">重启</button>'
                   : '<button class="btn btn-sm btn-ok" data-op="start" data-id="' + esc(s.id) + '" type="button">启动</button>') +
+                '<button class="btn btn-sm" data-open-svc="' + esc(s.id) + '" type="button">配置管理</button>' +
                 '<button class="btn btn-sm" data-port="' + esc(s.port) + '" type="button">查端口</button>' +
               '</div>' +
             '</div>' +
@@ -342,6 +416,12 @@ function render() {
 
     panel.querySelectorAll("[data-op]").forEach((b) => {
       b.onclick = () => void controlService(b.dataset.id, b.dataset.op);
+    });
+    panel.querySelectorAll("[data-open-svc]").forEach((b) => {
+      b.onclick = () => {
+        state.tab = "runtimes";
+        void openManageView(b.dataset.openSvc);
+      };
     });
     panel.querySelectorAll("[data-port]").forEach((b) => {
       b.onclick = () => window.DevToolsHost.openPlugin("devtools.ports", { query: b.dataset.port });

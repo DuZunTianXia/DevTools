@@ -132,6 +132,48 @@
       "name": "选择本地文件夹",
       "description": "调起系统原生文件夹选择对话框并返回选中路径",
       "inputPlaceholder": "{}"
+    },
+    {
+      "id": "get_service_detail",
+      "name": "读取服务专属管理详情",
+      "description": "获取数据库/缓存/消息队列/对象存储的实时状态、端口、账号密码、配置文件与运行日志",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\"}"
+    },
+    {
+      "id": "save_service_config",
+      "name": "保存服务运行配置",
+      "description": "保存端口、绑定地址、数据目录、字符集、内存限制等参数并同步生成原生配置文件",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\",\"port\":\"3306\"}"
+    },
+    {
+      "id": "save_service_raw_config",
+      "name": "保存服务原生配置文件",
+      "description": "直接编辑并保存 my.ini / redis.conf / mongod.conf / postgresql.conf 等配置文件",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\",\"content\":\"\"}"
+    },
+    {
+      "id": "set_service_password",
+      "name": "设置或修改服务访问密码",
+      "description": "支持在线或离线修改 MySQL root、PostgreSQL、Redis、MinIO 等服务访问密码",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\",\"newPassword\":\"\"}"
+    },
+    {
+      "id": "init_service_data",
+      "name": "初始化服务数据目录",
+      "description": "一键初始化 MySQL / PostgreSQL 数据目录",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\"}"
+    },
+    {
+      "id": "get_service_logs",
+      "name": "读取服务运行日志",
+      "description": "获取指定服务的最新运行日志输出",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\"}"
+    },
+    {
+      "id": "clear_service_logs",
+      "name": "清空服务运行日志",
+      "description": "清空指定服务的日志文件",
+      "inputPlaceholder": "{\"serviceId\":\"mysql\"}"
     }
   ]
 }

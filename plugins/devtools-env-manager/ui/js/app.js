@@ -21,6 +21,12 @@ async function loadTab(tab) {
       }
     } else if (tab === "services") {
       state.servicesData = await callRust("list_services");
+      try {
+        void window.DevToolsHost.storage?.set(SERVICES_CACHE_KEY, {
+          servicesData: state.servicesData,
+          savedAtMs: Date.now(),
+        });
+      } catch (_) {}
     }
   } catch (e) {
     showBanner("插件后端调用失败: " + (e?.message || e), "err");
@@ -80,17 +86,103 @@ async function loadManagedVersions(envId) {
   return fresh;
 }
 
+async function refreshServicesQuietly() {
+  try {
+    const res = await callRust("list_services");
+    state.servicesData = res;
+    try {
+      void window.DevToolsHost.storage?.set(SERVICES_CACHE_KEY, {
+        servicesData: res,
+        savedAtMs: Date.now(),
+      });
+    } catch (_) {}
+    render();
+  } catch (_) {}
+}
+
+async function refreshServiceDetail(serviceId) {
+  try {
+    const detail = await callRust("get_service_detail", { serviceId });
+    state.serviceDetailsCache[serviceId] = detail;
+    // Sync running & port into servicesData as well
+    if (state.servicesData?.services) {
+      state.servicesData = {
+        ...state.servicesData,
+        services: state.servicesData.services.map((s) =>
+          (s.id === "postgresql" ? "pgsql" : s.id) === serviceId
+            ? { ...s, running: Boolean(detail.running), port: detail.port || s.port }
+            : s
+        ),
+      };
+    }
+    if (state.managingRuntimeId === serviceId) {
+      render();
+    }
+    return detail;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function handleToggleServiceCard(serviceId, wantStart) {
+  const op = wantStart ? "start" : "stop";
+  state.togglingServices[serviceId] = true;
+  render();
+  showBanner("");
+  try {
+    const res = await callRust("control_service", { serviceId, op });
+    toast(res?.message || (wantStart ? "服务已启动" : "服务已停止"));
+    await Promise.all([
+      refreshServicesQuietly(),
+      state.serviceDetailsCache[serviceId] ? refreshServiceDetail(serviceId) : Promise.resolve(),
+    ]);
+  } catch (e) {
+    showBanner((wantStart ? "启动" : "停止") + "失败：" + (e?.message || e), "err");
+  } finally {
+    delete state.togglingServices[serviceId];
+    render();
+  }
+}
+
+async function handleServiceAction(serviceId, op) {
+  state.togglingServices[serviceId] = true;
+  state.serviceBusyOp = op;
+  render();
+  showBanner("");
+  try {
+    const res = await callRust("control_service", { serviceId, op });
+    toast(res?.message || ("已执行 " + op));
+    await Promise.all([refreshServiceDetail(serviceId), refreshServicesQuietly()]);
+  } catch (e) {
+    showBanner("服务控制失败：" + (e?.message || e), "err");
+  } finally {
+    delete state.togglingServices[serviceId];
+    state.serviceBusyOp = "";
+    render();
+  }
+}
+
 async function openManageView(envId) {
   state.managingRuntimeId = envId;
+  state.pwdVisible = false;
+  if (SERVICE_IDS.has(envId)) {
+    state.detailSubTab = "overview";
+  } else {
+    state.detailSubTab = "versions";
+  }
   // 1. Immediately display cached detail versions (0ms, no blank screen)
   const cachedDetail = state.managedVersionsCache[envId] || null;
   state.managedVersions = cachedDetail;
   state.scanningSingleEnv = true;
   render();
 
-  // 2. Background targeted scan ONLY for this single env, then replace & re-render
+  // 2. Background targeted scan ONLY for this single env (+ service detail for service-type envs)
   try {
-    const fresh = await loadManagedVersions(envId);
+    const tasks = [loadManagedVersions(envId)];
+    if (SERVICE_IDS.has(envId)) {
+      tasks.push(refreshServiceDetail(envId));
+    }
+    const [fresh] = await Promise.all(tasks);
     if (state.managingRuntimeId === envId) {
       state.managedVersions = fresh;
     }
@@ -258,9 +350,10 @@ async function saveScanDirs() {
 }
 
 async function controlService(serviceId, op) {
+  showBanner("");
   try {
-    await callRust("control_service", { serviceId, op });
-    toast("已发送 " + op + " 指令");
+    const res = await callRust("control_service", { serviceId, op });
+    toast(res?.message || ("已发送 " + op + " 指令"));
     await loadTab("services");
   } catch (e) {
     showBanner(e?.message || String(e), "err");
@@ -309,15 +402,19 @@ render();
 (async function boot() {
   let hasCachedRuntimes = false;
   try {
-    const [settings, savedSources, scanSnap, detailCache] = await Promise.all([
+    const [settings, savedSources, scanSnap, svcSnap, detailCache] = await Promise.all([
       window.DevToolsHost.settings.getAll().catch(() => ({})),
       window.DevToolsHost.storage?.get("env_download_sources_v1").catch(() => null),
       window.DevToolsHost.storage?.get(SCAN_CACHE_KEY).catch(() => null),
+      window.DevToolsHost.storage?.get(SERVICES_CACHE_KEY).catch(() => null),
       window.DevToolsHost.storage?.get(DETAIL_CACHE_KEY).catch(() => null),
       loadPersistentCache(),
     ]);
     if (detailCache && typeof detailCache === "object" && !Array.isArray(detailCache)) {
       state.managedVersionsCache = detailCache;
+    }
+    if (svcSnap?.servicesData && Array.isArray(svcSnap.servicesData.services)) {
+      state.servicesData = svcSnap.servicesData;
     }
     if (settings?.defaultTab === "services") state.tab = "services";
     if (savedSources && Array.isArray(savedSources.sources) && savedSources.sources.length > 0) {
@@ -352,7 +449,9 @@ render();
   void refreshDirSettings();
   if (state.tab === "runtimes" && hasCachedRuntimes) {
     render();
+    void refreshServicesQuietly();
   } else {
     await loadTab(state.tab);
+    if (state.tab === "runtimes") void refreshServicesQuietly();
   }
 })();
