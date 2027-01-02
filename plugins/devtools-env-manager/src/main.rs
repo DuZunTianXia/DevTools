@@ -34,6 +34,7 @@ struct ServiceProbe {
 #[derive(Clone)]
 struct DiscoveredVersion {
     version: String,
+    meta_version: String,
     bin_path: PathBuf,
     home_dir: PathBuf,
     bin_dir: PathBuf,
@@ -695,37 +696,34 @@ fn is_under_dir(path: &Path, root: &Path) -> bool {
     !r_key.is_empty() && p_key.starts_with(&r_key)
 }
 
-fn classify_source_tag(bin_path: &Path, managed_roots: &[PathBuf]) -> (String, bool) {
+fn classify_source_tag(bin_path: &Path, managed_roots: &[PathBuf]) -> (String, String, bool) {
     for r in managed_roots {
         if is_under_dir(bin_path, r) {
-            // Check if .devtools-meta.json exists in home_dir or its parent
             let (home_dir, _) = infer_home_and_bin_dir(bin_path);
             for cand in [home_dir.join(".devtools-meta.json"), home_dir.parent().unwrap_or(&home_dir).join(".devtools-meta.json")] {
                 if let Ok(raw) = fs::read_to_string(cand) {
-                    if let Some(src) = extract_json_str(&raw, "source") {
-                        if !src.is_empty() {
-                            return (src, true);
-                        }
-                    }
+                    let src = extract_json_str(&raw, "source").unwrap_or_else(|| "本地托管".to_string());
+                    let mver = extract_json_str(&raw, "version").unwrap_or_default();
+                    return (src, mver, true);
                 }
             }
-            return ("本地托管".to_string(), true);
+            return ("本地托管".to_string(), String::new(), true);
         }
     }
     let lower = bin_path.to_string_lossy().to_ascii_lowercase();
     if lower.contains("\\nvm\\") || lower.contains("/.nvm/") {
-        return ("NVM".to_string(), false);
+        return ("NVM".to_string(), String::new(), false);
     }
     if lower.contains("\\scoop\\") {
-        return ("Scoop".to_string(), false);
+        return ("Scoop".to_string(), String::new(), false);
     }
     if lower.contains("homebrew") || lower.contains("/cellar/") {
-        return ("Homebrew".to_string(), false);
+        return ("Homebrew".to_string(), String::new(), false);
     }
     if lower.contains(".cargo") || lower.contains(".rustup") {
-        return ("Rustup".to_string(), false);
+        return ("Rustup".to_string(), String::new(), false);
     }
-    ("本机安装".to_string(), false)
+    ("本机安装".to_string(), String::new(), false)
 }
 
 /// Fast version probe for slow JVM/Flutter wrapper scripts before falling back to spawning CLI.
@@ -917,7 +915,7 @@ fn discover_versions_for_probe(
         if !seen_home_ver.insert(home_ver_key) {
             continue;
         }
-        let (source_tag, managed) = classify_source_tag(&bin, &managed_roots);
+        let (source_tag, meta_version, managed) = classify_source_tag(&bin, &managed_roots);
         let active_in_path = if from_path && !first_active_assigned {
             first_active_assigned = true;
             true
@@ -926,6 +924,7 @@ fn discover_versions_for_probe(
         };
         discovered.push(DiscoveredVersion {
             version: ver,
+            meta_version,
             bin_path: bin,
             home_dir,
             bin_dir,
@@ -1125,8 +1124,9 @@ fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
                 active_version = d.version.clone();
             }
             items.push(format!(
-                "{{\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"binPath\":\"{}\",\"source\":\"{}\",\"managed\":{},\"active\":{}}}",
+                "{{\"version\":\"{}\",\"metaVersion\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"binPath\":\"{}\",\"source\":\"{}\",\"managed\":{},\"active\":{}}}",
                 escape_json(&d.version),
+                escape_json(&d.meta_version),
                 escape_json(&d.home_dir.to_string_lossy()),
                 escape_json(&d.bin_dir.to_string_lossy()),
                 escape_json(&d.bin_path.to_string_lossy()),

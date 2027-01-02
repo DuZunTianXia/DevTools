@@ -2463,6 +2463,10 @@
         if (state.managingRuntimeId === envId) {
           state.scanningSingleEnv = false;
           render();
+          if (state.drawerOpen) {
+            const curRt = getMergedEnvs().find((r) => r.id === envId);
+            if (curRt) renderDrawerBody(curRt);
+          }
         }
       }
     }
@@ -2544,6 +2548,47 @@
       }
     }
 
+    function normalizeVerForMatch(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (s.startsWith("RELEASE.")) return s.split(/\s+/)[0].toLowerCase();
+      return s
+        .replace(/^(?:jdk-?|go|v)/i, "")
+        .replace(/-LTS$/i, "")
+        .replace(/\+.*$/, "")
+        .replace(/\.windows\.\d+$/i, "")
+        .trim()
+        .toLowerCase();
+    }
+
+    function buildInstalledVerSet(rt) {
+      const set = new Set();
+      const add = (v) => {
+        if (!v) return;
+        const raw = String(v).trim().toLowerCase();
+        const norm = normalizeVerForMatch(v);
+        if (raw) set.add(raw);
+        if (norm) set.add(norm);
+      };
+      if (rt?.version) add(rt.version);
+      for (const v of (state.managedVersions?.versions || [])) {
+        add(v.version);
+        add(v.metaVersion);
+        // Also extract folder name if dir ends with version folder
+        if (v.dir) {
+          const leaf = String(v.dir).split(/[\\/]/).filter(Boolean).pop();
+          if (leaf && /^\d|^v\d|^RELEASE\./i.test(leaf)) add(leaf);
+        }
+      }
+      return set;
+    }
+
+    function isVersionAlreadyLocal(installedSet, ver) {
+      if (!ver) return false;
+      const raw = String(ver).trim().toLowerCase();
+      const norm = normalizeVerForMatch(ver);
+      return installedSet.has(raw) || (norm && installedSet.has(norm));
+    }
     function formatSpeed(bps) {
       const n = Number(bps);
       if (!n || n <= 0) return "";
@@ -2629,13 +2674,13 @@
         return;
       }
 
-      const installedSet = new Set((state.managedVersions?.versions || []).map((v) => v.version));
+      const installedSet = buildInstalledVerSet(rt);
       body.innerHTML = state.drawerVersions
         .map((item, idx) => {
           const dlKey = rt.id + "@" + item.version;
           const isBusy = state.downloadingKey === dlKey;
           const activeJob = isBusy ? state.activeDownload : null;
-          const alreadyLocal = installedSet.has(item.version);
+          const alreadyLocal = isVersionAlreadyLocal(installedSet, item.version);
           return (
             '<div class="dl-item ' + (isBusy ? "downloading" : "") + '">' +
               '<div class="dl-item-top">' +
@@ -2643,7 +2688,6 @@
                   '<div class="dl-ver">' +
                     '<span>' + esc(item.version) + '</span>' +
                     (item.tag ? '<span class="badge ' + (/LTS|推荐|Stable|Latest/i.test(item.tag) ? "ok" : "run") + '">' + esc(item.tag) + '</span>' : '') +
-                    (alreadyLocal && !isBusy ? '<span class="badge run">已下载</span>' : '') +
                   '</div>' +
                   '<div class="dl-meta" title="' + esc(item.url) + '">' + esc(item.note || item.fileName) + '</div>' +
                 '</div>' +
@@ -2651,7 +2695,9 @@
                   '<button class="btn btn-sm btn-icon" data-ext-idx="' + idx + '" title="在浏览器中打开下载地址" type="button">' + SVG_UI.external + '</button>' +
                   (isBusy
                     ? '<button class="btn btn-sm btn-danger" data-cancel-dl="1" type="button">取消</button>'
-                    : '<button class="btn btn-sm btn-primary" data-dl-idx="' + idx + '" ' + (state.downloadingKey ? "disabled" : "") + ' type="button">' + (alreadyLocal ? "重下" : "下载") + '</button>') +
+                    : alreadyLocal
+                    ? '<button class="btn btn-sm btn-ok" disabled style="opacity:0.85;cursor:default;" type="button">' + SVG_UI.check + '<span>已安装</span></button>'
+                    : '<button class="btn btn-sm btn-primary" data-dl-idx="' + idx + '" ' + (state.downloadingKey ? "disabled" : "") + ' type="button">下载</button>') +
                 '</div>' +
               '</div>' +
               (isBusy && activeJob ? renderDownloadProgressBlock(activeJob) : '') +
