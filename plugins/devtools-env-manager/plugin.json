@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "devtools.env-manager",
   "name": "软件环境管理",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "100% 独立 Rust 常驻后端驱动的软件环境版本管理：支持官方源与多个命名第三方镜像/加速代理源管理、动态拉取在线版本清单、真实下载解压安装与多版本切换。",
   "author": "DevTools Official",
   "category": "核心环境",
@@ -96,6 +96,18 @@
       "name": "打开版本安装目录",
       "description": "在系统文件管理器中打开本地版本目录",
       "inputPlaceholder": "{\"envId\":\"nodejs\"}"
+    },
+    {
+      "id": "get_scan_dirs",
+      "name": "读取自定义扫描目录",
+      "description": "获取用户配置的额外本机环境扫描目录列表",
+      "inputPlaceholder": "{}"
+    },
+    {
+      "id": "save_scan_dirs",
+      "name": "保存自定义扫描目录",
+      "description": "保存额外的本机环境扫描目录并重新发现本地版本",
+      "inputPlaceholder": "{\"dirsText\":\"D:\\\\SoftWare\"}"
     }
   ]
 }

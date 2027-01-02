@@ -919,6 +919,13 @@
             </span>
             <input id="searchInput" class="search-input" placeholder="搜索技术名称或版本..." />
           </div>
+          <button id="scanDirsBtn" class="btn" type="button" title="配置额外的本机软件扫描目录（如 D:\SoftWare）">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="2.2"/><path d="m14.8 15.8-1.2-1.2"/>
+            </svg>
+            <span>扫描目录</span>
+          </button>
           <button id="refreshBtn" class="btn" type="button"></button>
         </div>
       </header>
@@ -1011,6 +1018,41 @@
       <div class="modal-foot">
         <button id="srcResetBtn" class="btn btn-sm" type="button">恢复默认源列表</button>
         <button id="sourceModalDoneBtn" class="btn btn-sm btn-primary" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Local Scan Directories Modal (FlyEnv style) -->
+  <div id="scanDirsModalBackdrop" class="modal-backdrop">
+    <div class="modal" style="width:540px;" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div class="modal-head-left">
+          <div class="modal-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="modal-title">自定义扫描目录</div>
+            <div class="modal-sub">除注册表 PATH、托管目录与常见安装路径外，额外递归扫描这些目录</div>
+          </div>
+        </div>
+        <button id="scanDirsCloseBtn" class="icon-close" type="button" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="src-form">
+          <div class="src-form-title">每行填写一个目录绝对路径</div>
+          <textarea id="scanDirsTextarea" rows="5" class="field-input" style="height:auto;padding:10px;font-family:ui-monospace,monospace;line-height:1.55;resize:vertical;" placeholder="例如：&#10;D:\SoftWare&#10;D:\DevEnv\Java&#10;E:\Tools"></textarea>
+          <div class="src-form-hint" id="scanDirsBuiltinHint">默认已自动扫描：系统注册表 User/Machine PATH、DevTools/versions、常见安装目录及 FlyEnv/NVM/Scoop 目录。</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="scanDirsCancelBtn" class="btn btn-sm" type="button">取消</button>
+        <button id="scanDirsSaveBtn" class="btn btn-sm btn-primary" type="button">保存并重新扫描</button>
       </div>
     </div>
   </div>
@@ -1997,6 +2039,7 @@
 
     function getMergedEnvs() {
       const detectedMap = new Map();
+      const countMap = new Map();
       const rawRuntimes = state.runtimesData?.runtimes || [];
       const rawServices = state.servicesData?.services || [];
       for (const item of [...rawRuntimes, ...rawServices]) {
@@ -2005,16 +2048,21 @@
         if (ver && !detectedMap.has(key)) {
           detectedMap.set(key, ver);
         }
+        if (typeof item.versionCount === "number" && item.versionCount > (countMap.get(key) || 0)) {
+          countMap.set(key, item.versionCount);
+        }
       }
       return ENV_CATALOG.map((def) => {
         let version = "";
+        let versionCount = 0;
         for (const alias of def.aliases) {
           if (detectedMap.has(alias)) {
             version = detectedMap.get(alias);
+            versionCount = countMap.get(alias) || 1;
             break;
           }
         }
-        return { id: def.id, name: def.name, category: def.category, version };
+        return { id: def.id, name: def.name, category: def.category, version, versionCount };
       });
     }
 
@@ -2446,20 +2494,29 @@
       }
     }
 
-    async function handleActivateVersion(rt, version) {
+    async function handleActivateVersion(rt, vObj) {
       try {
-        const res = await callRust("activate_version", { envId: rt.id, version });
-        toast(res?.message || ("已切换至 " + rt.name + " " + version));
+        const res = await callRust("activate_version", {
+          envId: rt.id,
+          version: vObj.version,
+          binDir: vObj.binDir || "",
+          dir: vObj.dir || "",
+        });
+        toast(res?.message || ("已切换至 " + rt.name + " " + vObj.version));
         await loadTab("runtimes");
       } catch (e) {
         showBanner("切换版本失败：" + (e?.message || e), "err");
       }
     }
 
-    async function handleRemoveVersion(rt, version) {
+    async function handleRemoveVersion(rt, vObj) {
       try {
-        await callRust("remove_version", { envId: rt.id, version });
-        toast("已删除 " + rt.name + " " + version);
+        await callRust("remove_version", {
+          envId: rt.id,
+          version: vObj.version,
+          dir: vObj.dir || "",
+        });
+        toast("已删除 " + rt.name + " " + vObj.version);
         await loadManagedVersions(rt.id);
         await loadTab("runtimes");
       } catch (e) {
@@ -2467,11 +2524,36 @@
       }
     }
 
-    async function handleOpenVersionDir(envId, version = "") {
+    async function handleOpenVersionDir(envId, version = "", dir = "") {
       try {
-        await callRust("open_version_dir", { envId, version });
+        await callRust("open_version_dir", { envId, version, dir });
       } catch (e) {
         showBanner(e?.message || String(e), "err");
+      }
+    }
+
+    async function openScanDirsModal() {
+      $("scanDirsModalBackdrop").classList.add("open");
+      try {
+        const res = await callRust("get_scan_dirs");
+        $("scanDirsTextarea").value = (res?.dirs || []).join("\n");
+      } catch (_) {
+        $("scanDirsTextarea").value = "";
+      }
+    }
+
+    function closeScanDirsModal() {
+      $("scanDirsModalBackdrop").classList.remove("open");
+    }
+
+    async function saveScanDirs() {
+      try {
+        await callRust("save_scan_dirs", { dirsText: $("scanDirsTextarea").value || "" });
+        closeScanDirsModal();
+        toast("已保存自定义扫描目录，正在重新检测本机环境...");
+        await loadTab(state.tab);
+      } catch (e) {
+        showBanner("保存扫描目录失败：" + (e?.message || e), "err");
       }
     }
 
@@ -2537,7 +2619,10 @@
           '<div class="env-info">' +
             '<div class="env-name">' + esc(r.name) + '</div>' +
             (r.version
-              ? '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>'
+              ? '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+                  '<div class="ver-pill"><span class="ver-dot"></span><span class="ver-pill-text">' + esc(r.version) + '</span></div>' +
+                  (r.versionCount > 1 ? '<span style="font-size:11px;color:var(--dt-subtle);white-space:nowrap;">+' + (r.versionCount - 1) + '</span>' : '') +
+                '</div>'
               : '<div class="ver-none">暂无版本</div>') +
           '</div>' +
           '<button class="manage-btn" data-manage="' + esc(r.id) + '" type="button"><span>管理版本</span>' + SVG_UI.chevronRight + '</button>' +
@@ -2569,15 +2654,18 @@
         };
 
         const managedList = state.managedVersions?.versions || [];
-        const hasSystemOnly = rt.version && !managedList.some((m) => m.version === rt.version);
+        const hasSystemOnly = rt.version && !managedList.some((m) => sanitizeVersion(m.version) === rt.version);
         const rows = [
           ...managedList.map((m) => ({
-            version: m.version,
-            active: m.active || m.version === rt.version,
-            managed: true,
-            source: m.source || "本地托管",
+            version: sanitizeVersion(m.version) || m.version,
+            rawVersion: m.version,
+            active: Boolean(m.active),
+            managed: Boolean(m.managed),
+            source: m.source || "本机安装",
+            dir: m.dir || "",
+            binDir: m.binDir || "",
           })),
-          ...(hasSystemOnly ? [{ version: rt.version, active: true, managed: false, source: "system" }] : []),
+          ...(hasSystemOnly ? [{ version: rt.version, rawVersion: rt.version, active: true, managed: false, source: "系统 PATH", dir: "", binDir: "" }] : []),
         ];
 
         panel.innerHTML =
@@ -2599,59 +2687,67 @@
                 '</div>' +
               '</div>' +
               '<div class="detail-hero-actions">' +
-                '<button id="openEnvRootDirBtn" class="btn" type="button">' + SVG_UI.folder + '<span>安装目录</span></button>' +
+                '<button id="openEnvRootDirBtn" class="btn" type="button">' + SVG_UI.folder + '<span>托管目录</span></button>' +
                 '<button id="openDownloadDrawerBtn" class="btn btn-primary" type="button">' + SVG_UI.download + '<span>下载新版本</span></button>' +
               '</div>' +
             '</div>' +
             '<div class="ver-card">' +
               '<div class="ver-card-head">' +
-                '<span>版本列表</span>' +
+                '<span>本地已发现版本</span>' +
                 '<span style="color:var(--dt-muted);font-weight:500;">共 ' + rows.length + ' 个版本</span>' +
               '</div>' +
               (rows.length
                 ? rows
-                    .map((v) => {
-                      const srcLabel =
-                        v.source === "system" ? "系统现有"
-                        : v.source === "official" ? "官方源"
-                        : v.source === "mirror" ? "国内镜像"
-                        : v.source === "custom" ? "自定义源"
-                        : v.source;
-                      const srcBadgeCls = v.source === "system" ? "off" : "run";
+                    .map((v, idx) => {
+                      const srcBadgeCls = v.managed ? "run" : (v.source === "FlyEnv" ? "purple" : "off");
                       return (
                         '<div class="ver-row">' +
-                          '<div class="ver-row-left">' +
-                            '<span class="ver-num">' + esc(v.version) + '</span>' +
-                            (v.active ? '<span class="badge ok"><span class="dot"></span>当前版本</span>' : '') +
-                            '<span class="badge ' + srcBadgeCls + '">' + esc(srcLabel) + '</span>' +
+                          '<div style="min-width:0;flex:1;">' +
+                            '<div class="ver-row-left">' +
+                              '<span class="ver-num">' + esc(v.version) + '</span>' +
+                              (v.active ? '<span class="badge ok"><span class="dot"></span>当前生效</span>' : '') +
+                              '<span class="badge ' + srcBadgeCls + '">' + esc(v.source) + '</span>' +
+                            '</div>' +
+                            (v.dir ? '<div style="font-size:11px;color:var(--dt-subtle);font-family:ui-monospace,monospace;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + esc(v.dir) + '">' + esc(v.dir) + '</div>' : '') +
                           '</div>' +
                           '<div class="ver-row-actions">' +
-                            (v.managed && !v.active
-                              ? '<button class="btn btn-sm btn-primary" data-act-ver="' + esc(v.version) + '" type="button">' + SVG_UI.check + '<span>设为当前</span></button>'
+                            (!v.active && (v.binDir || v.managed)
+                              ? '<button class="btn btn-sm btn-primary" data-act-idx="' + idx + '" type="button">' + SVG_UI.check + '<span>设为当前</span></button>'
+                              : '') +
+                            (v.dir
+                              ? '<button class="btn btn-sm" data-dir-idx="' + idx + '" type="button">' + SVG_UI.folder + '<span>目录</span></button>'
                               : '') +
                             (v.managed
-                              ? '<button class="btn btn-sm" data-dir-ver="' + esc(v.version) + '" type="button">' + SVG_UI.folder + '<span>目录</span></button>' +
-                                '<button class="btn btn-sm btn-danger" data-rm-ver="' + esc(v.version) + '" type="button">' + SVG_UI.trash + '<span>删除</span></button>'
-                              : '<span style="font-size:12px;color:var(--dt-muted);">系统 PATH</span>') +
+                              ? '<button class="btn btn-sm btn-danger" data-rm-idx="' + idx + '" type="button">' + SVG_UI.trash + '<span>删除</span></button>'
+                              : '') +
                           '</div>' +
                         '</div>'
                       );
                     })
                     .join("")
-                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">暂无本地版本，点击右上角「下载新版本」选择官方源或任意第三方镜像源下载安装</div>') +
+                : '<div class="empty" style="border:none;border-radius:0;background:transparent;">本机暂未检测到该环境版本，点击右上角「下载新版本」下载或配置「扫描目录」</div>') +
             '</div>' +
           '</div>';
 
-        $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "");
+        $("openEnvRootDirBtn").onclick = () => void handleOpenVersionDir(rt.id, "", "");
         $("openDownloadDrawerBtn").onclick = () => openDownloadDrawer(rt);
-        panel.querySelectorAll("[data-act-ver]").forEach((b) => {
-          b.onclick = () => void handleActivateVersion(rt, b.dataset.actVer);
+        panel.querySelectorAll("[data-act-idx]").forEach((b) => {
+          b.onclick = () => {
+            const vObj = rows[Number(b.dataset.actIdx)];
+            if (vObj) void handleActivateVersion(rt, vObj);
+          };
         });
-        panel.querySelectorAll("[data-dir-ver]").forEach((b) => {
-          b.onclick = () => void handleOpenVersionDir(rt.id, b.dataset.dirVer);
+        panel.querySelectorAll("[data-dir-idx]").forEach((b) => {
+          b.onclick = () => {
+            const vObj = rows[Number(b.dataset.dirIdx)];
+            if (vObj) void handleOpenVersionDir(rt.id, vObj.rawVersion, vObj.dir);
+          };
         });
-        panel.querySelectorAll("[data-rm-ver]").forEach((b) => {
-          b.onclick = () => void handleRemoveVersion(rt, b.dataset.rmVer);
+        panel.querySelectorAll("[data-rm-idx]").forEach((b) => {
+          b.onclick = () => {
+            const vObj = rows[Number(b.dataset.rmIdx)];
+            if (vObj) void handleRemoveVersion(rt, vObj);
+          };
         });
         return;
       }
@@ -2803,6 +2899,11 @@
     $("srcSaveBtn").onclick = () => void handleSaveSourceForm();
     $("srcCancelEditBtn").onclick = resetSourceForm;
     $("srcResetBtn").onclick = () => void handleResetDefaultSources();
+    $("scanDirsBtn").onclick = () => void openScanDirsModal();
+    $("scanDirsCloseBtn").onclick = closeScanDirsModal;
+    $("scanDirsCancelBtn").onclick = closeScanDirsModal;
+    $("scanDirsModalBackdrop").onclick = (e) => { if (e.target === $("scanDirsModalBackdrop")) closeScanDirsModal(); };
+    $("scanDirsSaveBtn").onclick = () => void saveScanDirs();
 
     setRefreshLabel(false);
     (async function boot() {

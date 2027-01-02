@@ -1,10 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(target_os = "windows")]
@@ -26,9 +27,18 @@ struct ServiceProbe {
     name: &'static str,
     category: &'static str,
     default_port: u16,
-    binaries: &'static [&'static str],
-    version_args: &'static [&'static str],
     service_names: &'static [&'static str],
+}
+
+#[derive(Clone)]
+struct DiscoveredVersion {
+    version: String,
+    bin_path: PathBuf,
+    home_dir: PathBuf,
+    bin_dir: PathBuf,
+    source_tag: String,
+    managed: bool,
+    active_in_path: bool,
 }
 
 const RUNTIME_PROBES: &[RuntimeProbe] = &[
@@ -63,8 +73,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "MySQL",
         category: "数据库服务器",
         default_port: 3306,
-        binaries: &["mysqld", "mysql"],
-        version_args: &["--version"],
         service_names: &["MySQL80", "MySQL", "mysql"],
     },
     ServiceProbe {
@@ -72,8 +80,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "PostgreSQL",
         category: "数据库服务器",
         default_port: 5432,
-        binaries: &["postgres", "psql"],
-        version_args: &["--version"],
         service_names: &["postgresql-x64-17", "postgresql-x64-16", "postgresql-x64-15", "postgresql"],
     },
     ServiceProbe {
@@ -81,8 +87,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "MongoDB",
         category: "数据库服务器",
         default_port: 27017,
-        binaries: &["mongod", "mongosh", "mongo"],
-        version_args: &["--version"],
         service_names: &["MongoDB", "mongod"],
     },
     ServiceProbe {
@@ -90,8 +94,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "HBase",
         category: "数据库服务器",
         default_port: 16010,
-        binaries: &["hbase"],
-        version_args: &["version"],
         service_names: &["hbase", "hbase-master"],
     },
     ServiceProbe {
@@ -99,8 +101,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "Redis",
         category: "缓存&消息队列",
         default_port: 6379,
-        binaries: &["redis-server", "redis-cli"],
-        version_args: &["--version"],
         service_names: &["Redis", "redis", "redis-server"],
     },
     ServiceProbe {
@@ -108,8 +108,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "RabbitMQ",
         category: "缓存&消息队列",
         default_port: 5672,
-        binaries: &["rabbitmq-server", "rabbitmqctl"],
-        version_args: &["version"],
         service_names: &["RabbitMQ", "rabbitmq-server"],
     },
     ServiceProbe {
@@ -117,8 +115,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "Spark",
         category: "语言&运行时",
         default_port: 8080,
-        binaries: &["spark-submit", "spark-shell"],
-        version_args: &["--version"],
         service_names: &["spark-master", "spark"],
     },
     ServiceProbe {
@@ -126,8 +122,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "Hadoop",
         category: "语言&运行时",
         default_port: 9870,
-        binaries: &["hadoop"],
-        version_args: &["version"],
         service_names: &["hadoop-hdfs-namenode", "hadoop"],
     },
     ServiceProbe {
@@ -135,8 +129,6 @@ const SERVICE_PROBES: &[ServiceProbe] = &[
         name: "MinIO",
         category: "对象存储",
         default_port: 9000,
-        binaries: &["minio"],
-        version_args: &["--version"],
         service_names: &["MinIO", "minio"],
     },
 ];
@@ -164,6 +156,12 @@ const DEV_ENV_KEYS: &[&str] = &[
     "HTTPS_PROXY",
     "NO_PROXY",
 ];
+
+// In-process mtime cache for binary version probes (FlyEnv BinVersionCache style)
+fn bin_version_cache() -> &'static Mutex<HashMap<String, (u64, String)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, (u64, String)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn main() {
     let stdin = io::stdin();
@@ -196,6 +194,8 @@ fn main() {
             "activate_version" => handle_activate_version(&id, trimmed),
             "remove_version" => handle_remove_version(&id, trimmed),
             "open_version_dir" => handle_open_version_dir(&id, trimmed),
+            "get_scan_dirs" => handle_get_scan_dirs(&id),
+            "save_scan_dirs" => handle_save_scan_dirs(&id, trimmed),
             _ => format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32601,\"message\":\"未知动作: {}\"}}}}",
                 escape_json(&id),
@@ -208,27 +208,713 @@ fn main() {
     }
 }
 
-fn managed_runtimes_root() -> PathBuf {
+fn app_devtools_dir() -> PathBuf {
     if cfg!(target_os = "windows") {
         if let Ok(local) = env::var("LOCALAPPDATA") {
-            return PathBuf::from(local).join("DevTools").join("env_runtimes");
+            return PathBuf::from(local).join("DevTools");
         }
     } else if cfg!(target_os = "macos") {
         if let Ok(home) = env::var("HOME") {
             return PathBuf::from(home)
                 .join("Library")
                 .join("Application Support")
-                .join("DevTools")
-                .join("env_runtimes");
+                .join("DevTools");
         }
     } else if let Ok(home) = env::var("HOME") {
         return PathBuf::from(home)
             .join(".local")
             .join("share")
-            .join("DevTools")
-            .join("env_runtimes");
+            .join("DevTools");
     }
-    env::temp_dir().join("DevTools").join("env_runtimes")
+    env::temp_dir().join("DevTools")
+}
+
+/// Primary unified managed versions root (`<AppData>/DevTools/versions/`).
+fn managed_versions_root() -> PathBuf {
+    app_devtools_dir().join("versions")
+}
+
+/// Secondary legacy managed root (`<AppData>/DevTools/env_runtimes/`) also scanned for backwards compatibility.
+fn legacy_runtimes_root() -> PathBuf {
+    app_devtools_dir().join("env_runtimes")
+}
+
+fn scan_dirs_config_file() -> PathBuf {
+    app_devtools_dir().join("env_scan_dirs.txt")
+}
+
+fn load_custom_scan_dirs() -> Vec<PathBuf> {
+    let Ok(raw) = fs::read_to_string(scan_dirs_config_file()) else {
+        return Vec::new();
+    };
+    raw.lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+fn handle_get_scan_dirs(id: &str) -> String {
+    let dirs: Vec<String> = load_custom_scan_dirs()
+        .into_iter()
+        .map(|p| format!("\"{}\"", escape_json(&p.to_string_lossy())))
+        .collect();
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"dirs\":[{}],\"versionsRoot\":\"{}\"}}}}",
+        escape_json(id),
+        dirs.join(","),
+        escape_json(&managed_versions_root().to_string_lossy())
+    )
+}
+
+fn handle_save_scan_dirs(id: &str, raw_json: &str) -> String {
+    let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let dirs_text = extract_json_str(&inner_input, "dirsText")
+        .or_else(|| extract_json_str(raw_json, "dirsText"))
+        .unwrap_or_default();
+
+    let mut clean: Vec<String> = Vec::new();
+    let mut seen = HashSet::new();
+    for line in dirs_text.lines() {
+        let t = line.trim();
+        if !t.is_empty() && seen.insert(t.to_lowercase()) {
+            clean.push(t.to_string());
+        }
+    }
+    let path = scan_dirs_config_file();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(&path, clean.join("\n"));
+
+    let json_dirs: Vec<String> = clean
+        .iter()
+        .map(|d| format!("\"{}\"", escape_json(d)))
+        .collect();
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"dirs\":[{}]}}}}",
+        escape_json(id),
+        json_dirs.join(",")
+    )
+}
+
+/// Read fresh merged User + Machine PATH from Windows Registry (like FlyEnv EnvSync),
+/// falling back to / merging with process PATH so newly installed or PATH-updated runtimes are always found.
+fn get_live_path_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    let mut push_raw = |raw: &str| {
+        let sep = if cfg!(target_os = "windows") { ';' } else { ':' };
+        for part in raw.split(sep) {
+            let trimmed = part.trim().trim_matches('"');
+            if trimmed.is_empty() {
+                continue;
+            }
+            let expanded = expand_env_vars(trimmed);
+            let norm = normalize_path_key(&expanded);
+            if !norm.is_empty() && seen.insert(norm) {
+                dirs.push(PathBuf::from(expanded));
+            }
+        }
+    };
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(user_path) = read_win_reg_value(r"HKCU\Environment", "Path") {
+            push_raw(&user_path);
+        }
+        if let Some(machine_path) = read_win_reg_value(
+            r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+            "Path",
+        ) {
+            push_raw(&machine_path);
+        }
+    }
+
+    if let Ok(proc_path) = env::var("PATH") {
+        push_raw(&proc_path);
+    }
+
+    dirs
+}
+
+#[cfg(target_os = "windows")]
+fn read_win_reg_value(key: &str, value_name: &str) -> Option<String> {
+    let mut cmd = Command::new("reg");
+    cmd.args(["query", key, "/v", value_name]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.to_ascii_lowercase().starts_with(&value_name.to_ascii_lowercase()) {
+            // Format: "Path    REG_EXPAND_SZ    C:\foo;C:\bar"
+            if let Some(idx) = trimmed.find("REG_EXPAND_SZ") {
+                return Some(trimmed[idx + "REG_EXPAND_SZ".len()..].trim().to_string());
+            }
+            if let Some(idx) = trimmed.find("REG_SZ") {
+                return Some(trimmed[idx + "REG_SZ".len()..].trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn expand_env_vars(input: &str) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        let mut out = input.to_string();
+        for key in ["USERPROFILE", "LOCALAPPDATA", "APPDATA", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot", "WINDIR"] {
+            if let Ok(val) = env::var(key) {
+                let pat = format!("%{}%", key);
+                if out.to_ascii_lowercase().contains(&pat.to_ascii_lowercase()) {
+                    // Case-insensitive replace
+                    let lower_out = out.to_ascii_lowercase();
+                    let lower_pat = pat.to_ascii_lowercase();
+                    if let Some(pos) = lower_out.find(&lower_pat) {
+                        out.replace_range(pos..pos + pat.len(), &val);
+                    }
+                }
+            }
+        }
+        out
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(rest) = input.strip_prefix("~/") {
+            if let Ok(home) = env::var("HOME") {
+                return format!("{}/{}", home, rest);
+            }
+        }
+        input.to_string()
+    }
+}
+
+fn normalize_path_key(p: &str) -> String {
+    let s = p.trim();
+    if cfg!(target_os = "windows") {
+        s.trim_end_matches('\\').to_ascii_lowercase()
+    } else {
+        s.trim_end_matches('/').to_string()
+    }
+}
+
+fn canonical_key(p: &Path) -> String {
+    let canon = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    normalize_path_key(&canon.to_string_lossy())
+}
+
+fn build_live_path_env_string(path_dirs: &[PathBuf]) -> String {
+    let sep = if cfg!(target_os = "windows") { ";" } else { ":" };
+    path_dirs
+        .iter()
+        .map(|p| p.to_string_lossy().to_string())
+        .collect::<Vec<_>>()
+        .join(sep)
+}
+
+/// Auto-detect sibling FlyEnv-Data/app directories if FlyEnv is present in PATH or common drives.
+fn detect_flyenv_app_dirs(path_dirs: &[PathBuf]) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    for dir in path_dirs {
+        let s = dir.to_string_lossy();
+        let lower = s.to_ascii_lowercase();
+        if let Some(pos) = lower.find("flyenv-data") {
+            let root = PathBuf::from(&s[..pos + "flyenv-data".len()]);
+            for sub in ["app", "server"] {
+                let cand = root.join(sub);
+                if cand.is_dir() && seen.insert(canonical_key(&cand)) {
+                    found.push(cand);
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Return well-known OS & version-manager directories for a given environment id (FlyEnv style).
+fn well_known_dirs_for(env_id: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut add = |p: PathBuf| {
+        if p.is_dir() {
+            out.push(p);
+        }
+    };
+
+    #[cfg(target_os = "windows")]
+    {
+        let pf = PathBuf::from(env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into()));
+        let local = PathBuf::from(env::var("LOCALAPPDATA").unwrap_or_default());
+        let roaming = PathBuf::from(env::var("APPDATA").unwrap_or_default());
+        let home = PathBuf::from(env::var("USERPROFILE").unwrap_or_default());
+
+        match env_id {
+            "java" => {
+                add(pf.join("Java"));
+                add(pf.join("Eclipse Adoptium"));
+                add(pf.join("AdoptOpenJDK"));
+                add(pf.join("Zulu"));
+                add(pf.join("Microsoft"));
+                add(home.join(".jdks"));
+            }
+            "nodejs" => {
+                add(pf.join("nodejs"));
+                add(roaming.join("nvm"));
+                add(local.join("fnm_multishells"));
+                add(home.join(".volta").join("bin"));
+            }
+            "python" => {
+                add(local.join("Programs").join("Python"));
+                add(pf.join("Python313"));
+                add(pf.join("Python312"));
+                add(pf.join("Python311"));
+                add(home.join(".pyenv").join("pyenv-win").join("versions"));
+            }
+            "dotnet" => {
+                add(pf.join("dotnet"));
+            }
+            "go" => {
+                add(pf.join("Go"));
+                add(PathBuf::from(r"C:\Go"));
+            }
+            "rust" => {
+                add(home.join(".cargo").join("bin"));
+                add(home.join(".rustup").join("toolchains"));
+            }
+            "flutter" => {
+                add(PathBuf::from(r"C:\flutter"));
+                add(PathBuf::from(r"C:\src\flutter"));
+                add(home.join("fvm").join("versions"));
+            }
+            "git" => {
+                add(pf.join("Git"));
+            }
+            "docker" => {
+                add(pf.join("Docker").join("Docker").join("resources").join("bin"));
+            }
+            "php" => {
+                add(PathBuf::from(r"C:\php"));
+                add(pf.join("PHP"));
+            }
+            "mysql" => {
+                add(pf.join("MySQL"));
+            }
+            "pgsql" => {
+                add(pf.join("PostgreSQL"));
+            }
+            "mongodb" => {
+                add(pf.join("MongoDB").join("Server"));
+            }
+            "redis" => {
+                add(pf.join("Redis"));
+            }
+            "rabbitmq" => {
+                add(pf.join("RabbitMQ Server"));
+            }
+            "minio" => {
+                add(PathBuf::from(r"C:\minio"));
+            }
+            _ => {}
+        }
+        // Scoop apps if user uses Scoop
+        let scoop = home.join("scoop").join("apps");
+        if scoop.is_dir() {
+            add(scoop.join(env_id));
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let home = PathBuf::from(env::var("HOME").unwrap_or_default());
+        for brew_root in ["/opt/homebrew/opt", "/opt/homebrew/Cellar", "/usr/local/opt", "/usr/local/Cellar"] {
+            let p = PathBuf::from(brew_root);
+            if p.is_dir() {
+                add(p.join(env_id));
+            }
+        }
+        match env_id {
+            "java" => {
+                add(PathBuf::from("/Library/Java/JavaVirtualMachines"));
+                add(PathBuf::from("/usr/lib/jvm"));
+                add(home.join(".sdkman").join("candidates").join("java"));
+            }
+            "nodejs" => {
+                add(home.join(".nvm").join("versions").join("node"));
+                add(home.join(".fnm").join("node-versions"));
+            }
+            "python" => {
+                add(home.join(".pyenv").join("versions"));
+            }
+            "rust" => {
+                add(home.join(".cargo").join("bin"));
+            }
+            "go" => {
+                add(PathBuf::from("/usr/local/go"));
+            }
+            _ => {}
+        }
+    }
+
+    out
+}
+
+fn find_bin_in_dir(dir: &Path, bin_names: &[&str]) -> Option<PathBuf> {
+    let exts: &[&str] = if cfg!(target_os = "windows") {
+        &[".exe", ".cmd", ".bat", ""]
+    } else {
+        &[""]
+    };
+    let subdirs: &[&str] = if cfg!(target_os = "macos") {
+        &["", "bin", "cmd", "sbin", "Contents/Home/bin"]
+    } else {
+        &["", "bin", "cmd", "sbin"]
+    };
+
+    for sub in subdirs {
+        let base = if sub.is_empty() {
+            dir.to_path_buf()
+        } else {
+            dir.join(sub)
+        };
+        if !base.is_dir() {
+            continue;
+        }
+        for bin in bin_names {
+            for ext in exts {
+                let cand = base.join(format!("{}{}", bin, ext));
+                if cand.is_file() && !is_windows_store_stub(&cand) {
+                    return Some(cand);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn scan_dir_recursive(
+    dir: &Path,
+    bin_names: &[&str],
+    depth: usize,
+    max_depth: usize,
+    visited_dirs: &mut HashSet<String>,
+    out_bins: &mut Vec<PathBuf>,
+) {
+    if !dir.is_dir() {
+        return;
+    }
+    let key = canonical_key(dir);
+    if !visited_dirs.insert(key) {
+        return;
+    }
+    if let Some(found) = find_bin_in_dir(dir, bin_names) {
+        out_bins.push(found);
+        // If we are at depth >= 1 (inside a version dir), don't recurse further inside it
+        if depth >= 1 {
+            return;
+        }
+    }
+    if depth >= max_depth {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_dir() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name == "node_modules" || name == "target" || name == "lib" || name == "docs" || name == "include" || name == "share" {
+            continue;
+        }
+        scan_dir_recursive(&p, bin_names, depth + 1, max_depth, visited_dirs, out_bins);
+    }
+}
+
+fn infer_home_and_bin_dir(bin_path: &Path) -> (PathBuf, PathBuf) {
+    let bin_dir = bin_path.parent().unwrap_or(Path::new(".")).to_path_buf();
+    let dir_name = bin_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let home_dir = if dir_name == "bin" || dir_name == "cmd" || dir_name == "sbin" {
+        bin_dir.parent().unwrap_or(&bin_dir).to_path_buf()
+    } else {
+        bin_dir.clone()
+    };
+    (home_dir, bin_dir)
+}
+
+fn is_under_dir(path: &Path, root: &Path) -> bool {
+    let p_key = canonical_key(path);
+    let r_key = canonical_key(root);
+    !r_key.is_empty() && p_key.starts_with(&r_key)
+}
+
+fn classify_source_tag(bin_path: &Path, managed_roots: &[PathBuf]) -> (String, bool) {
+    for r in managed_roots {
+        if is_under_dir(bin_path, r) {
+            // Check if .devtools-meta.json exists in home_dir or its parent
+            let (home_dir, _) = infer_home_and_bin_dir(bin_path);
+            for cand in [home_dir.join(".devtools-meta.json"), home_dir.parent().unwrap_or(&home_dir).join(".devtools-meta.json")] {
+                if let Ok(raw) = fs::read_to_string(cand) {
+                    if let Some(src) = extract_json_str(&raw, "source") {
+                        if !src.is_empty() {
+                            return (src, true);
+                        }
+                    }
+                }
+            }
+            return ("本地托管".to_string(), true);
+        }
+    }
+    let lower = bin_path.to_string_lossy().to_ascii_lowercase();
+    if lower.contains("flyenv-data") {
+        return ("FlyEnv".to_string(), false);
+    }
+    if lower.contains("\\nvm\\") || lower.contains("/.nvm/") {
+        return ("NVM".to_string(), false);
+    }
+    if lower.contains("\\scoop\\") {
+        return ("Scoop".to_string(), false);
+    }
+    if lower.contains("homebrew") || lower.contains("/cellar/") {
+        return ("Homebrew".to_string(), false);
+    }
+    if lower.contains(".cargo") || lower.contains(".rustup") {
+        return ("Rustup".to_string(), false);
+    }
+    ("本机安装".to_string(), false)
+}
+
+/// Fast version probe for slow JVM/Flutter wrapper scripts before falling back to spawning CLI.
+fn fast_probe_version_from_files(env_id: &str, home_dir: &Path) -> Option<String> {
+    match env_id {
+        "flutter" => {
+            // `<flutter_root>/version` contains exact version like "3.22.3"
+            if let Ok(txt) = fs::read_to_string(home_dir.join("version")) {
+                let v = txt.trim().to_string();
+                if !v.is_empty() && v.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
+                    return Some(v);
+                }
+            }
+            None
+        }
+        "hbase" => {
+            // Fast scan `lib/hbase-server-X.Y.Z.jar` (skip -tests.jar)
+            if let Ok(entries) = fs::read_dir(home_dir.join("lib")) {
+                for e in entries.flatten() {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.ends_with(".jar") && !name.contains("-tests") {
+                        if let Some(rest) = name.strip_prefix("hbase-server-") {
+                            let stem = rest.strip_suffix(".jar").unwrap_or(rest);
+                            if let Some(ver) = find_semver_token(stem) {
+                                return Some(ver);
+                            }
+                        }
+                    }
+                }
+            }
+            None
+        }
+        "spark" => {
+            if let Ok(txt) = fs::read_to_string(home_dir.join("RELEASE")) {
+                if let Some(ver) = find_semver_token(&txt) {
+                    return Some(ver);
+                }
+            }
+            if let Ok(entries) = fs::read_dir(home_dir.join("jars")) {
+                for e in entries.flatten() {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with("spark-core_") {
+                        if let Some(idx) = name.find('-') {
+                            if let Some(ver) = find_semver_token(&name[idx + 1..]) {
+                                return Some(ver);
+                            }
+                        }
+                    }
+                }
+            }
+            None
+        }
+        "hadoop" => {
+            if let Ok(entries) = fs::read_dir(home_dir.join("share").join("hadoop").join("common")) {
+                for e in entries.flatten() {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if let Some(rest) = name.strip_prefix("hadoop-common-") {
+                        if let Some(ver) = find_semver_token(rest) {
+                            return Some(ver);
+                        }
+                    }
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+fn probe_bin_version_cached(
+    bin: &Path,
+    args: &[&str],
+    probe_id: &str,
+    live_path_env: &str,
+) -> String {
+    let (home_dir, _) = infer_home_and_bin_dir(bin);
+    if let Some(fast) = fast_probe_version_from_files(probe_id, &home_dir) {
+        return fast;
+    }
+
+    let mtime_secs = fs::metadata(bin)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let cache_key = format!("{}::{}", probe_id, canonical_key(bin));
+
+    if let Ok(cache) = bin_version_cache().lock() {
+        if let Some((cached_mtime, cached_ver)) = cache.get(&cache_key) {
+            if *cached_mtime == mtime_secs && !cached_ver.is_empty() {
+                return cached_ver.clone();
+            }
+        }
+    }
+
+    let ver = run_version_cmd(bin, args, probe_id, live_path_env);
+    if !ver.is_empty() {
+        if let Ok(mut cache) = bin_version_cache().lock() {
+            cache.insert(cache_key, (mtime_secs, ver.clone()));
+        }
+    }
+    ver
+}
+
+/// FlyEnv-style multi-source local version discovery:
+/// 1) Live Registry + Process PATH (marks the first valid PATH match as active)
+/// 2) Managed DevTools/versions/<id> and DevTools/env_runtimes/<id>
+/// 3) Well-known OS / version manager / FlyEnv-Data directories
+/// 4) User-configured custom scan directories
+fn discover_versions_for_probe(
+    probe: &RuntimeProbe,
+    path_dirs: &[PathBuf],
+    live_path_env: &str,
+    custom_dirs: &[PathBuf],
+    flyenv_dirs: &[PathBuf],
+) -> Vec<DiscoveredVersion> {
+    let managed_roots = vec![managed_versions_root(), legacy_runtimes_root()];
+    let mut candidate_bins: Vec<(PathBuf, bool)> = Vec::new(); // (bin_path, from_path)
+
+    // 1. Live PATH directories in exact priority order
+    for dir in path_dirs {
+        if let Some(found) = find_bin_in_dir(dir, probe.binaries) {
+            candidate_bins.push((found, true));
+        }
+    }
+
+    // 2. Managed directories: versions/<id> and env_runtimes/<id>
+    let mut visited_dirs: HashSet<String> = HashSet::new();
+    let mut extra_bins: Vec<PathBuf> = Vec::new();
+    for root in &managed_roots {
+        let env_dir = root.join(probe.id);
+        scan_dir_recursive(&env_dir, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+        // Also check alias folders (e.g. "node" for "nodejs", "postgresql" for "pgsql")
+        if probe.id == "nodejs" {
+            scan_dir_recursive(&root.join("node"), probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+        } else if probe.id == "pgsql" {
+            scan_dir_recursive(&root.join("postgresql"), probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+        }
+    }
+
+    // 3. Well-known OS / version manager dirs
+    for wk in well_known_dirs_for(probe.id) {
+        scan_dir_recursive(&wk, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+    }
+
+    // 4. FlyEnv-Data/app & server dirs (if detected)
+    for fdir in flyenv_dirs {
+        let target_names: &[&str] = match probe.id {
+            "nodejs" => &["nodejs", "node"],
+            "pgsql" => &["postgresql", "pgsql"],
+            "go" => &["golang", "go"],
+            other => &[other],
+        };
+        for tn in target_names {
+            let sub = fdir.join(tn);
+            if sub.is_dir() {
+                scan_dir_recursive(&sub, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+            }
+        }
+    }
+
+    // 5. Custom user scan dirs
+    for cdir in custom_dirs {
+        scan_dir_recursive(cdir, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
+    }
+
+    for b in extra_bins {
+        candidate_bins.push((b, false));
+    }
+
+    // Deduplicate by canonical binary path AND canonical (home_dir + version) so cmd/git.exe + bin/git.exe don't double-count
+    let mut seen_bins: HashSet<String> = HashSet::new();
+    let mut seen_home_ver: HashSet<String> = HashSet::new();
+    let mut discovered: Vec<DiscoveredVersion> = Vec::new();
+    let mut first_active_assigned = false;
+
+    for (bin, from_path) in candidate_bins {
+        let key = canonical_key(&bin);
+        if !seen_bins.insert(key) {
+            continue;
+        }
+        let ver = probe_bin_version_cached(&bin, probe.version_args, probe.id, live_path_env);
+        if ver.is_empty() {
+            continue;
+        }
+        let (home_dir, bin_dir) = infer_home_and_bin_dir(&bin);
+        let home_ver_key = format!("{}::{}", canonical_key(&home_dir), ver);
+        if !seen_home_ver.insert(home_ver_key) {
+            continue;
+        }
+        let (source_tag, managed) = classify_source_tag(&bin, &managed_roots);
+        let active_in_path = if from_path && !first_active_assigned {
+            first_active_assigned = true;
+            true
+        } else {
+            false
+        };
+        discovered.push(DiscoveredVersion {
+            version: ver,
+            bin_path: bin,
+            home_dir,
+            bin_dir,
+            source_tag,
+            managed,
+            active_in_path,
+        });
+    }
+
+    // If none was directly in PATH, check active marker in managed dir
+    if !first_active_assigned {
+        let active_marker = read_active_version_marker(probe.id);
+        if !active_marker.is_empty() {
+            for item in &mut discovered {
+                if item.version == active_marker {
+                    item.active_in_path = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    discovered
 }
 
 fn sanitize_segment(raw: &str) -> Option<String> {
@@ -263,17 +949,24 @@ fn env_home_var(env_id: &str) -> Option<&'static str> {
 }
 
 fn read_active_version_marker(env_id: &str) -> String {
-    let p = managed_runtimes_root().join(env_id).join(".active_version");
-    fs::read_to_string(p).unwrap_or_default().trim().to_string()
+    for root in [managed_versions_root(), legacy_runtimes_root()] {
+        let p = root.join(env_id).join(".active_version");
+        if let Ok(s) = fs::read_to_string(p) {
+            let t = s.trim().to_string();
+            if !t.is_empty() {
+                return t;
+            }
+        }
+    }
+    String::new()
 }
 
 fn write_active_version_marker(env_id: &str, version: &str) {
-    let dir = managed_runtimes_root().join(env_id);
+    let dir = managed_versions_root().join(env_id);
     let _ = fs::create_dir_all(&dir);
     let _ = fs::write(dir.join(".active_version"), version);
 }
 
-/// Fetch a remote URL (JSON or HTML directory index) using OS-native curl without CORS restrictions.
 fn handle_fetch_url(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
     let url = extract_json_str(&inner_input, "url")
@@ -296,7 +989,7 @@ fn handle_fetch_url(id: &str, raw_json: &str) -> String {
         "--max-time",
         "25",
         "-A",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.5",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.7",
         &url,
     ]);
     #[cfg(target_os = "windows")]
@@ -332,7 +1025,6 @@ fn handle_fetch_url(id: &str, raw_json: &str) -> String {
 }
 
 fn find_inner_root_and_bin(version_dir: &Path) -> (PathBuf, PathBuf) {
-    // If extraction produced a single top-level directory (e.g. node-v22.14.0-win-x64/), use it as root.
     let mut subdirs = Vec::new();
     let mut files = Vec::new();
     if let Ok(entries) = fs::read_dir(version_dir) {
@@ -370,6 +1062,7 @@ fn find_inner_root_and_bin(version_dir: &Path) -> (PathBuf, PathBuf) {
     (root, bin_dir)
 }
 
+/// Returns ALL discovered local versions for `envId` (system PATH, DevTools/versions, FlyEnv, well-known dirs, custom dirs).
 fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
     let env_id_raw = extract_json_str(&inner_input, "envId")
@@ -382,45 +1075,30 @@ fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
         );
     };
 
-    let env_root = managed_runtimes_root().join(&env_id);
-    let active_marker = read_active_version_marker(&env_id);
+    let path_dirs = get_live_path_dirs();
+    let live_path_env = build_live_path_env_string(&path_dirs);
+    let custom_dirs = load_custom_scan_dirs();
+    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+    let env_root = managed_versions_root().join(&env_id);
+
     let mut items = Vec::new();
+    let mut active_version = String::new();
 
-    if let Ok(entries) = fs::read_dir(&env_root) {
-        let mut dirs: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.is_dir()
-                    && !p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("")
-                        .starts_with('.')
-            })
-            .collect();
-        dirs.sort();
-        dirs.reverse();
-
-        for dir in dirs {
-            let ver = dir
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_string();
-            let meta_raw = fs::read_to_string(dir.join(".devtools-meta.json")).unwrap_or_default();
-            let source = extract_json_str(&meta_raw, "source").unwrap_or_else(|| "managed".to_string());
-            let file_name = extract_json_str(&meta_raw, "fileName").unwrap_or_default();
-            let (_, bin_dir) = find_inner_root_and_bin(&dir);
-            let is_active = !active_marker.is_empty() && active_marker == ver;
+    if let Some(probe) = RUNTIME_PROBES.iter().find(|p| p.id == env_id) {
+        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs);
+        for d in discovered {
+            if d.active_in_path && active_version.is_empty() {
+                active_version = d.version.clone();
+            }
             items.push(format!(
-                "{{\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"source\":\"{}\",\"fileName\":\"{}\",\"active\":{}}}",
-                escape_json(&ver),
-                escape_json(&dir.to_string_lossy()),
-                escape_json(&bin_dir.to_string_lossy()),
-                escape_json(&source),
-                escape_json(&file_name),
-                if is_active { "true" } else { "false" }
+                "{{\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"binPath\":\"{}\",\"source\":\"{}\",\"managed\":{},\"active\":{}}}",
+                escape_json(&d.version),
+                escape_json(&d.home_dir.to_string_lossy()),
+                escape_json(&d.bin_dir.to_string_lossy()),
+                escape_json(&d.bin_path.to_string_lossy()),
+                escape_json(&d.source_tag),
+                if d.managed { "true" } else { "false" },
+                if d.active_in_path { "true" } else { "false" },
             ));
         }
     }
@@ -430,7 +1108,7 @@ fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
         escape_json(id),
         escape_json(&env_id),
         escape_json(&env_root.to_string_lossy()),
-        escape_json(&active_marker),
+        escape_json(&active_version),
         items.join(",")
     )
 }
@@ -448,7 +1126,7 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
         .unwrap_or_default();
     let source = extract_json_str(&inner_input, "source")
         .or_else(|| extract_json_str(raw_json, "source"))
-        .unwrap_or_else(|| "official".to_string());
+        .unwrap_or_else(|| "官方源".to_string());
     let req_filename = extract_json_str(&inner_input, "fileName")
         .or_else(|| extract_json_str(raw_json, "fileName"))
         .unwrap_or_default();
@@ -467,7 +1145,7 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
         );
     }
 
-    let version_dir = managed_runtimes_root().join(&env_id).join(&version);
+    let version_dir = managed_versions_root().join(&env_id).join(&version);
     if let Err(e) = fs::create_dir_all(&version_dir) {
         return format!(
             "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32002,\"message\":\"创建目标目录失败: {}\"}}}}",
@@ -500,7 +1178,7 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
         "--max-time",
         "900",
         "-A",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.5",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevTools-EnvManager/2.7",
         "-o",
         &part_file.to_string_lossy(),
         &url,
@@ -589,7 +1267,8 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
         escape_json(&bin_dir.to_string_lossy()),
         now_ms
     );
-    let _ = fs::write(version_dir.join(".devtools-meta.json"), meta);
+    let _ = fs::write(home_dir.join(".devtools-meta.json"), &meta);
+    let _ = fs::write(version_dir.join(".devtools-meta.json"), &meta);
 
     format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"dir\":\"{}\",\"binDir\":\"{}\",\"fileName\":\"{}\",\"extracted\":{}}}}}",
@@ -603,6 +1282,8 @@ fn handle_download_version(id: &str, raw_json: &str) -> String {
     )
 }
 
+/// Activate ANY discovered local version (managed or external) by prepending its `binDir`
+/// to User PATH and setting `<ENV>_HOME` where applicable.
 fn handle_activate_version(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
     let env_id_raw = extract_json_str(&inner_input, "envId")
@@ -610,6 +1291,12 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
         .unwrap_or_default();
     let version_raw = extract_json_str(&inner_input, "version")
         .or_else(|| extract_json_str(raw_json, "version"))
+        .unwrap_or_default();
+    let custom_bin_dir = extract_json_str(&inner_input, "binDir")
+        .or_else(|| extract_json_str(raw_json, "binDir"))
+        .unwrap_or_default();
+    let custom_home_dir = extract_json_str(&inner_input, "dir")
+        .or_else(|| extract_json_str(raw_json, "dir"))
         .unwrap_or_default();
 
     let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
@@ -619,31 +1306,53 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
         );
     };
 
-    let env_root = managed_runtimes_root().join(&env_id);
-    let version_dir = env_root.join(&version);
-    if !version_dir.is_dir() {
-        return format!(
-            "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32003,\"message\":\"本地未找到该版本目录: {}\"}}}}",
-            escape_json(id),
-            escape_json(&version_dir.to_string_lossy())
-        );
-    }
+    let (home_dir, bin_dir) = if !custom_bin_dir.trim().is_empty() && Path::new(&custom_bin_dir).is_dir() {
+        let b = PathBuf::from(&custom_bin_dir);
+        let h = if !custom_home_dir.trim().is_empty() && Path::new(&custom_home_dir).is_dir() {
+            PathBuf::from(&custom_home_dir)
+        } else {
+            infer_home_and_bin_dir(&b.join("placeholder")).0
+        };
+        (h, b)
+    } else {
+        let cand_v = managed_versions_root().join(&env_id).join(&version);
+        let cand_l = legacy_runtimes_root().join(&env_id).join(&version);
+        let vdir = if cand_v.is_dir() {
+            cand_v
+        } else if cand_l.is_dir() {
+            cand_l
+        } else {
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32003,\"message\":\"本地未找到该版本目录\"}}}}",
+                escape_json(id)
+            );
+        };
+        find_inner_root_and_bin(&vdir)
+    };
 
-    let (home_dir, bin_dir) = find_inner_root_and_bin(&version_dir);
     let home_var = env_home_var(&env_id);
+    let env_root_v = managed_versions_root().join(&env_id);
+    let env_root_l = legacy_runtimes_root().join(&env_id);
 
     #[cfg(target_os = "windows")]
     {
-        let env_root_str = env_root.to_string_lossy().replace('\'', "''");
+        let root_v_low = env_root_v.to_string_lossy().replace('\'', "''").to_lowercase();
+        let root_l_low = env_root_l.to_string_lossy().replace('\'', "''").to_lowercase();
         let bin_dir_str = bin_dir.to_string_lossy().replace('\'', "''");
+        let bin_dir_low = bin_dir_str.to_lowercase();
         let home_dir_str = home_dir.to_string_lossy().replace('\'', "''");
         let mut script = format!(
             "$cur = [Environment]::GetEnvironmentVariable('Path', 'User'); \
              $parts = @(); \
-             if ($cur) {{ $parts = $cur -split ';' | Where-Object {{ $_.Trim() -ne '' -and -not $_.ToLower().StartsWith('{env_root_low}') }} }}; \
+             if ($cur) {{ $parts = $cur -split ';' | Where-Object {{ \
+                $x = $_.Trim().TrimEnd('\\').ToLower(); \
+                $x -ne '' -and $x -ne '{bin_low}' -and -not $x.StartsWith('{rv}') -and -not $x.StartsWith('{rl}') \
+             }} }}; \
              $next = (@('{bin}') + $parts) -join ';'; \
              [Environment]::SetEnvironmentVariable('Path', $next, 'User');",
-            env_root_low = env_root_str.to_lowercase(),
+            bin_low = bin_dir_low.trim_end_matches('\\'),
+            rv = root_v_low,
+            rl = root_l_low,
             bin = bin_dir_str
         );
         if let Some(hv) = home_var {
@@ -679,7 +1388,8 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
 
     #[cfg(not(target_os = "windows"))]
     {
-        let current_link = env_root.join("current");
+        let current_link = env_root_v.join("current");
+        let _ = fs::create_dir_all(&env_root_v);
         let _ = fs::remove_file(&current_link);
         let _ = std::os::unix::fs::symlink(&bin_dir, &current_link);
     }
@@ -687,7 +1397,7 @@ fn handle_activate_version(id: &str, raw_json: &str) -> String {
     write_active_version_marker(&env_id, &version);
 
     format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"binDir\":\"{}\",\"homeVar\":\"{}\",\"message\":\"已切换至 {} {}（新开终端即可生效）\"}}}}",
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"ok\":true,\"envId\":\"{}\",\"version\":\"{}\",\"binDir\":\"{}\",\"homeVar\":\"{}\",\"message\":\"已切换至 {} {}（用户 PATH 已更新，新开终端即生效）\"}}}}",
         escape_json(id),
         escape_json(&env_id),
         escape_json(&version),
@@ -706,6 +1416,9 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
     let version_raw = extract_json_str(&inner_input, "version")
         .or_else(|| extract_json_str(raw_json, "version"))
         .unwrap_or_default();
+    let target_dir_raw = extract_json_str(&inner_input, "dir")
+        .or_else(|| extract_json_str(raw_json, "dir"))
+        .unwrap_or_default();
 
     let (Some(env_id), Some(version)) = (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) else {
         return format!(
@@ -714,9 +1427,32 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
         );
     };
 
-    let version_dir = managed_runtimes_root().join(&env_id).join(&version);
-    if version_dir.is_dir() {
-        if let Err(e) = fs::remove_dir_all(&version_dir) {
+    let allowed_roots = [
+        managed_versions_root().join(&env_id),
+        legacy_runtimes_root().join(&env_id),
+    ];
+
+    let target = if !target_dir_raw.trim().is_empty() {
+        let p = PathBuf::from(&target_dir_raw);
+        if allowed_roots.iter().any(|r| is_under_dir(&p, r)) {
+            p
+        } else {
+            return format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"安全保护：仅允许删除工具箱托管目录内的版本\"}}}}",
+                escape_json(id)
+            );
+        }
+    } else {
+        let cand_v = managed_versions_root().join(&env_id).join(&version);
+        if cand_v.is_dir() {
+            cand_v
+        } else {
+            legacy_runtimes_root().join(&env_id).join(&version)
+        }
+    };
+
+    if target.is_dir() {
+        if let Err(e) = fs::remove_dir_all(&target) {
             return format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"error\":{{\"code\":-32005,\"message\":\"删除本地版本失败: {}\"}}}}",
                 escape_json(id),
@@ -725,7 +1461,7 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
         }
     }
     if read_active_version_marker(&env_id) == version {
-        let _ = fs::remove_file(managed_runtimes_root().join(&env_id).join(".active_version"));
+        let _ = fs::remove_file(managed_versions_root().join(&env_id).join(".active_version"));
     }
 
     format!(
@@ -738,6 +1474,9 @@ fn handle_remove_version(id: &str, raw_json: &str) -> String {
 
 fn handle_open_version_dir(id: &str, raw_json: &str) -> String {
     let inner_input = extract_json_str(raw_json, "input").unwrap_or_default();
+    let dir_raw = extract_json_str(&inner_input, "dir")
+        .or_else(|| extract_json_str(raw_json, "dir"))
+        .unwrap_or_default();
     let env_id_raw = extract_json_str(&inner_input, "envId")
         .or_else(|| extract_json_str(raw_json, "envId"))
         .unwrap_or_default();
@@ -745,10 +1484,14 @@ fn handle_open_version_dir(id: &str, raw_json: &str) -> String {
         .or_else(|| extract_json_str(raw_json, "version"))
         .unwrap_or_default();
 
-    let target = match (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) {
-        (Some(env_id), Some(version)) => managed_runtimes_root().join(env_id).join(version),
-        (Some(env_id), None) => managed_runtimes_root().join(env_id),
-        _ => managed_runtimes_root(),
+    let target = if !dir_raw.trim().is_empty() && Path::new(&dir_raw).exists() {
+        PathBuf::from(dir_raw)
+    } else {
+        match (sanitize_segment(&env_id_raw), sanitize_segment(&version_raw)) {
+            (Some(env_id), Some(version)) => managed_versions_root().join(env_id).join(version),
+            (Some(env_id), None) => managed_versions_root().join(env_id),
+            _ => managed_versions_root(),
+        }
     };
     let _ = fs::create_dir_all(&target);
 
@@ -778,49 +1521,39 @@ fn handle_scan_runtimes(id: &str) -> String {
         .map(|d| d.as_millis())
         .unwrap_or(0);
 
+    let path_dirs = get_live_path_dirs();
+    let live_path_env = build_live_path_env_string(&path_dirs);
+    let custom_dirs = load_custom_scan_dirs();
+    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+
     let mut items = Vec::with_capacity(RUNTIME_PROBES.len());
     for probe in RUNTIME_PROBES {
-        let mut found_path: Option<PathBuf> = None;
-        let mut version = String::new();
-        for bin in probe.binaries {
-            for p in find_all_in_path(bin) {
-                if is_windows_store_stub(&p) {
-                    continue;
-                }
-                let ver = run_version_cmd(&p, probe.version_args, probe.id);
-                if !ver.is_empty() {
-                    found_path = Some(p);
-                    version = ver;
-                    break;
-                }
-            }
-            if found_path.is_some() {
-                break;
-            }
-        }
-        // Fallback to active managed version if system PATH hasn't refreshed in current host process
-        let active_managed = read_active_version_marker(probe.id);
-        if version.is_empty() && !active_managed.is_empty() {
-            let mdir = managed_runtimes_root().join(probe.id).join(&active_managed);
-            if mdir.is_dir() {
-                version = active_managed;
-                found_path = Some(mdir);
-            }
-        }
-        let (installed, bin_path) = if let Some(path) = found_path {
-            (true, path.to_string_lossy().to_string())
+        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs);
+        let primary = discovered
+            .iter()
+            .find(|d| d.active_in_path)
+            .or_else(|| discovered.first());
+
+        let (installed, version, bin_path, count) = if let Some(p) = primary {
+            (
+                true,
+                p.version.clone(),
+                p.bin_path.to_string_lossy().to_string(),
+                discovered.len(),
+            )
         } else {
-            (false, String::new())
+            (false, String::new(), String::new(), 0)
         };
 
         items.push(format!(
-            "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"installed\":{},\"version\":\"{}\",\"binPath\":\"{}\"}}",
+            "{{\"id\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"installed\":{},\"version\":\"{}\",\"binPath\":\"{}\",\"versionCount\":{}}}",
             escape_json(probe.id),
             escape_json(probe.name),
             escape_json(probe.category),
             if installed { "true" } else { "false" },
             escape_json(&version),
             escape_json(&bin_path),
+            count,
         ));
     }
 
@@ -835,31 +1568,28 @@ fn handle_scan_runtimes(id: &str) -> String {
 }
 
 fn handle_list_services(id: &str) -> String {
+    let path_dirs = get_live_path_dirs();
+    let live_path_env = build_live_path_env_string(&path_dirs);
+    let custom_dirs = load_custom_scan_dirs();
+    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+
     let mut items = Vec::with_capacity(SERVICE_PROBES.len());
     for probe in SERVICE_PROBES {
-        let mut found_path: Option<PathBuf> = None;
-        let mut version = String::new();
-        for bin in probe.binaries {
-            for p in find_all_in_path(bin) {
-                if is_windows_store_stub(&p) {
-                    continue;
-                }
-                let ver = run_version_cmd(&p, probe.version_args, probe.id);
-                if !ver.is_empty() {
-                    found_path = Some(p);
-                    version = ver;
-                    break;
-                }
-            }
-            if found_path.is_some() {
-                break;
-            }
-        }
         let running = is_local_port_open(probe.default_port);
-        let (installed, bin_path) = if let Some(path) = found_path {
-            (true, path.to_string_lossy().to_string())
+        let rt_probe = RUNTIME_PROBES.iter().find(|r| r.id == probe.id);
+        let discovered = if let Some(rp) = rt_probe {
+            discover_versions_for_probe(rp, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs)
         } else {
-            (running, String::new())
+            Vec::new()
+        };
+        let primary = discovered
+            .iter()
+            .find(|d| d.active_in_path)
+            .or_else(|| discovered.first());
+        let (installed, version, bin_path) = if let Some(p) = primary {
+            (true, p.version.clone(), p.bin_path.to_string_lossy().to_string())
+        } else {
+            (running, String::new(), String::new())
         };
         let service_name = probe.service_names.first().copied().unwrap_or(probe.id);
 
@@ -980,48 +1710,32 @@ fn run_os_service_op(service_name: &str, op: &str) -> Result<String, String> {
 }
 
 fn handle_check_path_entries(id: &str) -> String {
-    let path_var = env::var_os("PATH").unwrap_or_default();
-    let mut seen = HashSet::new();
+    let dirs = get_live_path_dirs();
     let mut entries = Vec::new();
     let mut existing = 0usize;
     let mut missing = 0usize;
-    let mut duplicates = 0usize;
 
-    for p in env::split_paths(&path_var) {
+    for p in dirs {
         let raw = p.to_string_lossy().to_string();
-        if raw.trim().is_empty() {
-            continue;
-        }
-        let norm = if cfg!(target_os = "windows") {
-            raw.trim().trim_end_matches('\\').to_lowercase()
-        } else {
-            raw.trim().trim_end_matches('/').to_string()
-        };
-        let is_dup = !seen.insert(norm);
-        let exists = Path::new(&raw).exists();
+        let exists = p.exists();
         if exists {
             existing += 1;
         } else {
             missing += 1;
         }
-        if is_dup {
-            duplicates += 1;
-        }
         entries.push(format!(
-            "{{\"path\":\"{}\",\"exists\":{},\"duplicate\":{}}}",
+            "{{\"path\":\"{}\",\"exists\":{},\"duplicate\":false}}",
             escape_json(&raw),
             if exists { "true" } else { "false" },
-            if is_dup { "true" } else { "false" },
         ));
     }
 
     format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"total\":{},\"existing\":{},\"missing\":{},\"duplicates\":{},\"entries\":[{}]}}}}",
+        "{{\"jsonrpc\":\"2.0\",\"id\":\"{}\",\"result\":{{\"total\":{},\"existing\":{},\"missing\":{},\"duplicates\":0,\"entries\":[{}]}}}}",
         escape_json(id),
         entries.len(),
         existing,
         missing,
-        duplicates,
         entries.join(",")
     )
 }
@@ -1058,30 +1772,29 @@ fn is_windows_store_stub(path: &Path) -> bool {
     lower.contains("\\microsoft\\windowsapps\\")
 }
 
-fn find_all_in_path(bin: &str) -> Vec<PathBuf> {
-    let mut results = Vec::new();
-    let Some(path_var) = env::var_os("PATH") else {
-        return results;
-    };
-    let exts: Vec<&str> = if cfg!(target_os = "windows") {
-        vec![".exe", ".cmd", ".bat", ""]
-    } else {
-        vec![""]
-    };
-    for dir in env::split_paths(&path_var) {
-        for ext in &exts {
-            let candidate = dir.join(format!("{}{}", bin, ext));
-            if candidate.is_file() {
-                results.push(candidate);
-            }
-        }
-    }
-    results
-}
+fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str, live_path_env: &str) -> String {
+    let ext = bin
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
 
-fn run_version_cmd(bin: &Path, args: &[&str], probe_id: &str) -> String {
-    let mut cmd = Command::new(bin);
-    cmd.args(args);
+    let mut cmd = if cfg!(target_os = "windows") && (ext == "bat" || ext == "cmd") {
+        let mut c = Command::new("cmd");
+        c.arg("/C").arg(bin).args(args);
+        c
+    } else {
+        let mut c = Command::new(bin);
+        c.args(args);
+        c
+    };
+
+    if let Some(parent) = bin.parent() {
+        cmd.current_dir(parent);
+    }
+    if !live_path_env.is_empty() {
+        cmd.env("PATH", live_path_env);
+    }
     #[cfg(target_os = "windows")]
     {
         cmd.creation_flags(CREATE_NO_WINDOW);
