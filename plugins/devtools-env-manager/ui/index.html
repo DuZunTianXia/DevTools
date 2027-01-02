@@ -1022,7 +1022,7 @@
     </div>
   </div>
 
-  <!-- Custom Local Scan Directories Modal (FlyEnv style) -->
+  <!-- Custom Local Scan Directories Modal -->
   <div id="scanDirsModalBackdrop" class="modal-backdrop">
     <div class="modal" style="width:540px;" role="dialog" aria-modal="true">
       <div class="modal-head">
@@ -1047,7 +1047,7 @@
         <div class="src-form">
           <div class="src-form-title">每行填写一个目录绝对路径</div>
           <textarea id="scanDirsTextarea" rows="5" class="field-input" style="height:auto;padding:10px;font-family:ui-monospace,monospace;line-height:1.55;resize:vertical;" placeholder="例如：&#10;D:\SoftWare&#10;D:\DevEnv\Java&#10;E:\Tools"></textarea>
-          <div class="src-form-hint" id="scanDirsBuiltinHint">默认已自动扫描：系统注册表 User/Machine PATH、DevTools/versions、常见安装目录及 FlyEnv/NVM/Scoop 目录。</div>
+          <div class="src-form-hint" id="scanDirsBuiltinHint">默认已自动扫描：系统注册表 User/Machine PATH、DevTools/versions 及常见系统安装目录。</div>
         </div>
       </div>
       <div class="modal-foot">
@@ -2699,7 +2699,7 @@
               (rows.length
                 ? rows
                     .map((v, idx) => {
-                      const srcBadgeCls = v.managed ? "run" : (v.source === "FlyEnv" ? "purple" : "off");
+                      const srcBadgeCls = v.managed ? "run" : "off";
                       return (
                         '<div class="ver-row">' +
                           '<div style="min-width:0;flex:1;">' +

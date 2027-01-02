@@ -417,15 +417,20 @@ fn build_live_path_env_string(path_dirs: &[PathBuf]) -> String {
         .join(sep)
 }
 
-/// Auto-detect sibling FlyEnv-Data/app directories if FlyEnv is present in PATH or common drives.
-fn detect_flyenv_app_dirs(path_dirs: &[PathBuf]) -> Vec<PathBuf> {
+/// Auto-detect sibling version-manager app directories referenced on PATH (generic `.../env/<tool>` -> `.../app`).
+fn detect_sibling_app_dirs(path_dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut seen = HashSet::new();
     for dir in path_dirs {
-        let s = dir.to_string_lossy();
-        let lower = s.to_ascii_lowercase();
-        if let Some(pos) = lower.find("flyenv-data") {
-            let root = PathBuf::from(&s[..pos + "flyenv-data".len()]);
+        let components: Vec<String> = dir
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase())
+            .collect();
+        if let Some(env_idx) = components.iter().position(|c| c == "env") {
+            let mut root = PathBuf::new();
+            for comp in dir.components().take(env_idx) {
+                root.push(comp.as_os_str());
+            }
             for sub in ["app", "server"] {
                 let cand = root.join(sub);
                 if cand.is_dir() && seen.insert(canonical_key(&cand)) {
@@ -676,9 +681,6 @@ fn classify_source_tag(bin_path: &Path, managed_roots: &[PathBuf]) -> (String, b
         }
     }
     let lower = bin_path.to_string_lossy().to_ascii_lowercase();
-    if lower.contains("flyenv-data") {
-        return ("FlyEnv".to_string(), false);
-    }
     if lower.contains("\\nvm\\") || lower.contains("/.nvm/") {
         return ("NVM".to_string(), false);
     }
@@ -797,17 +799,17 @@ fn probe_bin_version_cached(
     ver
 }
 
-/// FlyEnv-style multi-source local version discovery:
+/// Multi-source local version discovery:
 /// 1) Live Registry + Process PATH (marks the first valid PATH match as active)
 /// 2) Managed DevTools/versions/<id> and DevTools/env_runtimes/<id>
-/// 3) Well-known OS / version manager / FlyEnv-Data directories
+/// 3) Well-known OS / version manager / sibling app directories
 /// 4) User-configured custom scan directories
 fn discover_versions_for_probe(
     probe: &RuntimeProbe,
     path_dirs: &[PathBuf],
     live_path_env: &str,
     custom_dirs: &[PathBuf],
-    flyenv_dirs: &[PathBuf],
+    sibling_dirs: &[PathBuf],
 ) -> Vec<DiscoveredVersion> {
     let managed_roots = vec![managed_versions_root(), legacy_runtimes_root()];
     let mut candidate_bins: Vec<(PathBuf, bool)> = Vec::new(); // (bin_path, from_path)
@@ -838,8 +840,8 @@ fn discover_versions_for_probe(
         scan_dir_recursive(&wk, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
     }
 
-    // 4. FlyEnv-Data/app & server dirs (if detected)
-    for fdir in flyenv_dirs {
+    // 4. Sibling app/server dirs inferred from PATH
+    for sdir in sibling_dirs {
         let target_names: &[&str] = match probe.id {
             "nodejs" => &["nodejs", "node"],
             "pgsql" => &["postgresql", "pgsql"],
@@ -847,7 +849,7 @@ fn discover_versions_for_probe(
             other => &[other],
         };
         for tn in target_names {
-            let sub = fdir.join(tn);
+            let sub = sdir.join(tn);
             if sub.is_dir() {
                 scan_dir_recursive(&sub, probe.binaries, 0, 2, &mut visited_dirs, &mut extra_bins);
             }
@@ -1078,14 +1080,14 @@ fn handle_list_managed_versions(id: &str, raw_json: &str) -> String {
     let path_dirs = get_live_path_dirs();
     let live_path_env = build_live_path_env_string(&path_dirs);
     let custom_dirs = load_custom_scan_dirs();
-    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+    let sibling_dirs = detect_sibling_app_dirs(&path_dirs);
     let env_root = managed_versions_root().join(&env_id);
 
     let mut items = Vec::new();
     let mut active_version = String::new();
 
     if let Some(probe) = RUNTIME_PROBES.iter().find(|p| p.id == env_id) {
-        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs);
+        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &sibling_dirs);
         for d in discovered {
             if d.active_in_path && active_version.is_empty() {
                 active_version = d.version.clone();
@@ -1524,11 +1526,11 @@ fn handle_scan_runtimes(id: &str) -> String {
     let path_dirs = get_live_path_dirs();
     let live_path_env = build_live_path_env_string(&path_dirs);
     let custom_dirs = load_custom_scan_dirs();
-    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+    let sibling_dirs = detect_sibling_app_dirs(&path_dirs);
 
     let mut items = Vec::with_capacity(RUNTIME_PROBES.len());
     for probe in RUNTIME_PROBES {
-        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs);
+        let discovered = discover_versions_for_probe(probe, &path_dirs, &live_path_env, &custom_dirs, &sibling_dirs);
         let primary = discovered
             .iter()
             .find(|d| d.active_in_path)
@@ -1571,14 +1573,14 @@ fn handle_list_services(id: &str) -> String {
     let path_dirs = get_live_path_dirs();
     let live_path_env = build_live_path_env_string(&path_dirs);
     let custom_dirs = load_custom_scan_dirs();
-    let flyenv_dirs = detect_flyenv_app_dirs(&path_dirs);
+    let sibling_dirs = detect_sibling_app_dirs(&path_dirs);
 
     let mut items = Vec::with_capacity(SERVICE_PROBES.len());
     for probe in SERVICE_PROBES {
         let running = is_local_port_open(probe.default_port);
         let rt_probe = RUNTIME_PROBES.iter().find(|r| r.id == probe.id);
         let discovered = if let Some(rp) = rt_probe {
-            discover_versions_for_probe(rp, &path_dirs, &live_path_env, &custom_dirs, &flyenv_dirs)
+            discover_versions_for_probe(rp, &path_dirs, &live_path_env, &custom_dirs, &sibling_dirs)
         } else {
             Vec::new()
         };
